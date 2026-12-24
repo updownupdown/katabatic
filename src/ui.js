@@ -97,7 +97,7 @@ export function makeUI() {
       const g = c.createLinearGradient(W * 0.36, 0, W * 0.8, 0); g.addColorStop(0, alpha(ink, 0)); g.addColorStop(1, alpha(ink, 0.5)); c.fillStyle = g; c.fillRect(W * 0.36, 0, W * 0.64, H);
       const q = c.createLinearGradient(0, H - 120, 0, H); q.addColorStop(0, alpha(ink, 0)); q.addColorStop(0.45, alpha(ink, 0.62)); q.addColorStop(1, alpha(ink, 0.85)); c.fillStyle = q; c.fillRect(0, H - 120, W, 120);
       const size = Math.min(68, W * 0.094), w = size * 4.62, x = W - inset - w - Math.max(0, W - 760) * 0.12; c.save(); c.globalAlpha = fade; text(c, 'Katabatic', x - 3, 118, F(700, size));
-      text(c, 'The wind that runs down off the ice', x + 1, 146, F(400, 16), CREAM); c.restore();
+      text(c, 'The wind that runs down off the ice', x + 1, 146, F(400, Math.min(16, w / 17.5)), CREAM); c.restore();
       button(c, 'play', 'Ride', x, 176, Math.min(236, w), { main: true, h: 66, sub: st.next });
       const tw = Math.min(150, (W - inset * 2) / 4), x0 = W / 2 - tw * 2;
       PAGES.forEach(([id, name], i) => { const X = x0 + i * tw; if (pressed === id) box(c, X + 6, H - 76, tw - 12, 68, 14, alpha(CREAM, 0.18)); icon(c, id, X + tw / 2, H - 50); text(c, name, X + tw / 2, H - 20, F(600, 15), CREAM, 'center'); hit(id, X, H - 84, tw, 84); });
@@ -126,7 +126,7 @@ export function makeUI() {
 
     /** The guide: a list on the left, and on the right the move itself, ridden for real. */
     moves(c, W, H, dt, st) {
-      const x0 = page(c, W, H, dt, 'moves', '', { clear: true, held: st.held }) - 24, lw = W < 640 ? 132 : 166, row = 50, m = MOVES[st.move], show = st.show;
+      const x0 = page(c, W, H, dt, 'moves', '', { clear: true, held: st.held }) - 24, lw = W < 640 ? 142 : 166, row = 50, m = MOVES[st.move], show = st.show;
       c.fillStyle = alpha(ink, 0.62); c.fillRect(x0, 0, lw, H);
       const at = slide('moves', MOVES.length * row + 16 - H, dt, x0, 0, lw, H, true); c.save(); c.beginPath(); c.rect(x0, 0, lw, H); c.clip();
       MOVES.forEach((q, i) => { const y = 8 + i * row - at; if (y > H || y + row < 0) return; const on = i === st.move; if (on || pressed === 'move:' + i) box(c, x0 + 6, y + 1, lw - 12, row - 2, 12, on ? CORAL : alpha(CREAM, 0.18)); text(c, q.name, x0 + 18, y + row / 2 + 6, F(600, 16), on ? '#1a0a0c' : CREAM); if (st.known[q.id]) tick(c, x0 + lw - 24, y + row / 2, on ? '#1a0a0c' : PEACH); hit('move:' + i, x0, y, lw, row); });
@@ -163,7 +163,7 @@ export function makeUI() {
     },
 
     settings(c, W, H, dt, st) {
-      const x0 = page(c, W, H, dt, 'settings', 'Settings'), s = st.set, gap = 12, cw = Math.min(360, (W - x0 - inset - gap) / 2), one = cw < 205, w = one ? W - x0 - inset : cw;
+      const x0 = page(c, W, H, dt, 'settings', 'Settings'), s = st.set, gap = 12, cw = Math.min(400, (W - x0 - inset - gap) / 2), one = cw < 205, w = one ? W - x0 - inset : cw;
       const rows = [
         ['music', 'Music', s.music], ['help', 'Landing help', ['Off', 'Light', 'Strong'], s.help], ['sound', 'Wind and skis', s.sound], ['gain', 'Kite thumb', ['Calm', 'Normal', 'Quick'], [0.8, 1, 1.3].indexOf(s.gain)],
         ['buzz', 'Vibration', s.buzz], ['swap', 'Kite side', ['Left', 'Right'], s.swap ? 0 : 1], ['saver', 'Save battery', s.saver], ['forget', 'Lessons', st.forgot ? 'Will show again' : 'Show again'],
@@ -209,7 +209,7 @@ export function makeUI() {
       text(c, `${Math.round(Math.hypot(sim.vx, sim.vy) * 3.6)} km/h`, x - 16, 26, F(600, 14), CREAM, 'right');
       c.fillStyle = sim.course.def.look.aurora.colours[0][0]; c.beginPath(); c.arc(x + w + 20, 21, 3.6, 0, TAU); c.fill(); text(c, String(sim.lights), x + w + 30, 26, F(600, 14));
       // ropes left: one for every fall you can still afford
-for (let i = 0; i < 3; i++) { const on = i < sim.ropes, X = W / 2 - 16 + i * 16; c.globalAlpha = (on ? 0.95 : 0.5) * st.show; c.beginPath(); c.arc(X, 39, on ? 4.6 : 4, 0, TAU); if (on) { c.fillStyle = CORAL; c.fill(); } else { c.strokeStyle = CREAM; c.lineWidth = 1.2; c.stroke(); } }
+      if (!sim.course.def.practice) for (let i = 0; i < 3; i++) { const on = i < sim.ropes, X = W / 2 - 16 + i * 16; c.globalAlpha = (on ? 0.95 : 0.5) * st.show; c.beginPath(); c.arc(X, 39, on ? 4.6 : 4, 0, TAU); if (on) { c.fillStyle = CORAL; c.fill(); } else { c.strokeStyle = CREAM; c.lineWidth = 1.2; c.stroke(); } }
       c.globalAlpha = 0.65 * st.show; c.fillStyle = CREAM; c.fillRect(W - inset - 19, 17, 4, 15); c.fillRect(W - inset - 11, 17, 4, 15); c.globalAlpha = 1;
       hits.push({ id: 'pause', x: W - inset - 44, y: 0, w: 62 + inset, h: 58 });
     },

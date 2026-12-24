@@ -355,7 +355,7 @@ export function makeView(sim, look, opt = {}) {
       rush(c); wake(c); if (!opt.quiet) ahead(c, dt);
       const body = skier(c); kite(c, body); specks(c, body);
       weather.fog(c, v, 1); weather.front(c, v, dt, sim); whiteout(c);
-      const dark = Math.max(veil, sim.lost ? clamp(1 - sim.lost / 0.4, 0, 1) : 0); if (dark > 0) { c.globalAlpha = dark; c.fillStyle = look.ink || INK; c.fillRect(0, 0, v.W, v.H); c.globalAlpha = 1; }
+      const dark = Math.max(veil, sim.lost ? clamp(1 - sim.lost / 0.4, 0, sim.dead ? 0.7 : 1) : 0); if (dark > 0) { c.globalAlpha = dark; c.fillStyle = look.ink || INK; c.fillRect(0, 0, v.W, v.H); c.globalAlpha = 1; }
       return body;
     },
   };

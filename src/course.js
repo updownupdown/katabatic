@@ -99,7 +99,7 @@ export function buildCourse(def) {
     /** Thin ice over black water. Cross it fast, or keep your weight off it. */
     thinice(len = 64) { mark(); at(16, -2, -0.08); const x0 = X; at(len * 0.5, -len * 0.012, -0.012); at(len * 0.5, -len * 0.012, -0.012); thin.push({ x0, x1: X, crack: 0 }); at(18, -1.3, -0.07); },
     /** The ground simply stops, and starts again lower down. */
-    drop(h = 16) { mark(); at(30, -3.4, -0.1); at(14, 0.2, 0.08); lips.push({ x: X, kind: 'drop' }); const lip = X; drops.push({ x: X, h }); at(2.4, -h, -0.7); at(34, -15, -0.36); at(30, -5.4, -0.06); arcs.push([lip - 1, lip + 44]); },
+    drop(h = 16) { mark(); at(30, -3.4, -0.1); at(14, 0.2, 0.08); lips.push({ x: X, kind: 'drop' }); const lip = X; drops.push({ x: X, h }); at(2.4, -h, -0.7); at(34, -15, -0.36); at(44, -7, -0.06); arcs.push([lip - 1, lip + 44]); },
     /** Deep snow. It drags at you unless the kite holds you up, and it catches your tips if you tuck. */
     powder(len = 80) { const x0 = X + 4; phrases.glide(len, { rough: 0.7 }); powder.push([x0, X - 4]); },
     /** Blue ice: a long fast slope. */

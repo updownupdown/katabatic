@@ -6,13 +6,17 @@ A kite-skiing game for phones. A katabatic wind is one that runs down off an ice
 
 ## How it plays
 
-- **Right thumb, the kite.** Low, it pulls you along. High, it holds you up. Lift grows with speed and costs speed, so height is something you save up for and then spend: over a chasm, over a hill, onto a bridge. Flick sideways to loop the kite for a burst.
+- **Right thumb, the kite.** Low, it pulls you along and you hug the snow. High, it lifts your weight and you fly, slowing down all the while. The kite feels your own speed, so speed gathered low is what buys a big lift when you swing it up: over a chasm, over a hill, onto a bridge. Flick sideways to loop the kite for a burst.
 - **Left thumb, the skis.** Hold to press down, let go to jump. While you hold, slide forward to tuck and go faster, or back to dig in: slower, but a higher jump. In the air the same slide turns you, so your skis can meet the slope.
 - **Faint dots** show where you would land with the kite where it is now.
 - **Trouble.** Chasms, crevasses and thin ice each cost a rope, and you have three. The far side of a chasm has a ledge or two, so a near miss costs speed and nothing else. Arches and icicles catch a high kite.
 - **Flow.** Speed, clean landings and lights build it. The northern lights and the music grow with it, and a full measure earns a rope back.
 
 On a computer: up and down arrows fly the kite, left and right loop it, space is the left thumb, A and D lean.
+
+## The physics
+
+One force, along the lines: `kiteForce` in `src/sim.js`. Its size goes with the square of the wind in the kite, which is the crosswind plus your own speed. The angle of the kite shares it between forward and up, lift costs drag, and sweeping the kite adds a short surge. The rest is gravity on the slope, weight on the skis (more in a dip, less over a crest, none when the kite carries you), snow and ice friction in step with that weight, and air drag. `node tools/compare.mjs` prints what a low and a high kite do on the same ground.
 
 There are eight crossings, each with its own weather, and the long night, a new endless road every day.
 
@@ -27,6 +31,7 @@ Plain JavaScript modules and one 2D canvas. No framework, no build step for deve
 | `src/sim.js` | The physics, with no drawing in it |
 | `src/bot.js` | Riders that lay out the lights, play the title screen and test each crossing |
 | `src/view.js`, `sky.js`, `weather.js`, `sights.js` | Drawing, and the camera that pulls back before a big jump |
+| `src/moves.js` | The guide: every move, shown by the real physics, with snow to practise it on |
 | `src/coach.js` | Lessons that wait for the moment they are needed |
 | `src/audio.js` | Wind, skis and music, made live with Web Audio |
 | `src/input.js`, `ui.js`, `main.js` | Thumbs, menus and the loop that ties it together |

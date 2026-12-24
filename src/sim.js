@@ -180,12 +180,14 @@ export function makeSim(course, opt = {}) {
     else { put(v); if (hit > 20) { s.scrub = v * 0.18; gain(-0.05); } say(hit > 20 ? 'heavy' : 'land', hit); }
   }
 
-  function crash(why) { woe(why); s.crashes++; s.down = 0.9; s.load = 0; const v = Math.max(7, speed() * 0.42), k = v / Math.max(1, speed()); s.vx *= k; s.vy *= k; gain(-0.4); say('crash', why); if (s.ropes > 0 && why !== 'tips') { s.ropes--; if (s.ropes <= 0) { s.done = true; say('over'); } } }
+  function crash(why) { woe(why); s.crashes++; s.down = 0.9; s.load = 0; const v = Math.max(7, speed() * 0.42), k = v / Math.max(1, speed()); s.vx *= k; s.vy *= k; gain(-0.4); say('crash', why);
+    // Tumbling toward a chasm costs you once, not twice.
+    if (course.gaps.some(g => g.lip > s.x - 1 && g.lip < s.x + 36)) { s.lost = 1; s.how = 'crash'; s.lostAt = s.x; return; } if (s.ropes > 0 && why !== 'tips') { s.ropes--; if (s.ropes <= 0) { s.done = true; say('over'); } } }
   function lose(why) { woe(why); s.falls++; s.lost = why === 'water' ? 1.15 : 0.95; s.how = why; s.lostAt = s.x; gain(-0.5); say(why); }
   /** Down a hole. The rope brings you back to the last good ground, while you have rope left. */
   function fallen(dt) {
     if (s.done) return;
-    s.lost -= dt; s.t += dt; if (s.how === 'fall') { s.vy -= G * dt; s.y += s.vy * dt; s.x += s.vx * dt * 0.25; } else { s.x += 3 * dt; s.y -= 2.2 * dt; }
+    s.lost -= dt; s.t += dt; if (s.how === 'crash') { s.vx *= 1 - ease(5, dt); s.x += s.vx * dt; const g = course.gaps.find(q => q.lip > s.lostAt - 1); if (g) s.x = Math.min(s.x, g.lip - 0.5); s.y = land(s.x); } else if (s.how === 'fall') { s.vy -= G * dt; s.y += s.vy * dt; s.x += s.vx * dt * 0.25; } else { s.x += 3 * dt; s.y -= 2.2 * dt; }
     s.pitch -= dt * 1.4; if (st) s.storm += st.speed * 0.4 * dt; if (s.lost > 0) return;
     s.ropes--; if (s.ropes <= 0) { s.lost = 0.0001; s.done = true; s.dead = true; say('over'); return; }
     let x = 0; for (const q of course.safe) if (q < s.lostAt - 24) x = q;

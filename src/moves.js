@@ -45,7 +45,7 @@ const made = new Map();
 export function snowFor(move, practice) {
   const key = move.id + (practice ? '+' : ''); if (made.has(key)) return made.get(key);
   const look = LEVELS[move.look].look, phrases = practice ? [['rest', 60], ...Array.from({ length: 7 }, () => move.snow).flat()] : [...move.snow, ['rest', 200]];
-  const def = { id: 'try-' + move.id, sight: 'camp', name: move.name, look, seed: 5, grade: 0.055, key: LEVELS[move.look].key, phrases, practice: move.id }, course = buildCourse(def);
+  const def = { id: 'try-' + move.id, sight: 'camp', name: move.name, look, seed: 5, grade: 0.055, key: LEVELS[move.look].key, phrases, practice: move.id }, course = buildCourse(def); if (!practice) course.sightsAt = [];
   made.set(key, course); return course;
 }
 

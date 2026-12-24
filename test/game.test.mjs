@@ -5,6 +5,7 @@ import { buildCourse } from '../src/course.js';
 import { makeSim, flight, kiteForce, G, DT } from '../src/sim.js';
 import { makeBot, strewLights } from '../src/bot.js';
 import { makeInput } from '../src/input.js';
+import { MOVES, snowFor, showMove } from '../src/moves.js';
 
 const EXPERT = { lag: 0.1, wob: 0.05, time: 0.03, miss: 0, blur: 1 };
 const ride = (course, p, seed = 1, fix, opt = {}) => { const s = makeSim(course, opt), b = makeBot(s, p, seed); while (!s.done && s.t < 500) { const c = b(DT); if (fix != null) c.kite = fix; s.step(DT, c); s.events.length = 0; } return s; };
@@ -35,3 +36,4 @@ test('speed never jumps, except in a crash', () => {
   while (!s.done && s.t < 200) { const was = s.ground; s.step(DT, b(DT)); const n = s.vx, odd = s.events.some(e => ['crash', 'fall', 'water', 'back', 'snag', 'clip'].includes(e.type)); s.events.length = 0; if (!odd && !s.lost && was === s.ground) worst = Math.max(worst, Math.abs(n - v)); v = n; }
   assert.ok(worst < 0.9, `${worst.toFixed(2)} m/s in one step`);
 });
+test('every move in the guide works as shown', () => { for (const m of MOVES) { const s = makeSim(snowFor(m), { ropes: 99, flow: 0.45 }), r = showMove(m, s), mem = {}; let n = 0; while (!r.over()) { s.step(DT, r()); for (const e of s.events) if (m.ok(s, e, mem, 0)) n++; s.events.length = 0; if (m.ok(s, null, mem, DT)) n++; } assert.ok(n > 0 && !(s.lost > 0) && !s.crashes, m.id); } });

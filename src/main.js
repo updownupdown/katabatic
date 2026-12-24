@@ -47,7 +47,7 @@ function load(d, demo) {
 function start(d) { pilot = null; load(d, false); result = null; paused = false; resume = 0.25; over = 0; go('ride'); }
 /** The guide: the chosen move, ridden again and again. */
 function show(i, cut) {
-  move = i; const m = MOVES[i], course = snowFor(m), list = W < 640 ? 218 : 252, free = W - list - inset; sim = makeSim(course, { ropes: 99, flow: 0.45 }); bot = showMove(m, sim); coach = null;
+  move = i; const m = MOVES[i], course = snowFor(m), list = W < 640 ? 228 : 252, free = W - list - inset; sim = makeSim(course, { ropes: 99, flow: 0.45 }); bot = showMove(m, sim); coach = null;
   const o = { at: (list + inset + free * 0.2) / W, wide: Math.max(96, 74 * W / free), level: 0.46 };
   if (cut && view.guide === course.def.look) view.recast(sim, o); else { view = makeView(sim, course.def.look, { ...o, kite: 'ember', saver: save.d.set.saver }); view.guide = course.def.look; view.resize(W, H, scale); }
 }
@@ -98,7 +98,7 @@ function act(id) {
   if (!id) return; audio.wake(); audio.tap();
   if (id === 'play') return ride(LEVELS[nextUp()]);
   if (id === 'moves') return openMoves(); if (id === 'learn') { attract(); return openMoves(result.tip.move); }
-  if (id.startsWith('move:')) { const i = +id.slice(5); if (i !== move) show(i); return; }
+  if (id.startsWith('move:')) { const i = +id.slice(5); if (i !== move) { show(i); ui.showRow(i, H); } return; }
   if (id === 'try') return ride({ ...snowFor(MOVES[move], true).def, practice: MOVES[move].id });
   if (id === 'leave' && def?.practice) { paused = false; return openMoves(); }
   if (id === 'crossings' || id === 'leave') { if (FRESH.includes(screen)) attract(); go('crossings'); ui.reveal(def && LEVELS.includes(def) ? nextUp() : 0, W); return; }
