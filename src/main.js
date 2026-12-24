@@ -17,7 +17,7 @@ const HELP = [0, 2.2, 5], STEP = 1 / 120;
 const FLOW_GOAL = 0.5;
 const FRESH = ['moves', 'ride', 'result'];   // screens whose landscape isn't the menu's
 
-// For checking a release: ?stats shows frame times, ?auto lets a bot ride, ?go=3 starts at a crossing.
+// For checking a release: ?stats shows frame times, ?auto lets a bot ride, ?go=3 starts at a crossing, ?page=moves opens a page.
 const ask = new URLSearchParams(location.search), stats = ask.has('stats'), auto = ask.has('auto');
 const times = [];
 let bad = 0, cost = 0, lastError = '', pilot = null;
@@ -225,7 +225,7 @@ addEventListener('popstate', () => { if (screen === 'ride' && !paused) pause(); 
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); audio.sleep(); } else { last = performance.now(); audio.wake(); } });
 
 fit(); audio.set(save.d.set); input.set(save.d.set); refresh(); attract();
-(document.fonts?.load ? Promise.all(['400 16px Archivo', '600 16px Archivo', '700 16px Archivo'].map(f => document.fonts.load(f))) : Promise.resolve()).catch(() => {}).then(() => { document.body.classList.add('ready'); last = performance.now(); if (ask.has('go')) start(LEVELS[clamp(+ask.get('go') || 1, 1, LEVELS.length) - 1]); requestAnimationFrame(frame); });
+(document.fonts?.load ? Promise.all(['400 16px Archivo', '600 16px Archivo', '700 16px Archivo'].map(f => document.fonts.load(f))) : Promise.resolve()).catch(() => {}).then(() => { document.body.classList.add('ready'); last = performance.now(); if (ask.has('go')) start(LEVELS[clamp(+ask.get('go') || 1, 1, LEVELS.length) - 1]); else if (['moves', 'crossings', 'kites', 'settings'].includes(ask.get('page'))) { act(ask.get('page')); if (screen === 'moves' && ask.has('move')) show(clamp(+ask.get('move') || 0, 0, MOVES.length - 1)); } requestAnimationFrame(frame); });
 
 // ---- offline copy, and picking up new versions
 
