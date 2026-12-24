@@ -2,7 +2,7 @@
 import { clamp, lerp, ease, hash, mix, alpha, TAU } from './util.js';
 import { CORAL, CREAM, WINGS } from './view.js';
 import { makeSky } from './sky.js';
-import { KITE_LIST, NIGHT_NEEDS } from './save.js';
+import { KITE_LIST, NIGHT_NEEDS, OPEN_ALL } from './save.js';
 import { LEVELS } from './levels.js';
 
 const F = (w, s) => `${w} ${s}px Archivo, system-ui, sans-serif`;
@@ -90,7 +90,7 @@ export function makeUI() {
       shade(c, W, H, 0.7); back(c); text(c, 'Kites', inset + 62, 53, F(700, 28)); flag(c, W - inset - 62, 55, 20, true); text(c, `${st.flags} of ${LEVELS.length * 3}`, W - inset - 42, 52, F(600, 15));
       const n = KITE_LIST.length, gap = 14, w = Math.min(212, (W - inset * 2 - gap * (n - 1)) / n), x0 = (W - n * w - (n - 1) * gap) / 2;
       KITE_LIST.forEach((k, i) => {
-        const x = x0 + i * (w + gap), y = 100, open = st.flags >= k.need, on = st.kite === k.id, col = WINGS[k.id];
+        const x = x0 + i * (w + gap), y = 100, open = OPEN_ALL || st.flags >= k.need, on = st.kite === k.id, col = WINGS[k.id];
         box(c, x, y, w, 240, 16, pressed === 'kite:' + k.id ? '#1d3a44' : '#10242c'); if (on) { c.strokeStyle = CORAL; c.lineWidth = 3; c.beginPath(); c.roundRect(x + 1.5, y + 1.5, w - 3, 237, 15); c.stroke(); }
         c.save(); c.globalAlpha = open ? 1 : 0.35; c.translate(x + w / 2, y + 82); c.rotate(-0.25); const r = [40, 33, 52, 44][i];
         for (const [o, q, cc] of [[0.95, -0.02, col.main], [0.95, 0.52, col.top]]) { c.fillStyle = cc; c.beginPath(); c.moveTo(-r, r * 0.4); c.bezierCurveTo(-r * 0.95, -r * o, r * 0.95, -r * o, r, r * 0.4); c.bezierCurveTo(r * 0.72, -r * q, -r * 0.72, -r * q, -r, r * 0.4); c.fill(); }
@@ -104,7 +104,7 @@ export function makeUI() {
     settings(c, W, H, dt, st) {
       shade(c, W, H, 0.74); back(c); text(c, 'Settings', inset + 62, 53, F(700, 28));
       const rows = [
-        ['music', 'Music', s => s.music ? 'On' : 'Off'], ['sound', 'Wind and skis', s => s.sound ? 'On' : 'Off'], ['buzz', 'Vibration', s => s.buzz ? 'On' : 'Off'], ['help', 'Kite help', s => ['Off', 'Light', 'Strong'][s.help]],
+        ['music', 'Music', s => s.music ? 'On' : 'Off'], ['sound', 'Wind and skis', s => s.sound ? 'On' : 'Off'], ['buzz', 'Vibration', s => s.buzz ? 'On' : 'Off'], ['help', 'Landing help', s => ['Off', 'Light', 'Strong'][s.help]],
         ['gain', 'Kite thumb', s => ({ 0.8: 'Calm', 1: 'Normal', 1.3: 'Quick' })[s.gain]], ['swap', 'Kite side', s => s.swap ? 'Left' : 'Right'], ['saver', 'Save battery', s => s.saver ? 'On' : 'Off'], ['forget', 'Lessons', () => st.forgot ? 'Will show again' : 'Show again'],
       ], cw = Math.min(390, (W - inset * 2 - 20) / 2), x0 = (W - cw * 2 - 20) / 2;
       rows.forEach(([id, name, val], i) => {
@@ -136,8 +136,8 @@ export function makeUI() {
       else text(c, `${Math.floor(sim.x)} m`, W / 2, 27, F(700, 20), CREAM, 'center');
       text(c, `${Math.round(Math.hypot(sim.vx, sim.vy) * 3.6)} km/h`, x - 16, 26, F(600, 14), CREAM, 'right');
       c.fillStyle = sim.course.def.look.aurora.colours[0][0]; c.beginPath(); c.arc(x + w + 20, 21, 3.6, 0, TAU); c.fill(); text(c, String(sim.lights), x + w + 30, 26, F(600, 14));
-      // loops in hand
-      for (let i = 0; i < 3; i++) { const q = clamp(sim.pips - i, 0, 1), X = W / 2 - 15 + i * 15; c.strokeStyle = alpha(CREAM, 0.7); c.lineWidth = 1.2; c.beginPath(); c.arc(X, 39, 4.2, 0, TAU); c.stroke(); if (q > 0) { c.fillStyle = q >= 1 ? CORAL : alpha(CREAM, 0.4); c.beginPath(); c.moveTo(X, 39); c.arc(X, 39, 3.6, -Math.PI / 2, -Math.PI / 2 + q * TAU); c.fill(); } }
+      // ropes left: one for every fall you can still afford
+for (let i = 0; i < 3; i++) { const on = i < sim.ropes, X = W / 2 - 16 + i * 16; c.globalAlpha = (on ? 0.95 : 0.5) * st.show; c.beginPath(); c.arc(X, 39, on ? 4.6 : 4, 0, TAU); if (on) { c.fillStyle = CORAL; c.fill(); } else { c.strokeStyle = CREAM; c.lineWidth = 1.2; c.stroke(); } }
       c.globalAlpha = 0.65 * st.show; c.fillStyle = CREAM; c.fillRect(W - inset - 19, 17, 4, 15); c.fillRect(W - inset - 11, 17, 4, 15); c.globalAlpha = 1;
       hits.push({ id: 'pause', x: W - inset - 44, y: 0, w: 62 + inset, h: 58 });
     },
@@ -149,12 +149,12 @@ export function makeUI() {
       box(c, W / 2 - wd / 2, 62, wd, h, 20, DARK + '.62)'); lines.forEach((l, i) => text(c, l, W / 2, 62 + 28 + i * 25, F(600, 19), CREAM, 'center'));
       const spot = (g, x) => {
         let X = x, Y = H * 0.68, r = 25, ring = 0; const u = (t * 0.9) % 1;
-        if (g.mode === 'slide') Y = H * 0.68 - (g.to - 0.6) * 78;
+        const go = Math.sin(Math.min(1, u * 1.7) * Math.PI / 2);
+        if (g.mode === 'to') Y = H * 0.66 + (g.to ? -1 : 1) * (go * 78 - 39);
         if (g.mode === 'hold') ring = u; if (g.mode === 'held') { r = 22; ring = 0.02; } if (g.mode === 'release') { r = 25 + u * 12; c.globalAlpha = 1 - u; }
-        if (g.mode === 'flick') X += 46 * Math.sin(Math.min(1, u * 2) * Math.PI / 2); if (g.mode === 'swipe') X -= 46 * Math.sin(Math.min(1, u * 2) * Math.PI / 2);
+        if (g.mode === 'flick') X -= 46 * go; if (g.mode === 'forward') X += 44 * go; if (g.mode === 'back') X -= 40 * go;
         c.fillStyle = alpha(CREAM, 0.34); c.strokeStyle = CREAM; c.lineWidth = 2; c.beginPath(); c.arc(X, Y, r, 0, TAU); c.fill(); c.stroke();
         if (ring) { c.globalAlpha = 1 - ring; c.beginPath(); c.arc(X, Y, r + ring * 24, 0, TAU); c.stroke(); } c.globalAlpha = 1;
-        if (g.mode === 'slide') { c.globalAlpha = 0.5; c.beginPath(); c.moveTo(X - 7, Y - 40); c.lineTo(X, Y - 48); c.lineTo(X + 7, Y - 40); c.moveTo(X - 7, Y + 40); c.lineTo(X, Y + 48); c.lineTo(X + 7, Y + 40); c.stroke(); c.globalAlpha = 1; }
       };
       if (k.left) spot(k.left, W * (swap ? 0.88 : 0.12)); if (k.right) spot(k.right, W * (swap ? 0.12 : 0.88));
     },

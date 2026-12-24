@@ -6,12 +6,13 @@ A kite-skiing game for phones. A katabatic wind is one that runs down off an ice
 
 ## How it plays
 
-- **Right thumb, the kite.** Slide up and down to keep the kite on the wind line. The line shows where the wind will be over the next few seconds, so you follow it rather than react to it. Flick sideways to loop the kite for a burst.
-- **Left thumb, the skis.** Hold to press down: faster on the way down a slope, and winding up for a jump. Let go to jump. Swipe sideways in the air to flip.
-- **Flow.** Time in the wind and clean landings build it. The northern lights, the music and your speed all grow with it.
-- **Falling short is not the end.** The far side of each chasm is cut into ledges. The lower you land, the longer the climb.
+- **Right thumb, the kite.** Low, it pulls you along. High, it holds you up. Lift grows with speed and costs speed, so height is something you save up for and then spend: over a chasm, over a hill, onto a bridge. Flick sideways to loop the kite for a burst.
+- **Left thumb, the skis.** Hold to press down, let go to jump. While you hold, slide forward to tuck and go faster, or back to dig in: slower, but a higher jump. In the air the same slide turns you, so your skis can meet the slope.
+- **Faint dots** show where you would land with the kite where it is now.
+- **Trouble.** Chasms, crevasses and thin ice each cost a rope, and you have three. The far side of a chasm has a ledge or two, so a near miss costs speed and nothing else. Arches and icicles catch a high kite.
+- **Flow.** Speed, clean landings and lights build it. The northern lights and the music grow with it, and a full measure earns a rope back.
 
-On a computer: up and down arrows fly the kite, left and right loop it, space is the left thumb, A and D flip.
+On a computer: up and down arrows fly the kite, left and right loop it, space is the left thumb, A and D lean.
 
 There are eight crossings, each with its own weather, and the long night, a new endless road every day.
 
@@ -21,9 +22,10 @@ Plain JavaScript modules and one 2D canvas. No framework, no build step for deve
 
 | File | What it does |
 | --- | --- |
-| `src/course.js` | Turns a list of phrases (glide, ice, gap, rollers…) into ground and wind that are written together |
+| `src/course.js` | Turns a list of phrases (hills, gap, bridge, thin ice…) into ground and trouble |
 | `src/levels.js` | The crossings: colours, weather and phrases |
-| `src/sim.js` | The physics, with no drawing in it, plus the bots that test each crossing |
+| `src/sim.js` | The physics, with no drawing in it |
+| `src/bot.js` | Riders that lay out the lights, play the title screen and test each crossing |
 | `src/view.js`, `sky.js`, `weather.js`, `sights.js` | Drawing, and the camera that pulls back before a big jump |
 | `src/coach.js` | Lessons that wait for the moment they are needed |
 | `src/audio.js` | Wind, skis and music, made live with Web Audio |
@@ -34,8 +36,8 @@ The lights you gather in the air sit on the path a bot really flew, so every arc
 ```sh
 npx http-server -c-1 .   # play it locally
 npm test                 # bots ride every crossing
-npm run probe            # how bots of different skill get on
-npm install && npm run shots   # play the whole game in Node and save pictures
+npm run riders           # how riders of different skill get on
+npm install && npm run shots   # play a crossing by touch in Node and save pictures
 ```
 
 Add `?stats` to the address to see frame times, `?auto` to watch a bot ride, and `?go=3` to start at the third crossing.

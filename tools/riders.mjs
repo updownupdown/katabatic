@@ -1,0 +1,2 @@
+// How good each pretend rider is: seconds of lag, wobble, timing error, chance of missing a jump, muddled judgement.
+export const PEOPLE = { perfect: { lag: 0, wob: 0, time: 0, miss: 0, blur: 0 }, expert: { lag: 0.1, wob: 0.05, time: 0.03, miss: 0, blur: 1, flip: 1 }, practised: { lag: 0.2, wob: 0.09, time: 0.05, miss: 0.03, blur: 3 }, casual: { lag: 0.28, wob: 0.15, time: 0.09, miss: 0.08, blur: 7 }, newcomer: { lag: 0.38, wob: 0.24, time: 0.14, miss: 0.25, blur: 14 } };

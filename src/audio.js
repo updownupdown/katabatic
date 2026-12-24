@@ -51,10 +51,12 @@ export function makeAudio() {
       if (!awake || !c || c.state !== 'running') return;
       const v = Math.hypot(sim.vx, sim.vy), near = sim.course.def.storm ? clamp(1 - (sim.x - sim.storm) / 70, 0, 1) : 0, on = sim.course.within;
       level = lerp(level, sim.flow, 1 - Math.exp(-dt * 0.8));
-      to(beds.low.g.gain, 0.09 + 0.1 * sim.match * sim.amp + 0.3 * near + (sim.burst > 0 ? 0.16 : 0)); to(beds.low.b.frequency, 180 + 300 * sim.match * sim.amp + v * 7);
-      to(beds.whistle.g.gain, 0.012 + 0.035 * clamp((sim.amp - 0.8) * 1.4, 0, 1) * sim.match); to(beds.whistle.b.frequency, 420 + 620 * sim.wind + v * 6, 0.15);
+      // Low and fast roars; high and floating thins out to a whistle on the lines.
+      const up = clamp(sim.lift / 20, 0, 1), rush = clamp(v / 34, 0, 1.2);
+      to(beds.low.g.gain, 0.05 + 0.2 * rush * (1 - 0.6 * up) + 0.3 * near + (sim.burst > 0 ? 0.16 : 0)); to(beds.low.b.frequency, 160 + 420 * rush * (1 - 0.35 * up));
+      to(beds.whistle.g.gain, 0.006 + 0.05 * up * rush); to(beds.whistle.b.frequency, 520 + 760 * up + v * 5, 0.12);
       const deep = on(sim.course.powder, sim.x), slick = on(sim.course.glaze, sim.x);
-      to(beds.snow.g.gain, sim.ground ? 0.02 + v * 0.0032 + (deep ? 0.08 : 0) + sim.crouch * 0.03 : 0, 0.03); to(beds.snow.b.frequency, (slick ? 3400 : deep ? 700 : 1300) + v * 32);
+      to(beds.snow.g.gain, sim.ground ? 0.02 + v * 0.0032 + (deep ? 0.08 : 0) + sim.crouch * 0.03 + Math.max(0, -sim.lean) * 0.09 : 0, 0.03); to(beds.snow.b.frequency, (slick ? 3400 : deep ? 700 : 1300) + v * 32);
       this.score(1);
     },
     /** In menus: only a quiet pad. */
@@ -84,12 +86,17 @@ export function makeAudio() {
         case 'heavy': thud(120, 36, 0.24, 0.5); hiss(900, 250, 0.35, 0.25); break;
         case 'loop': hiss(260, 1500, 0.5, 0.4, 1.6); break;
         case 'noloop': thud(170, 120, 0.09, 0.08); break;
-        case 'flip': hiss(700, 1500, 0.3, 0.09); break;
         case 'flipped': pluck(key + 36, 0.05); pluck(key + 40, 0.05, c.currentTime + 0.09); break;
-        case 'smash': case 'crash': hiss(3800, 700, 0.35, 0.4, 0.8); thud(150, 40, 0.2, 0.4); break;
+        case 'smash': case 'ice': hiss(3800, 700, 0.35, 0.4, 0.8); thud(150, 40, 0.2, 0.4); break;
         case 'clip': hiss(4200, 1500, 0.2, 0.2, 0.8); break;
-        case 'tumble': thud(130, 34, 0.35, 0.5); hiss(800, 260, 0.5, 0.3); break;
+        case 'crash': thud(130, 34, 0.35, 0.5); hiss(800, 260, 0.5, 0.3); break;
         case 'ledge': thud(120, 40, 0.22, 0.22 + e.v * 0.06); hiss(1000, 300, 0.4, 0.16); break;
+        case 'sloppy': thud(120, 50, 0.16, 0.25); hiss(1200, 400, 0.4, 0.2); break;
+        case 'under': hiss(300, 1400, 0.35, 0.14, 0.8); break; case 'near': hiss(2600, 1200, 0.18, 0.1); break;
+        case 'snag': hiss(2400, 300, 0.6, 0.4, 1.2); thud(200, 60, 0.25, 0.3); break;
+        case 'fall': hiss(900, 160, 1, 0.35, 0.6); break; case 'water': thud(90, 30, 0.5, 0.5); hiss(1600, 200, 1, 0.45, 0.5); break;
+        case 'rope': pluck(key + 24, 0.06); pluck(key + 31, 0.06, c.currentTime + 0.1); break;
+        case 'over': [12, 7, 3, 0].forEach((n, i) => pluck(key + 12 + n, 0.05, c.currentTime + i * 0.2)); break;
         case 'full': [0, 7, 12, 16, 19, 24].forEach((n, i) => pluck(key + 24 + n, 0.035, c.currentTime + i * 0.09, 0.5)); break;
         case 'home': [0, 4, 7, 12, 16].forEach((n, i) => pluck(key + 24 + n, 0.06, c.currentTime + i * 0.13)); break;
         case 'caught': hiss(300, 900, 1.6, 0.4, 0.6); break;

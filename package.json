@@ -8,8 +8,8 @@
     "start": "npx http-server -c-1 .",
     "test": "node --test test/*.test.mjs",
     "build": "node tools/build.mjs",
-    "shots": "node tools/shots.mjs",
-    "probe": "node tools/probe.mjs"
+    "shots": "node tools/ride.mjs 1 practised 1 shots",
+    "riders": "node tools/people.mjs"
   },
   "devDependencies": {
     "@fontsource/archivo": "^5.3.1",

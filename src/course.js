@@ -1,222 +1,148 @@
-// Turns a level's list of phrases into ground, wind and things to meet.
+// Turns a level's list of phrases into ground, bridges, voids and other trouble.
 //
 // The ground is a chain of points with a height and a slope, joined by smooth
-// curves. The wind is written alongside it as angles at places, so both thumbs
-// are always given the same phrase of music: the wind drops on the run-in,
-// swells as the lip comes, holds through the flight and settles on landing.
-import { clamp, lerp, rng, smooth } from './util.js';
+// curves. Every phrase asks the same question in a new way: go low and fast, or
+// spend that speed on lift and float over it?
+import { clamp, lerp, rng } from './util.js';
 
 export const STEP = 0.5;         // metres between samples
 export const LINE = 15.5;        // kite line length, metres
-export const WIND_LO = 0.08;     // lowest and highest wind angle, radians
-export const WIND_HI = 1.28;
+export const HAND = 1.7;         // where the lines start, above the skis
+const ABYSS = 70;                // how far down a void goes
 
-// How each size of chasm is cut: length of the floor, number of ledges, depth.
+// Each size of chasm: open water or air, ledges on the far side, and the lip you leave from.
 const CHASMS = {
-  S: { floor: 7, ledges: 1, depth: 8.5, drop: 1.5, lip: 0.24, run: 34 },
-  M: { floor: 9, ledges: 2, depth: 12.5, drop: 2.4, lip: 0.27, run: 44 },
-  L: { floor: 13, ledges: 3, depth: 17, drop: 3.6, lip: 0.32, run: 56 },
-  XL: { floor: 18, ledges: 4, depth: 22, drop: 5, lip: 0.38, run: 78 },
+  S: { open: 18, ledges: 1, lip: 0.2, run: 34, drop: 1 },
+  M: { open: 33, ledges: 2, lip: 0.24, run: 42, drop: 2 },
+  L: { open: 50, ledges: 2, lip: 0.28, run: 56, drop: 3.5 },
+  XL: { open: 66, ledges: 2, lip: 0.33, run: 76, drop: 6 },
 };
 
 export function buildCourse(def) {
-  const R = rng(def.seed || 1);
-  const rnd = (a, b) => a + (b - a) * R();
-  const pts = [];                 // {x, y, m}
-  const wind = [];                // {x, a, s}
-  const gaps = [], ice = [], powder = [], glaze = [], lips = [], arcs = [], kiteLights = [], rests = [];
+  const R = rng(def.seed || 1), rnd = (a, b) => a + (b - a) * R();
+  const pts = [], gaps = [], ice = [], powder = [], glaze = [], thin = [], decks = [], drops = [], lips = [], arcs = [], rests = [], safe = [];
   let X = -80, Y = 6;
-  const swing = def.swing ?? 0.3; // how far the wind wanders on easy ground
   const grade = def.grade ?? 0.06;
-  let meander = 0.45;
-
   const at = (dx, dy, m) => { X += dx; Y += dy; pts.push({ x: X, y: Y, m }); };
-  const blow = (x, a, s = 1) => wind.push({ x, a: clamp(a, WIND_LO, WIND_HI), s });
-  const lights = (x0, x1, n) => { for (let i = 0; i < n; i++) kiteLights.push(lerp(x0, x1, n > 1 ? i / (n - 1) : 0.5)); };
+  const mark = () => safe.push(X + 2);
 
   const phrases = {
-    /** Rolling ground with a wandering wind. */
-    glide(len = 120, o = {}) {
-      const end = X + len, x0 = X;
-      let up = R() < 0.5;
-      while (X < end - 14) {
-        const d = Math.min(rnd(24, 36), Math.max(14, end - X)), a = rnd(0.7, 1.9) * (o.rough ?? 1);
-        at(d, -grade * d + (up ? a : -a), -grade * 0.5);
-        up = !up;
-      }
-      for (let x = x0 + 20; x < end - 12; x += rnd(0.86, 1.18) * (def.beat ?? 50)) {
-        // Step to the other side of the middle each time, so the wind keeps moving.
-        meander = clamp(meander < 0.58 ? 0.58 + rnd(0.5, 1) * swing : 0.58 - rnd(0.5, 1) * swing, 0.12, 1.15);
-        blow(x, meander, rnd(0.95, 1.15) + (o.gust ?? 0));
-      }
-      if (o.lights !== 0) for (let x = x0 + 30; x < end - 34; x += 74) lights(x, x + 30, o.lights ?? 6);
+    /** Easy rolling ground. */
+    glide(len = 100, o = {}) {
+      const end = X + len; let up = R() < 0.5; mark();
+      while (X < end - 14) { const d = Math.min(rnd(24, 36), Math.max(14, end - X)), a = rnd(0.8, 2.1) * (o.rough ?? 1); at(d, -grade * d + (up ? a : -a), -grade * 0.5); up = !up; }
     },
-    /** Even rollers: press down the back, let go up the face. */
-    rollers(n = 3, o = {}) {
-      const size = o.size ?? 3.7, gapX = o.space ?? 31;
-      at(16, -1, -0.02);
-      const s0 = X;
+    /** Hills big enough to be worth flying over. */
+    hills(n = 2, o = {}) {
+      const size = o.size ?? 11, wide = o.wide ?? 86; mark();
+      at(26, -size * 0.55, 0);
       for (let i = 0; i < n; i++) {
-        at(gapX * 0.5, -size - gapX * 0.5 * grade, 0);
-        blow(X - 2, 0.26, 1.15);
-        at(gapX * 0.5, size - gapX * 0.5 * grade, 0);
-        blow(X + 4, 0.8, 1.15);
-        lips.push({ x: X - 7, kind: 'roll' });
+        at(wide * 0.42, size, 0.04); lips.push({ x: X - 5, kind: 'hill' });
+        const s0 = X;
+        at(wide * 0.58, -size - wide * grade * 1.5, 0);
+        arcs.push([s0 - 4, i < n - 1 ? X + wide * 0.7 : X]);
       }
-      arcs.push([s0 + gapX * 0.6, X + 26]);
-      at(26, -size, -0.12);
-      blow(X, 0.4, 1);
-      at(14, -1.4, -0.03);
+      at(18, -0.8, -0.05);
     },
-    /** A snow ramp with standing ice behind it. */
+    /** Quick rollers. */
+    rollers(n = 3, o = {}) {
+      const size = o.size ?? 3.9, gapX = o.space ?? 34; mark(); at(16, -1, -0.02); const s0 = X;
+      for (let i = 0; i < n; i++) { at(gapX * 0.5, -size - gapX * 0.5 * grade, 0); at(gapX * 0.5, size - gapX * 0.5 * grade, 0); lips.push({ x: X - 6, kind: 'roll' }); }
+      arcs.push([s0 + gapX * 0.6, X + 24]); at(28, -size - 1, -0.12); at(16, -1.4, -0.03);
+    },
+    /** Standing ice. With a ramp it says jump; without one you have to find the lift yourself. */
     ice(o = {}) {
-      const tall = o.tall ?? 3.2;
-      at(12, -0.9, -0.05);
-      blow(X - 6, 0.34, 1);
-      at(9, -0.1, 0.05);
-      at(13, 1.6, 0.17);
-      const lip = X;
-      lips.push({ x: lip, kind: 'ice' });
-      blow(lip + 2, 0.82, 1.1);
-      at(3.2, -1.5, -0.08);
-      const n = o.count ?? 1;
-      for (let i = 0; i < n; i++) ice.push({ x: lip + 6 + i * 3.4, h: tall * (i % 2 ? 0.8 : 1), broken: 0, seed: ice.length + 1 });
-      at(6 + n * 3.4, -0.9, -0.1);
-      at(44, -10.4, -0.24);
-      blow(X - 14, 0.42, 1);
-      at(20, -2.3, -0.04);
-      arcs.push([lip - 2, lip + 30]);
+      const n = o.count ?? 1, tall = o.tall ?? 3; mark(); at(14, -1, -0.05);
+      if (o.flat) { at(16, -0.8, -0.04); lips.push({ x: X, kind: 'ice', flat: true }); at(6, -0.3, -0.05); } else { at(9, -0.1, 0.05); at(12, 1.5, 0.17); lips.push({ x: X, kind: 'ice' }); at(3.2, -1.3, -0.08); }
+      const lip = lips[lips.length - 1].x;
+      for (let i = 0; i < n; i++) ice.push({ x: lip + 8.5 + i * 3.6, h: tall * (i % 2 ? 0.8 : 1), broken: 0, seed: ice.length + 1 });
+      at(6 + n * 3.6, -0.9, -0.1); at(42, -9.6, -0.23); at(20, -2.2, -0.04); arcs.push([lip - 2, lip + 34]);
     },
-    /** A chasm. Its far side is cut into ledges, so falling short costs time and never the run. */
+    /** A chasm. Its last few metres are ledges that cost you; short of those there is nothing. */
     gap(size = 'M') {
-      const g = CHASMS[size];
-      at(10, -0.4, -0.05);
-      blow(X, 0.3, 1.15);
-      at(g.run * 0.62, -g.run * 0.62 * 0.17, -0.17);
-      at(g.run * 0.38, -1.4, 0);
-      blow(X - 4, 0.36, 1.25);
-      at(15, 2.1, g.lip);
-      const lip = X, top = Y;
-      lips.push({ x: lip, kind: 'gap' });
-      blow(lip - 2, 0.86, 1.4);
-      at(1.6, -g.depth, 0);
-      at(g.floor, 0.5, 0.12);
-      const rise = (g.depth - g.drop - 0.5) / (g.ledges + 1), shelves = [];
-      for (let i = 0; i < g.ledges; i++) {
-        at(5, rise - 0.3, 0.1);
-        shelves.push(X);
-        at(6, 0.3, 0.06);
+      const g = def.hard && size !== 'S' ? { ...CHASMS[size], ledges: 1, open: CHASMS[size].open + 5 } : CHASMS[size]; mark();
+      at(10, -0.4, -0.05); at(g.run * 0.62, -g.run * 0.62 * 0.17, -0.17); at(g.run * 0.38, -1.4, 0); at(15, 1.9, g.lip);
+      const lip = X, top = Y, far = top - g.drop, rise = 4.4, shelves = [];
+      lips.push({ x: lip, kind: 'gap', size });
+      at(1.4, -ABYSS, 0); at(g.open - 2.4, 0, 0);
+      X += 1; Y = far - rise * g.ledges; pts.push({ x: X, y: Y, m: 0.04 });
+      const wall = X;
+      for (let i = 0; i < g.ledges; i++) { shelves.push(X); at(5.5, 0.3, 0.06); at(3.6, rise - 0.3, i < g.ledges - 1 ? 0.1 : -0.04); }
+      gaps.push({ lip, wall, far: X, top, y: Y, size, shelves });
+      const end = X, run = 34 + g.open * 0.35; at(6, -0.9, -0.2); at(run, -run * 0.32, -0.28); at(24, -2.8, -0.03);
+      arcs.push([lip - 2, end + run * 0.7]);
+    },
+    /** Several narrow cracks: hop each, or cross the lot in one float. */
+    slots(n = 3) {
+      mark(); at(24, -3.4, -0.14); at(12, 0, 0.12); const s0 = X; let y0;
+      for (let i = 0; i < n; i++) {
+        lips.push({ x: X, kind: 'gap', size: 'slot', more: i < n - 1 }); const lip = X, top = Y; at(1.2, -ABYSS, 0); at(6.6, 0, 0); X += 1; Y = top - 0.9; pts.push({ x: X, y: Y, m: -0.04 });
+        gaps.push({ lip, wall: X, far: X, top, y: Y, size: 'slot', shelves: [] }); y0 = X;
+        if (i < n - 1) { at(13, -1.1, 0); at(7, 0.7, 0.13); }
       }
-      Y = top - g.drop - rise;
-      at(4.6, rise, -0.05);
-      const far = X;
-      gaps.push({ lip, far, top, y: Y, size, shelves, floor: lip + 1.6 + g.floor, depth: g.depth });
-      blow(lerp(lip, far, 0.55), 1.06, 1.45);
-      const run = 30 + g.ledges * 9;
-      at(6, -0.9, -0.2);
-      at(run, -run * 0.31, -0.28);
-      blow(far + run * 0.55, 0.62, 1.15);
-      at(24, -2.9, -0.03);
-      blow(X + 6, 0.36, 1);
-      arcs.push([lip - 2, far + run * 0.7]);
+      at(6, -1.2, -0.2); at(34, -9, -0.24); at(20, -2.3, -0.04); arcs.push([s0 - 2, y0 + 26]);
     },
-    /** Deep snow. It drags unless the kite is holding you up. */
-    powder(len = 80) {
-      const x0 = X + 4;
-      phrases.glide(len, { rough: 0.7, lights: 5 });
-      powder.push([x0, X - 4]);
+    /** A bridge of ice. Float onto it, or bring the kite down and shoot the fast ice underneath. */
+    bridge(len = 80) {
+      mark(); at(30, -5.2, -0.13); at(12, 0, 0.1); at(13, 2.5, 0.28); const lip = X, top = Y; lips.push({ x: lip, kind: 'deck' });
+      at(4, -1.4, -0.4); at(18, -7, -0.18); const g0 = X; at(len * 0.5, -len * 0.045, -0.05); at(len * 0.5 + 6, -len * 0.045 - 0.4, -0.05); const g1 = X;
+      const x0 = lip + 25, x1 = x0 + len, y0 = top + 1.8, m = -0.05;
+      decks.push({ x0, x1, y0, m, thick: 2.5, kind: 'bridge', top: x => y0 + m * (x - x0) });
+      glaze.push([g0 - 4, g1 - 4]); at(18, -2.6, -0.12); at(30, -4.2, -0.06); arcs.push([lip - 1, x0 + 12]); arcs.push([x1 - 1, x1 + 40]);
+      decks[decks.length - 1].lights = [x0 + 14, x1 - 6];
     },
+    /** An arch across the way. Nothing to jump: bring the kite down. */
+    arch() {
+      mark(); at(34, -3.2, -0.07); const x0 = X, y0 = Y; at(26, -1.8, -0.06); at(16, -1, -0.05);
+      const base = y0 - 0.6; decks.push({ x0: x0 + 4, x1: x0 + 12, y0: base + 11.6, m: 0, thick: 2.6, kind: 'arch', foot: base - 2, top: () => base + 11.6 });
+    },
+    /** Thin ice over black water. Cross it fast, or keep your weight off it. */
+    thinice(len = 64) { mark(); at(16, -2, -0.08); const x0 = X; at(len * 0.5, -len * 0.012, -0.012); at(len * 0.5, -len * 0.012, -0.012); thin.push({ x0, x1: X, crack: 0 }); at(18, -1.3, -0.07); },
+    /** The ground simply stops, and starts again lower down. */
+    drop(h = 16) { mark(); at(30, -3.4, -0.1); at(14, 0.2, 0.08); lips.push({ x: X, kind: 'drop' }); const lip = X; drops.push({ x: X, h }); at(2.4, -h, -0.7); at(34, -15, -0.36); at(30, -5.4, -0.06); arcs.push([lip - 1, lip + 44]); },
+    /** Deep snow. It drags at you unless the kite holds you up, and it catches your tips if you tuck. */
+    powder(len = 80) { const x0 = X + 4; phrases.glide(len, { rough: 0.7 }); powder.push([x0, X - 4]); },
     /** Blue ice: a long fast slope. */
-    glaze(len = 90) {
-      const x0 = X + 6;
-      at(len * 0.3, -len * 0.3 * 0.11, -0.13);
-      blow(X, 0.2, 1.3);
-      at(len * 0.4, -len * 0.4 * 0.14, -0.13);
-      blow(X, 0.5, 1.2);
-      at(len * 0.3, -len * 0.3 * 0.08, -0.03);
-      glaze.push([x0, X]);
-      lights(x0 + 10, X - 10, 7);
-    },
-    /** Quiet, near-flat ground: room to breathe and look up. */
-    rest(len = 110) {
-      const x0 = X;
-      at(len * 0.5, -len * 0.5 * grade * 0.8 - 0.6, -grade * 0.8);
-      blow(x0 + len * 0.25, 0.5, 0.95);
-      at(len * 0.5, -len * 0.5 * grade * 0.8 + 0.6, -grade * 0.8);
-      blow(x0 + len * 0.7, 0.66, 0.95);
-      lights(x0 + 22, x0 + len - 16, 9);
-      rests.push([x0, X]);
-    },
-    /** One long swell of wind: up slowly, over, and down again. */
-    swell(len = 130) {
-      const x0 = X;
-      phrases.glide(len, { rough: 0.6, lights: 0 });
-      while (wind.length && wind[wind.length - 1].x > x0) wind.pop();
-      blow(x0 + len * 0.12, 0.24, 1);
-      blow(x0 + len * 0.52, 1.08, 1.5);
-      blow(x0 + len * 0.95, 0.28, 1);
-      lights(x0 + len * 0.2, x0 + len * 0.84, 11);
-    },
+    glaze(len = 90) { mark(); const x0 = X + 6; at(len * 0.3, -len * 0.3 * 0.11, -0.13); at(len * 0.4, -len * 0.4 * 0.14, -0.13); at(len * 0.3, -len * 0.3 * 0.08, -0.03); glaze.push([x0, X]); },
+    /** Quiet ground: room to breathe and look up. A spare rope waits here. */
+    rest(len = 100) { const x0 = X; mark(); at(len * 0.5, -len * 0.5 * grade * 0.8 - 0.6, -grade * 0.8); at(len * 0.5, -len * 0.5 * grade * 0.8 + 0.6, -grade * 0.8); rests.push([x0, X]); },
   };
 
-  // A flat start to settle on.
-  pts.push({ x: X, y: Y, m: 0 });
-  at(80, -3, -0.05); at(40, -1.6, -0.05);
-  blow(-80, 0.5, 0.95); blow(8, 0.5, 0.95);
+  pts.push({ x: X, y: Y, m: 0 }); at(80, -3, -0.05); at(40, -1.8, -0.05);
+  safe.push(0);
   for (const [name, ...args] of def.phrases) phrases[name](...args);
   const len = X + 40;
-  at(50, -1.6, -0.02); blow(X, 0.45, 0.9); at(60, -1, 0); at(200, -2, 0); blow(X, 0.4, 0.9);
-
-  return finish(def, { pts, wind, gaps, ice, powder, glaze, lips, arcs, rests, kiteLights, len });
+  at(50, -1.6, -0.02); at(60, -1, 0); at(240, -2, 0);
+  return finish(def, { pts, gaps, ice, powder, glaze, thin, decks, drops, lips, arcs, rests, safe, len });
 }
 
 function finish(def, c) {
-  const x0 = c.pts[0].x, n = Math.ceil((c.pts[c.pts.length - 1].x - x0) / STEP);
-  const h = new Float32Array(n + 2), a = new Float32Array(n + 2), s = new Float32Array(n + 2);
-  // ground: cubic curves through the points
+  const x0 = c.pts[0].x, n = Math.ceil((c.pts[c.pts.length - 1].x - x0) / STEP), h = new Float32Array(n + 2);
   for (let i = 0, p = 0; i < n + 2; i++) {
     const x = Math.min(x0 + i * STEP, c.pts[c.pts.length - 1].x - 1e-6);
     while (p < c.pts.length - 2 && x >= c.pts[p + 1].x) p++;
     const A = c.pts[p], B = c.pts[p + 1], d = B.x - A.x, t = (x - A.x) / d, t2 = t * t, t3 = t2 * t;
     h[i] = (2 * t3 - 3 * t2 + 1) * A.y + (t3 - 2 * t2 + t) * d * A.m + (3 * t2 - 2 * t3) * B.y + (t3 - t2) * d * B.m;
   }
-  // wind: joined, then softened twice so it always turns like something heavy
-  c.wind.sort((p, q) => p.x - q.x);
-  for (let i = 0, p = 0; i < n + 2; i++) {
-    const x = x0 + i * STEP;
-    while (p < c.wind.length - 2 && x >= c.wind[p + 1].x) p++;
-    const A = c.wind[p], B = c.wind[p + 1], t = smooth(A.x, B.x, x);
-    a[i] = lerp(A.a, B.a, t); s[i] = lerp(A.s, B.s, t);
-  }
-  const soft = def.soft ?? 9;
-  for (const v of [a, s]) for (let k = 0; k < 2; k++) blur(v, Math.round(soft / STEP));
-
-  const sample = v => x => {
-    const f = clamp((x - x0) / STEP, 0, n), i = Math.floor(f);
-    return v[i] + (v[i + 1] - v[i]) * (f - i);
-  };
-  const land = sample(h), windA = sample(a), windS = sample(s);
-  // A smoothed ground line, bridging the chasms, for the kite's path and the camera.
+  const sample = v => x => { const f = clamp((x - x0) / STEP, 0, n), i = Math.floor(f); return v[i] + (v[i + 1] - v[i]) * (f - i); };
+  const land = sample(h);
+  // A smoothed ground line, bridging the voids, for the camera and the far scenery.
   const e = Float32Array.from(h);
-  for (const g of c.gaps) for (let i = Math.ceil((g.lip - x0) / STEP); i * STEP + x0 < g.far; i++) e[i] = Math.max(h[i], lerp(g.top, g.y, (i * STEP + x0 - g.lip) / (g.far - g.lip)));
+  for (const g of c.gaps) for (let i = Math.floor((g.lip - x0) / STEP); i * STEP + x0 < g.far + 0.5; i++) e[i] = lerp(g.top, g.y, clamp((i * STEP + x0 - g.lip) / (g.far - g.lip), 0, 1));
   for (let k = 0; k < 2; k++) blur(e, Math.round(11 / STEP));
   const even = sample(e);
-
-  def.fall = (land(0) - land(c.len)) / c.len;    // average drop per metre, for the far scenery
-  const course = {
-    ...c, def, x0, end: x0 + n * STEP, land, windA, windS, even,
-    slope: x => (land(x + 0.6) - land(x - 0.6)) / 1.2,
+  def.fall = (land(0) - land(c.len)) / c.len;
+  const slope = x => (land(x + 0.6) - land(x - 0.6)) / 1.2;
+  return {
+    ...c, def, x0, end: x0 + n * STEP, land, even, slope,
     gapAt: x => c.gaps.find(g => x > g.lip && x < g.far),
+    deckAt: (x, more = 0) => c.decks.find(d => x > d.x0 - more && x < d.x1 + more),
     within: (list, x) => list.some(q => x > q[0] && x < q[1]),
-    // where the far-off sight comes into view: the quiet stretches, but not two close together
     sightsAt: c.rests.filter((r, i) => i === 0 || r[0] - c.rests[i - 1][0] > 700).slice(0, 3),
+    // everything worth pulling the camera back for: {lip, far} in metres
+    big: [...c.gaps.filter(g => g.size !== 'slot'), ...c.decks.map(d => ({ lip: d.x0 - 25, far: d.x0 + 34 })), ...c.drops.map(d => ({ lip: d.x, far: d.x + 48 })), ...c.lips.filter(l => l.kind === 'hill').map(l => ({ lip: l.x, far: l.x + 78 }))].sort((a, b) => a.lip - b.lip),
     lights: [],
   };
-  for (const x of c.kiteLights) {
-    const w = windA(x);
-    course.lights.push({ x: x + LINE * Math.cos(w), y: even(x) + 1.7 + LINE * Math.sin(w), kite: true, at: x, got: 0 });
-  }
-  return course;
 }
 
 function blur(v, r) {

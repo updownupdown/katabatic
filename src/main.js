@@ -2,17 +2,18 @@
 import { clamp, lerp, ease } from './util.js';
 import { LEVELS, longNight } from './levels.js';
 import { buildCourse } from './course.js';
-import { makeSim, makeBot, strewLights } from './sim.js';
+import { makeSim } from './sim.js';
+import { makeBot, strewLights } from './bot.js';
 import { makeView } from './view.js';
 import { makeInput } from './input.js';
 import { makeAudio } from './audio.js';
 import { makeCoach } from './coach.js';
 import { makeUI, clockText } from './ui.js';
-import { save, NIGHT_NEEDS } from './save.js';
+import { save, NIGHT_NEEDS, OPEN_ALL } from './save.js';
 
-export const VERSION = '0.3.1';
-const HELP = [0, 0.42, 0.72], STEP = 1 / 120;
-const FLOW_GOAL = 0.7, LIGHT_GOAL = 0.75;
+export const VERSION = '0.4.0';
+const HELP = [0, 2.2, 5], STEP = 1 / 120;
+const FLOW_GOAL = 0.5;
 
 // For checking a release: ?stats shows frame times, ?auto lets a bot ride, ?go=3 starts at a crossing.
 const ask = new URLSearchParams(location.search), stats = ask.has('stats'), auto = ask.has('auto');
@@ -28,20 +29,21 @@ let stale = false, last = 0, skip = false, frames = 0, seconds = 0;
 const day = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
 const cards = LEVELS.map(d => ({ def: d }));
 const night = { def: null };
+const built = new Map();             // each road is laid out once
 
 // ---- starting a ride
 function load(d, demo) {
   def = d; const s = save.d.set;
-  const course = strewLights(buildCourse(d));
-  sim = makeSim(course, { kite: demo ? 'ember' : save.d.kite, help: demo ? 0 : HELP[s.help] });
-  view = makeView(sim, d.look, { kite: demo ? 'ember' : save.d.kite, saver: s.saver, quiet: demo, noRibbon: demo });
-  view.resize(W, H, scale); bot = demo ? makeBot(sim, 0.93) : null;
+  const course = built.get(d) || strewLights(buildCourse(d)); built.set(d, course);
+  sim = makeSim(course, { kite: demo ? 'ember' : save.d.kite, help: demo ? 2.2 : HELP[s.help] });
+  view = makeView(sim, d.look, { kite: demo ? 'ember' : save.d.kite, saver: s.saver, quiet: demo });
+  view.resize(W, H, scale); bot = demo ? makeBot(sim, { lag: 0.05, wob: 0.03, time: 0.02, miss: 0, blur: 1, flip: 1 }, 3) : null;
   coach = demo ? null : makeCoach(sim, save.d.learned, () => save.put());
   input.clear(); input.follow(() => sim.th); audio.key(d.key || 0);
 }
 function start(d) { pilot = null; load(d, false); result = null; paused = false; resume = 0.25; over = 0; go('ride'); }
 function attract() { const open = LEVELS.filter((_, i) => isOpen(i)); load(open[Math.floor(Math.random() * open.length)], true); }
-const isOpen = i => i === 0 || !!save.d.best[LEVELS[i - 1].id]?.flags[0];
+const isOpen = i => OPEN_ALL || i === 0 || !!save.d.best[LEVELS[i - 1].id]?.flags[0];
 const done = () => LEVELS.filter(l => save.d.best[l.id]?.flags[0]).length;
 
 function go(to) {
@@ -51,24 +53,24 @@ function go(to) {
 function refresh() {
   cards.forEach((c, i) => { const b = save.d.best[c.def.id]; c.open = isOpen(i); c.flags = b?.flags || []; c.best = b?.t ? clockText(b.t) : ''; c.why = i ? `Finish ${LEVELS[i - 1].name} first` : ''; });
   const D = day(); if (!night.def || night.day !== D) { night.def = longNight(D); night.day = D; night.img = null; }
-  night.open = done() >= NIGHT_NEEDS; night.flags = []; night.why = `Finish ${NIGHT_NEEDS} crossings to open it`;
+  night.open = OPEN_ALL || done() >= NIGHT_NEEDS; night.flags = []; night.why = `Finish ${NIGHT_NEEDS} crossings to open it`;
   night.best = save.d.night.best ? `${save.d.night.best} m` : '';
 }
 /** The first crossing not finished yet, or the last one. */
 const nextUp = () => { const i = LEVELS.findIndex(l => !save.d.best[l.id]?.flags[0]); return i < 0 ? LEVELS.length - 1 : i; };
 
 function finish() {
-  const flow = sim.flowTime / sim.t, share = sim.course.lights.length ? sim.lights / sim.course.lights.length : 0, facts = [[String(Math.round(sim.top * 3.6)), 'km/h at your fastest'.slice(0, 13)], [`${Math.round(sim.longest)} m`, 'longest jump'], [String(sim.silk), 'clean landings'], [String(sim.flips), sim.flips === 1 ? 'flip' : 'flips']];
+  const flow = sim.flowTime / sim.t, share = sim.course.lights.length ? sim.lights / sim.course.lights.length : 0, facts = [[String(Math.round(sim.top * 3.6)), 'km/h at your fastest'.slice(0, 13)], [`${Math.round(sim.longest)} m`, 'longest jump'], [String(sim.clean), 'clean landings'], [String(sim.flips), sim.flips === 1 ? 'flip' : 'flips']];
   facts[0][1] = 'top km/h';
   if (def.endless) {
     const m = Math.floor(sim.x), n = save.d.night, record = m > n.best; if (n.day !== night.day) { n.day = night.day; n.today = 0; }
     n.today = Math.max(n.today, m); n.best = Math.max(n.best, m); save.put();
     result = { title: `${m} metres`, line: record ? 'The furthest you have been.' : `Best today ${n.today} m, best ever ${n.best} m`, goals: [['Time out there', clockText(sim.t), true], ['In flow', Math.round(flow * 100) + '%', flow >= FLOW_GOAL], ['Lights gathered', String(sim.lights), sim.lights > 0]], facts };
   } else {
-    const flags = [sim.won, sim.won && flow >= FLOW_GOAL, sim.won && share >= LIGHT_GOAL], r = save.record(def.id, { won: sim.won, t: sim.t, flow, lights: share, flags }), i = LEVELS.indexOf(def);
+    const flags = [sim.won, sim.won && flow >= FLOW_GOAL, sim.won && !sim.falls && !sim.crashes], r = save.record(def.id, { won: sim.won, t: sim.t, flow, lights: share, flags }), i = LEVELS.indexOf(def);
     result = {
-      title: sim.won ? 'You reached the hut' : 'The storm caught you', line: !sim.won ? `${Math.round(sim.course.len - sim.x)} m short. Time in the wind is what keeps you ahead.` : r.faster && !r.first ? `${clockText(sim.t)}, your fastest yet` : clockText(sim.t),
-      goals: [['Reach the hut', sim.won ? 'Yes' : 'Not yet', flags[0]], ['In flow for 70% of the way', Math.round(flow * 100) + '%', flags[1]], ['Gather 75% of the lights', Math.round(share * 100) + '%', flags[2]]],
+      title: sim.won ? 'You reached the hut' : sim.taken > 1 ? 'The storm caught you' : 'Out of rope', line: !sim.won ? `${Math.round(sim.course.len - sim.x)} m from the hut. Time in flow earns a rope back.` : r.faster && !r.first ? `${clockText(sim.t)}, your fastest yet` : clockText(sim.t),
+      goals: [['Reach the hut', sim.won ? 'Yes' : 'Not yet', flags[0]], ['In flow for half the way', Math.round(flow * 100) + '%', flags[1]], ['No falls and no crashes', flags[2] ? 'Yes' : String(sim.falls + sim.crashes), flags[2]]],
       facts, next: sim.won && i < LEVELS.length - 1,
     };
   }
@@ -104,7 +106,7 @@ function full() {
   } catch { /* the game works without it */ }
 }
 const buzz = ms => { if (save.d.set.buzz) try { navigator.vibrate?.(ms); } catch { /* no motor */ } };
-const BUZZ = { pop: 8, silk: 14, heavy: 35, loop: 22, smash: 30, crash: 60, clip: 25, tumble: 70, ledge: 45, flipped: 18, home: 40 };
+const BUZZ = { pop: 8, silk: 14, heavy: 35, loop: 22, smash: 30, crash: 65, clip: 25, tumble: 70, ledge: 40, flipped: 18, home: 40, sloppy: 25, snag: 45, fall: 60, water: 60, rope: 12, under: 10 };
 
 // ---- each frame
 function frame(now) {
@@ -135,12 +137,12 @@ function tick(el) {
   let dt = el;
   if (riding) {
     resume = Math.min(1, resume + el * 0.9);
-    if (auto) pilot ||= makeBot(sim, 0.9);
-    const c = auto ? pilot(el) : input.read(el, !sim.ground); coach?.update(el, c); dt = el * (coach ? coach.slow : 1) * (resume < 1 ? 0.25 + 0.75 * resume * resume : 1);
-    advance(dt, sim.done ? { kite: 1.25, hold: false } : c);
+    if (auto) pilot ||= makeBot(sim, { lag: 0.05, wob: 0.03, time: 0.02, miss: 0, blur: 1, flip: 1 }, 3);
+    const c = auto ? pilot(el) : input.read(el); coach?.update(el, c); dt = el * (coach ? coach.slow : 1) * (resume < 1 ? 0.25 + 0.75 * resume * resume : 1);
+    advance(dt, sim.done ? { kite: 1.1, hold: false, lean: 0 } : c);
     if (sim.done && (over += el) > (sim.won ? 1.5 : 1)) finish();
   } else if (moving) {
-    if (result && screen === 'result') advance(dt, { kite: 1.25, hold: false });
+    if (result && screen === 'result') advance(dt, { kite: 1.1, hold: false, lean: 0 });
     else { advance(dt, null); if (sim.done) attract(); }
   }
   if (riding) audio.ride(sim, el); else audio.idle(el);
@@ -158,7 +160,7 @@ let real = 0; const now2 = () => (real += 0.016);
 function advance(dt, ctl) {
   const n = Math.max(1, Math.ceil(dt / STEP - 0.01)), h = dt / n;
   for (let i = 0; i < n; i++) {
-    sim.step(h, ctl || bot(h)); if (ctl) { ctl.flip = 0; ctl.loop = 0; }
+    sim.step(h, ctl || bot(h)); if (ctl) ctl.loop = 0;
     for (const e of sim.events) { view.react(e); if (bot) continue; coach?.react(e); if (screen === 'ride') { audio.react(e); if (BUZZ[e.type] && !(e.type === 'pop' && e.v < 2)) buzz(BUZZ[e.type]); } }
     sim.events.length = 0;
   }

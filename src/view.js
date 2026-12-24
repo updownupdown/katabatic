@@ -1,12 +1,13 @@
 // Draws the ice, the skier and the kite, and decides how far back the camera stands.
 import { clamp, lerp, ease, hash, smooth, mix, alpha, TAU } from './util.js';
-import { LINE } from './course.js';
+import { LINE, HAND } from './course.js';
+import { flight } from './sim.js';
 import { makeSky } from './sky.js';
 import { makeWeather } from './weather.js';
 import { drawSights } from './sights.js';
 
 export const CORAL = '#ff5a43', CREAM = '#ffe9cf', INK = '#04100f';
-const WIDE = 108;                 // metres across the screen on easy ground
+const WIDE = 112;                 // metres across the screen on easy ground
 const LEVEL = 0.7;               // height of the ground line on screen, from the top
 const SKIER_AT = 0.25;           // where he stands, as a share of the width
 
@@ -18,12 +19,12 @@ export const WINGS = {
 };
 
 export function makeView(sim, look, opt = {}) {
-  const { course } = sim, { land, windA, windS } = course;
+  const { course } = sim, { land } = course;
   const sky = makeSky(look), weather = makeWeather(look), wing = WINGS[opt.kite] || WINGS.ember;
   const S = look.snow, streakCol = look.streak || CREAM;
   const v = { W: 890, H: 400, k: 9, camX: 0, camY: 0, x0: 0, x1: 0, t: 0, px: null, py: null, wx: null };
-  let span = opt.span || WIDE, spanV = 0, camY = course.even(0), shake = 0, kick = 0, glow = sim.flow, ribbonOn = 0, trailT = 0, dustT = 0;
-  const dust = [], chips = [], sparks = [], words = [], trail = [];
+  let span = opt.span || WIDE, spanV = 0, camY = course.even(0), shake = 0, kick = 0, glow = sim.flow, live = 1, pathT = 0, trailT = 0, dustT = 0, veil = 0;
+  const dust = [], chips = [], sparks = [], words = [], trail = [], path = []; let land1 = null;
   let hs = new Float32Array(400);
 
   v.wx = X => v.camX + (X - v.W * SKIER_AT) / v.k;
@@ -41,15 +42,19 @@ export function makeView(sim, look, opt = {}) {
       case 'silk': puff(12, 4); kick = Math.max(kick, 0.7); say('Clean'); break;
       case 'land': puff(clamp(e.v * 0.7, 3, 14), 6); shake = Math.max(shake, clamp(e.v * 0.012, 0, 0.3)); break;
       case 'heavy': puff(22, 10, 1.3); shake = Math.max(shake, 0.6); break;
+      case 'sloppy': puff(18, 8, 1.2); shake = Math.max(shake, 0.45); break;
       case 'flipped': say(e.v > 1 ? e.v + ' flips' : 'Flip'); kick = 1; break;
-      case 'tumble': puff(24, 9, 1.3); shake = 1; say('Tumbled'); break;
-      case 'ledge': puff(14, 7); shake = Math.max(shake, 0.25 + e.v * 0.12); say(['Just short', 'Upper ledge', 'Second ledge', 'Third ledge', 'Lower ledge', 'The bottom'][Math.min(e.v, 5)]); break;
+      case 'crash': puff(28, 10, 1.4); shake = 1; say({ tumble: 'Tumbled', hard: 'Too hard', ice: 'Into the ice', tips: 'Tips caught' }[e.v]); break;
+      case 'ledge': puff(14, 7); shake = Math.max(shake, 0.3 + e.v * 0.15); say(e.v ? 'Lower ledge' : 'Just short'); break;
+      case 'snag': shake = 0.6; say('Kite caught'); break; case 'under': say('Under'); break; case 'near': kick = Math.max(kick, 0.4); break;
+      case 'water': shake = 0.8; for (let i = 0; i < 26; i++) chips.push({ x: e.x + Math.random() * 6 - 2, y: e.y + 0.4, vx: Math.random() * 14 - 4, vy: 5 + Math.random() * 11, l: 0.9 + Math.random() * 0.5, r: 2 + Math.random() * 5, a: Math.random() * 6 }); break;
+      case 'rope': say('Rope back'); break; case 'back': dust.length = chips.length = trail.length = 0; camY = course.even(sim.x); veil = 1; break;
       case 'full': sky.surge(); break;
       case 'light': for (let i = 0; i < 5; i++) sparks.push({ x: e.x, y: e.y, vx: sim.vx * 0.6 + (Math.random() - 0.5) * 14, vy: (Math.random() - 0.3) * 12, l: 0.5 }); break;
-      case 'smash': case 'clip': case 'crash': {
-        const b = e.v, y = land(b.x), n = e.type === 'clip' ? 8 : 18;
+      case 'smash': case 'clip': case 'ice': {
+        const b = e.v, y = b.y ?? land(b.x), n = e.type === 'clip' ? 8 : 18;
         for (let i = 0; i < n; i++) chips.push({ x: b.x + Math.random() * 2 - 1, y: y + Math.random() * b.h, vx: sim.vx * (0.4 + Math.random() * 0.8), vy: 3 + Math.random() * 11, l: 0.8 + Math.random() * 0.5, r: 3 + Math.random() * 5, a: Math.random() * 6 });
-        shake = e.type === 'crash' ? 1 : 0.5; say(e.type === 'smash' ? 'Smashed' : e.type === 'clip' ? 'Clipped it' : 'Into the ice'); break;
+        shake = 0.5; if (e.type === 'smash') say('Smashed'); break;
       }
     }
   }
@@ -58,11 +63,11 @@ export function makeView(sim, look, opt = {}) {
   function wantSpan() {
     const { x } = sim, speed = Math.hypot(sim.vx, sim.vy);
     let want = WIDE + clamp((speed - 24) * 1.5, 0, 26), sure = 0;
-    for (const g of course.gaps) {
+    for (const g of course.big) {
       if (g.far + 30 < x) continue;
       if (g.lip - x > 75 + speed * 4.4) break;
       // Have the whole jump on screen, landing included, well before the lip.
-      const need = (g.far + 26 - Math.min(x, g.lip)) / (1 - SKIER_AT) * 1.04, near = smooth(75 + speed * 4.4, 30 + speed * 2.5, g.lip - x);
+      const need = (g.far + 24 - Math.min(x, g.lip)) / (1 - SKIER_AT) * 1.04, near = smooth(75 + speed * 4.4, 30 + speed * 2.5, g.lip - x);
       const w = lerp(want, clamp(need, want, 206), near);
       if (w > want) { want = w; sure = near; }
     }
@@ -77,22 +82,22 @@ export function makeView(sim, look, opt = {}) {
     spanV += ((want - span) * rate * rate - 2 * rate * spanV) * dt; span += spanV * dt;
     v.k = v.W / span;
     const ahead = lerp(course.even(sim.x + 14), course.even(sim.x + span * 0.38), 0.4), high = sim.y - course.even(sim.x);
-    const pit = course.gapAt(sim.x) && high < -2 ? high * 0.55 : 0;
-    const goal = lerp(ahead, course.even(sim.x), 0.5) + clamp(high, 0, 40) * 0.52 + pit;
+    const pit = sim.lost ? 0 : high < -2 ? high * 0.4 : 0;
+    const goal = lerp(ahead, course.even(sim.x), 0.5) + (sim.lost ? 0 : clamp(high, 0, 40) * 0.5) + pit;
     camY = lerp(camY, goal, ease(high > 0 ? 6 : 4, dt));
-    v.camX = sim.x; v.camY = camY + v.H * -0.02 / v.k;
+    v.camX = sim.lost ? sim.lostAt + (sim.x - sim.lostAt) * 0.4 : sim.x; v.camY = camY + v.H * -0.02 / v.k;
     v.x0 = v.wx(-10); v.x1 = v.wx(v.W + 10);
   }
 
   function step(dt) {
     v.t += dt; shake = Math.max(0, shake - dt * 2.6); kick = Math.max(0, kick - dt * 2.8);
-    glow = lerp(glow, sim.flow, ease(1.6, dt)); ribbonOn = lerp(ribbonOn, clamp((sim.match - 0.35) / 0.5, 0, 1), ease(7, dt));
-    if (sim.ground && (dustT += dt) > 0.02) { dustT = 0; const deep = course.within(course.powder, sim.x); if (sim.vx > 15 || deep) puff(deep ? 2 : 1, 2 + sim.vx * 0.12 + (deep ? 4 : 0) + sim.crouch * 2); }
+    glow = lerp(glow, sim.flow, ease(1.6, dt)); live = lerp(live, sim.snag > 0 || sim.lost ? 0 : 1, ease(9, dt)); veil = Math.max(0, veil - dt * 2.2);
+    if (sim.ground && (dustT += dt) > 0.02) { dustT = 0; const deep = course.within(course.powder, sim.x); if (sim.vx > 15 || deep) puff(deep || sim.lean < -0.4 ? 2 : 1, 2 + sim.vx * 0.12 + (deep ? 4 : 0) + Math.max(0, -sim.lean) * 9, 1 + Math.max(0, -sim.lean) * 0.5); }
     for (const l of [dust, chips, sparks]) for (let i = l.length; i--;) { const p = l[i]; p.l -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy -= (l === sparks ? 5 : 16) * dt; if (p.l < 0) l.splice(i, 1); }
     for (let i = words.length; i--;) if ((words[i].t += dt) > 1.1) words.splice(i, 1);
   }
 
-  const kiteAt = (x, y, a) => [x + LINE * Math.cos(a), y + 1.7 + LINE * Math.sin(a)];
+  const kiteAt = (x, y, a) => [x + LINE * Math.cos(a), y + HAND + LINE * Math.sin(a)];
 
   function ground(c) {
     const { W, H, k, x0, x1, px, py } = v, st = 1.0 * Math.max(1, 7.5 / k), i0 = Math.floor(x0 / st), n = Math.ceil(x1 / st) - i0 + 2;
@@ -100,7 +105,7 @@ export function makeView(sim, look, opt = {}) {
     for (let i = 0; i < n; i++) hs[i] = land((i0 + i) * st);
     // the far wall of each chasm, seen behind the drop
     for (const g of course.gaps) if (g.lip < x1 && g.far > x0) {
-      const yt = Math.min(py(g.top), py(g.y)), yb = py(g.top - g.depth), q = c.createLinearGradient(0, yt, 0, yb + 10);
+      const yt = Math.min(py(g.top), py(g.y)), yb = Math.min(H + 60, py(g.top - 26)), q = c.createLinearGradient(0, yt, 0, yb + 10);
       q.addColorStop(0, look.pit[0]); q.addColorStop(1, look.pit[1]);
       c.fillStyle = q; c.beginPath(); c.moveTo(px(g.lip) - 1, py(g.top) + 2);
       const m = 9; for (let j = 1; j < m; j++) c.lineTo(px(lerp(g.lip, g.far, j / m)), py(lerp(g.top, g.y, j / m)) + (j % 2 ? 0.95 : 0.3) * k + hash(g.lip + j) * k * 1.1 * Math.sin(Math.PI * j / m));
@@ -121,13 +126,48 @@ export function makeView(sim, look, opt = {}) {
     for (const [a, b] of course.glaze) { if (line(a, b, 0.24)) { c.strokeStyle = look.ice[1]; c.lineWidth = 0.52 * k; c.stroke(); } if (line(a, b, 0.02)) { c.strokeStyle = '#f2fdff'; c.lineWidth = 1.5; c.stroke(); } }
     for (const [a, b] of course.powder) if (b > x0 && a < x1) quilt(c, a, b);
     // the landing curve of each chasm, and the edge you jump from
-    for (const g of course.gaps) if (line(g.far - 0.6, g.far + 22 + g.shelves.length * 8, 0.1)) { c.strokeStyle = streakCol; c.globalAlpha = 0.85; c.lineWidth = Math.max(2, 0.26 * k); c.stroke(); c.globalAlpha = 1; }
-    for (const l of course.lips) if (l.kind !== 'roll' && line(l.x - 7, l.x, 0.12)) { c.strokeStyle = CORAL; c.lineWidth = Math.max(2.4, 0.3 * k); c.lineCap = 'round'; c.stroke(); c.lineCap = 'butt'; }
+    for (const q of course.thin) if (q.x1 > x0 && q.x0 < x1) thinIce(c, q, line);
+    for (const g of course.gaps) if (g.size !== 'slot' && line(g.far - 0.6, g.far + 30, 0.1)) { c.strokeStyle = streakCol; c.globalAlpha = 0.85; c.lineWidth = Math.max(2, 0.26 * k); c.stroke(); c.globalAlpha = 1; }
+    for (const l of course.lips) if (l.kind !== 'roll' && l.kind !== 'hill' && !l.flat && line(l.x - 7, l.x - 0.7, 0.12)) { c.strokeStyle = CORAL; c.lineWidth = Math.max(2.4, 0.3 * k); c.lineCap = 'round'; c.stroke(); c.lineCap = 'butt'; }
     // ledge edges catch the light
     for (const g of course.gaps) if (g.lip < x1 && g.far > x0) for (const q of g.shelves) if (line(q - 1.5, q + 5, 0.08)) { c.strokeStyle = crest; c.lineWidth = Math.max(1.5, 0.2 * k); c.stroke(); }
     c.strokeStyle = S[1]; c.lineWidth = 1.1; c.globalAlpha = 0.65; c.beginPath();
     for (let q = Math.ceil(x0 / 7) * 7; q < x1; q += 7) if (!course.gapAt(q) && !course.gapAt(q + 3)) { const d = 1.1 + hash(q) * 0.7; c.moveTo(px(q), py(land(q) - d)); c.lineTo(px(q + 1.6 + hash(q + 1) * 2), py(land(q + 2) - d)); }
     c.strokeStyle = mix(S[1], S[0], 0.5); c.stroke(); c.globalAlpha = 1;
+  }
+
+  /** Thin ice: black water showing through, and cracks that run after you. */
+  function thinIce(c, q, line) {
+    const { k, px, py } = v; c.lineCap = 'round';
+    if (line(q.x0 + 1, q.x1 - 1, 1.1)) { c.strokeStyle = look.pit[1]; c.lineWidth = 2.1 * k; c.stroke(); }
+    if (line(q.x0 + 1, q.x1 - 1, 0.7)) { c.strokeStyle = look.pit[0]; c.lineWidth = 0.75 * k; c.stroke(); }
+    if (line(q.x0, q.x1, 0.1)) { c.lineCap = 'butt'; c.strokeStyle = look.ice[1]; c.lineWidth = Math.max(2, 0.3 * k); c.stroke(); }
+    if (q.crack > 0.02 && q.at) {
+      c.strokeStyle = '#ffffff'; c.lineWidth = 1.4; c.globalAlpha = 0.9; c.beginPath(); const back = q.x0, n = Math.ceil((q.at - back) / 2.2);
+      for (let i = 0; i < n; i++) { const x = q.at - i * 2.2 - hash(i + q.x0) * 1.2; if (x < v.x0 || hash(i * 3 + q.x0) > q.crack * 1.3) continue; const X = px(x), Y = py(land(x)); c.moveTo(X, Y); c.lineTo(X - 0.5 * k, Y + 0.7 * k); c.lineTo(X + 0.2 * k, Y + 1.1 * k); c.lineTo(X - 0.4 * k, Y + 1.9 * k); }
+      c.stroke(); c.globalAlpha = 1;
+    }
+    if (q.broke) { const X = px(q.broke), Y = py(land(q.broke)); c.fillStyle = look.pit[1]; c.beginPath(); c.ellipse(X + 1.5 * k, Y + 1.1 * k, 5 * k, 1.5 * k, 0, 0, TAU); c.fill(); c.fillStyle = look.ice[1]; for (const o of [-4, -1.5, 3, 6]) { c.beginPath(); c.moveTo(X + o * k, Y - 0.2 * k); c.lineTo(X + (o + 1.8) * k, Y - 0.9 * k); c.lineTo(X + (o + 2.2) * k, Y + 0.5 * k); c.fill(); } }
+  }
+
+  /** Ice overhead: bridges you can ride over or under, and arches you can only go under. */
+  function decks(c, behind) {
+    const { px, py, k, x0, x1 } = v;
+    for (const d of course.decks) {
+      if (d.x1 < x0 - 12 || d.x0 > x1 + 12) continue; const L = px(d.x0), R = px(d.x1), tl = py(d.top(d.x0)), tr = py(d.top(d.x1)), th = d.thick * k, at = (f, dy) => [lerp(L, R, f), lerp(tl, tr, f) + dy];
+      if (behind) {
+        // legs, standing on the far side of the track
+        c.fillStyle = mix(look.snow[2], look.pit[0], 0.45);
+        for (const [f, s] of d.kind === 'arch' ? [[0, -1], [1, 1]] : [[0.06, -1], [0.94, 1]]) { const [X, Y] = at(f, th * 0.5), gx = lerp(d.x0, d.x1, f), gy = py(land(gx)) + 8, w = (d.kind === 'arch' ? 1.5 : 2.4) * k; c.beginPath(); c.moveTo(X - w, Y); c.quadraticCurveTo(X - w * 0.5, (Y + gy) / 2, X - w * 1.5 + s * w * 0.6, gy); c.lineTo(X + w * 1.5 + s * w * 0.6, gy); c.quadraticCurveTo(X + w * 0.5, (Y + gy) / 2, X + w, Y); c.fill(); }
+        continue;
+      }
+      const n = Math.max(3, Math.round((d.x1 - d.x0) / 4)); c.fillStyle = look.snow[2]; c.beginPath(); c.moveTo(L - 0.8 * k, tl + th * 0.35); c.quadraticCurveTo(L - 0.4 * k, tl, L + 0.6 * k, tl); c.lineTo(R - 0.6 * k, tr); c.quadraticCurveTo(R + 0.4 * k, tr, R + 0.8 * k, tr + th * 0.35);
+      for (let i = n; i >= 0; i--) { const [X, Y] = at(i / n, th * (0.82 + 0.22 * Math.sin(i * 2.4 + d.x0))); c.lineTo(X, Y); } c.fill();
+      c.strokeStyle = look.snow[1]; c.lineWidth = th * 0.3; c.lineCap = 'round'; c.beginPath(); c.moveTo(...at(0.004, th * 0.24)); c.lineTo(...at(0.996, th * 0.24)); c.stroke();
+      c.strokeStyle = look.snow[0]; c.lineWidth = Math.max(2.4, 0.4 * k); c.beginPath(); c.moveTo(L, tl + 0.2 * k); c.lineTo(R, tr + 0.2 * k); c.stroke();
+      // icicles: the reason to keep the kite down
+      c.fillStyle = look.ice[1]; c.beginPath(); for (let i = 0; i < n * 2; i++) { const f = (i + 0.3 + 0.5 * hash(i + d.x0)) / (n * 2), [X, Y] = at(f, th * 0.86), l = (0.5 + 1.3 * hash(i * 3 + d.x0)) * k; c.moveTo(X - 0.28 * k, Y); c.lineTo(X, Y + l); c.lineTo(X + 0.28 * k, Y); } c.fill();
+    }
   }
 
   /** Wind-cut drifts: a long back and a sharp lee side, each with its own shadow. */
@@ -154,7 +194,7 @@ export function makeView(sim, look, opt = {}) {
     c.strokeStyle = look.ink || INK; c.lineWidth = Math.max(1.2, 0.18 * k); c.beginPath();
     for (let q = Math.ceil(x0 / 26) * 26; q < x1; q += 26) if (q > 0 && !course.gaps.some(g => q > g.lip - 30 && q < g.far + 4)) { c.moveTo(px(q), py(land(q))); c.lineTo(px(q), py(land(q)) - ph); }
     c.stroke();
-    for (const l of course.lips) if (l.kind !== 'roll' && l.x > x0 - 5 && l.x - 9 < x1) for (const o of l.kind === 'gap' ? [-26, -13, 0] : [0]) {
+    for (const l of course.lips) if (l.kind !== 'roll' && l.kind !== 'hill' && !l.flat && l.x > x0 - 5 && l.x - 9 < x1) for (const o of l.kind === 'gap' && l.size !== 'slot' ? [-26, -13, 0] : [0]) {
       const X = px(l.x + o - 0.3), Y = py(land(l.x + o - 0.3)), f = Math.max(17, 2.7 * k);
       c.strokeStyle = look.ink || INK; c.lineWidth = Math.max(1.4, 0.2 * k); c.beginPath(); c.moveTo(X, Y); c.lineTo(X, Y - f); c.stroke();
       c.fillStyle = CORAL; c.beginPath(); c.moveTo(X, Y - f); c.quadraticCurveTo(X + f * 0.3, Y - f * 1.04 + Math.sin(t * 9 + o) * 2, X + f * 0.66, Y - f * 0.8 + Math.sin(t * 9 + 1 + o) * 2); c.lineTo(X, Y - f * 0.56); c.fill();
@@ -192,22 +232,21 @@ export function makeView(sim, look, opt = {}) {
     c.globalAlpha = 1;
   }
 
-  /** The wind line: where the kite wants to be, now and for the next few seconds. */
-  function ribbon(c, hand) {
-    const { px, py, k } = v, lead = sim.y + 1.7 - (course.even(sim.x) + 1.7), n = 34, reach = Math.min(74, span * 0.62);
-    const P = [];
-    for (let i = 0; i <= n; i++) {
-      const d = -3 + (reach + 3) * i / n, x = sim.x + d, w = windA(x), y = course.even(x) + 1.7 + lead * Math.exp(-Math.max(0, d) / 22);
-      P.push([px(x + LINE * Math.cos(w)), py(y + LINE * Math.sin(w)), windS(x), d]);
+  /** A few faint dots show where you would come down with the kite where it is now. */
+  function ahead(c, dt) {
+    if (sim.lost || sim.done) { path.length = 0; land1 = null; return; }
+    if ((pathT -= dt) <= 0) {
+      pathT = 0.06; path.length = 0; land1 = null; const lip = course.lips.find(l => l.x > sim.x - 0.5), near = sim.ground && !sim.deck && sim.load > 0.1 && lip && lip.kind !== 'roll' && lip.x - sim.x < sim.vx * 0.9;
+      if (!sim.ground && sim.air > 0.12) land1 = flight(course, sim.x, sim.y, sim.vx, sim.vy, sim.th, sim.K, path);
+      else if (near) { const m = course.slope(lip.x - 1), vx = sim.vx, L = Math.min(1, sim.load + 0.3); land1 = flight(course, lip.x, land(lip.x - 0.4), vx, vx * m + (3.6 + 5.4 * L) * (1 - 0.4 * Math.max(0, sim.lean)), sim.th, sim.K, path); }
     }
-    const col = mix(streakCol, look.aurora.colours[0][0], glow);
-    c.strokeStyle = col; c.lineCap = 'round'; c.lineJoin = 'round';
-    for (let i = 0; i < n; i += 3) {
-      const p = P[i], fade = smooth(reach, reach * 0.45, p[3]) * smooth(-3, 1, p[3]);
-      if (fade < 0.02) continue;
-      const seg = () => { c.beginPath(); c.moveTo(p[0], p[1]); for (let j = 1; j <= 3 && i + j <= n; j++) c.lineTo(P[i + j][0], P[i + j][1]); c.stroke(); };
-      c.globalAlpha = (0.07 + 0.06 * ribbonOn) * fade; c.lineWidth = Math.max(5, k * (0.9 + 1.7 * clamp(p[2] - 0.9, 0, 0.7))); c.lineCap = 'butt'; seg();
-      c.globalAlpha = (0.34 + 0.22 * ribbonOn) * fade; c.lineWidth = 1.5; c.lineCap = 'round'; seg();
+    if (!land1 || land1.t < 0.35) return;
+    const { px, py, k } = v, bad = land1.lost || land1.ledge; c.fillStyle = bad ? CORAL : streakCol;
+    for (let i = 3; i < path.length / 2 - 1; i += 3) { c.globalAlpha = 0.5 * (1 - 0.6 * i / (path.length / 2)); c.beginPath(); c.arc(px(path[i * 2]), py(path[i * 2 + 1] + 0.6), Math.max(1.3, 0.17 * k), 0, TAU); c.fill(); }
+    if (!land1.lost) {
+      // the slope you will meet; it lights up once your skis match it
+      const a = Math.atan(land1.slope), off = Math.abs(sim.pitch - a), ok = sim.ground || off < 0.3, X = px(land1.x), Y = py(land1.y + 0.35), l = 3.4 * k; c.lineCap = 'round'; c.strokeStyle = ok ? look.aurora.colours[0][0] : off > 0.68 ? CORAL : CREAM; c.globalAlpha = ok ? 0.95 : 0.7; c.lineWidth = Math.max(2.4, 0.34 * k);
+      c.beginPath(); c.moveTo(X - Math.cos(a) * l, Y + Math.sin(a) * l); c.lineTo(X + Math.cos(a) * l, Y - Math.sin(a) * l); c.stroke();
     }
     c.globalAlpha = 1;
   }
@@ -232,9 +271,9 @@ export function makeView(sim, look, opt = {}) {
   }
 
   function skier(c) {
-    const { k, px, py, t } = v, X = px(sim.x), Y = py(sim.y), s = k / 11 * 1.42 * Math.pow(9.3 / k, 0.42), tumble = sim.down > 0.3;
-    const squat = clamp(sim.crouch * 0.95 + kick * 0.15 + sim.dive * 0.2, 0, 1), th = sim.th, back = clamp(sim.pull * 0.026 * Math.max(0.2, Math.cos(th)) - sim.dive * 0.7, -0.4, 0.9);
-    const u = sim.flip, spin = u > 0 ? sim.flipDir * TAU * (u < 0.5 ? 2 * u * u : 1 - 2 * (1 - u) * (1 - u)) : 0, rot = -sim.body + spin + (tumble ? Math.sin(t * 22) * 0.4 : 0);
+    const { k, px, py, t } = v, X = px(sim.x), Y = py(sim.y), s = k / 11 * 1.42 * Math.pow(9.3 / k, 0.42), tumble = sim.down > 0.35;
+    const fwd = Math.max(0, sim.lean), dig = Math.max(0, -sim.lean), squat = clamp(sim.crouch * 0.8 + kick * 0.15 + fwd * 0.2, 0, 1), th = sim.th, back = clamp(sim.pull * 0.03 * Math.max(0.2, Math.cos(th)) + dig * 0.35 - fwd * 0.75, -0.5, 1);
+    const u = !sim.ground && Math.abs(sim.turned) > 0.7 ? 1 : 0, rot = -sim.pitch + (tumble ? Math.sin(t * 20) * 0.45 * sim.down : 0);
     c.save(); c.translate(X, Y); if (u > 0) c.translate(0, -13 * s); c.rotate(rot); if (u > 0) c.translate(0, 13 * s); c.scale(s, s); c.lineCap = 'round'; c.lineJoin = 'round';
     const ink = look.ink || INK;
     c.strokeStyle = CORAL; c.lineWidth = 3; c.beginPath(); c.moveTo(-17, -1.5); c.lineTo(15, -1.5); c.quadraticCurveTo(20, -2, 23, -6); c.stroke();
@@ -250,12 +289,12 @@ export function makeView(sim, look, opt = {}) {
   }
 
   function kite(c, body) {
-    const { k, px, py, t } = v, { hand } = body, th = sim.th, on = clamp((sim.match - 0.3) / 0.5, 0, 1), g = clamp((sim.amp - 1) / 0.5, 0, 1);
+    const { k, px, py, t } = v, { hand } = body, th = sim.th - (1 - live) * 0.5 * Math.sin(t * 7), on = live, g = clamp(sim.lift / 20, 0, 1);
     let [wx, wy] = kiteAt(sim.x, sim.y, th), turn = 0;
     if (sim.loop > 0) { const u = 1 - sim.loop / 0.55; turn = sim.loopDir * u * TAU; const r = 3.4; wx += Math.cos(th) * r - Math.cos(th - turn) * r; wy += Math.sin(th) * r - Math.sin(th - turn) * r; }
     const KX = px(wx), KY = py(wy);
     if ((trailT += 1) % 2 === 0) { trail.push([wx, wy]); if (trail.length > 54) trail.shift(); }
-    const flap = (1 - on) * Math.sin(t * 40) * 0.13, q0 = -th + flap + sim.om * 0.02 + turn, cq = Math.cos(q0), sq = Math.sin(q0);
+    const flap = (1 - on) * Math.sin(t * 40) * 0.13, q0 = -th + flap + sim.tv * 0.02 + turn, cq = Math.cos(q0), sq = Math.sin(q0);
     const r = k * 3.5 * Math.pow(9.3 / k, 0.3) * (0.8 + 0.22 * on + 0.1 * g * on + 0.1 * kick), deep = 0.5 + 0.4 * on, loc = (a, b) => [KX + a * cq - b * sq, KY + a * sq + b * cq], A = [-r * 0.45, -r * 1.02], B = [-r * 0.45, r * 1.02];
     c.strokeStyle = on > 0.5 ? CREAM : mix(CREAM, look.ridges[0], 0.45); c.lineWidth = 0.8 + on + (sim.burst > 0 ? 1.2 : 0); c.globalAlpha = 0.45 + 0.5 * on; c.beginPath();
     for (const p of [A, B]) { const e = loc(...p); c.moveTo(hand[0], hand[1]); c.quadraticCurveTo((hand[0] + e[0]) / 2, (hand[1] + e[1]) / 2 + (1 - on) * 22, e[0], e[1]); } c.stroke(); c.globalAlpha = 1;
@@ -271,7 +310,7 @@ export function makeView(sim, look, opt = {}) {
     c.fillStyle = look.aurora.colours[0][0]; for (const p of sparks) { c.globalAlpha = p.l * 1.8; c.fillRect(px(p.x) - 1.2, py(p.y) - 1.2, 2.4, 2.4); }
     c.globalAlpha = 1; c.fillStyle = look.ice[1]; for (const p of chips) { const X = px(p.x), Y = py(p.y), q = t * 9 + p.a; c.beginPath(); for (const j of [0, 2.2, 4]) c.lineTo(X + Math.cos(q + j) * p.r, Y + Math.sin(q + j) * p.r); c.fill(); }
     // crouching winds up a ring; full means let go
-    if (sim.load > 0.08 && sim.ground && course.lips.some(l => l.x > sim.x - 2 && l.x < sim.x + 45)) { c.strokeStyle = CREAM; c.lineCap = 'round'; c.globalAlpha = 0.25 + 0.6 * sim.load; c.lineWidth = 2.4; c.beginPath(); c.arc(body.X, body.Y - 13 * body.s, 25 * body.s, -Math.PI / 2, -Math.PI / 2 + sim.load * TAU); c.stroke(); c.globalAlpha = 1; }
+    if (sim.load > 0.08 && sim.ground && course.lips.some(l => l.x > sim.x - 2 && l.x < sim.x + 45) && !sim.lost) { c.strokeStyle = CREAM; c.lineCap = 'round'; c.globalAlpha = 0.25 + 0.6 * sim.load; c.lineWidth = 2.4; c.beginPath(); c.arc(body.X, body.Y - 13 * body.s, 25 * body.s, -Math.PI / 2, -Math.PI / 2 + Math.min(1, sim.load / 1.5) * TAU); c.stroke(); c.globalAlpha = 1; }
     c.textAlign = 'center'; c.fillStyle = CREAM;
     for (const w of words) { c.globalAlpha = clamp(w.t * 8, 0, 1) * clamp((1.1 - w.t) * 2.4, 0, 1) * 0.92; c.font = '600 15px Archivo, sans-serif'; c.fillText(w.text, body.X, body.Y - 46 * body.s - 10 - w.t * 16); }
     c.globalAlpha = 1;
@@ -296,11 +335,11 @@ export function makeView(sim, look, opt = {}) {
       const lift = clamp((v.camY + course.def.fall * v.camX) * 1.4, -24, 40);
       sky.ridges(c, v.camX, lift, () => drawSights(c, v, course, look, dt));
       weather.fog(c, v, 0); weather.streaks(c, v, dt, sim);
-      ground(c); weather.ground(c, v, dt, sim); things(c); lights(c);
-      wake(c);
-      if (!opt.noRibbon) ribbon(c);
+      decks(c, true); ground(c); weather.ground(c, v, dt, sim); things(c); decks(c, false); lights(c);
+      wake(c); if (!opt.quiet) ahead(c, dt);
       const body = skier(c); kite(c, body); specks(c, body);
       weather.fog(c, v, 1); weather.front(c, v, dt, sim); whiteout(c);
+      const dark = Math.max(veil, sim.lost ? clamp(1 - sim.lost / 0.4, 0, 1) : 0); if (dark > 0) { c.globalAlpha = dark; c.fillStyle = look.ink || INK; c.fillRect(0, 0, v.W, v.H); c.globalAlpha = 1; }
       return body;
     },
   };

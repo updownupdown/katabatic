@@ -1,8 +1,8 @@
 // Progress, kept on the phone.
-const KEY = 'katabatic.v1';
+const KEY = 'katabatic.v2';
 const fresh = () => ({ best: {}, night: { best: 0, day: 0, today: 0 }, kite: 'ember', learned: {}, set: { sound: true, music: true, buzz: true, help: 1, saver: false, swap: false, gain: 1 } });
 let data = fresh();
-try { const d = JSON.parse(localStorage.getItem(KEY)); if (d) { data = { ...data, ...d, set: { ...data.set, ...d.set }, night: { ...data.night, ...d.night } }; } } catch { /* private window: play on without saving */ }
+try { const d = JSON.parse(localStorage.getItem(KEY)); if (!d) { const o = JSON.parse(localStorage.getItem('katabatic.v1')); if (o?.set) data.set = { ...data.set, ...o.set }; } if (d) { data = { ...data, ...d, set: { ...data.set, ...d.set }, night: { ...data.night, ...d.night } }; } } catch { /* private window: play on without saving */ }
 
 export const save = {
   get d() { return data; },
@@ -20,8 +20,10 @@ export const save = {
 
 export const KITE_LIST = [
   { id: 'ember', name: 'Ember', text: 'Steady at everything', need: 0 },
-  { id: 'tern', name: 'Tern', text: 'Quick to turn, easy to hold in the wind', need: 5 },
-  { id: 'albatross', name: 'Albatross', text: 'Slow to turn, floats for a long time', need: 11 },
-  { id: 'gale', name: 'Gale', text: 'Pulls hardest, wants a careful hand', need: 17 },
+  { id: 'tern', name: 'Tern', text: 'Answers fast, floats less', need: 5 },
+  { id: 'albatross', name: 'Albatross', text: 'Slow to answer, floats furthest', need: 11 },
+  { id: 'gale', name: 'Gale', text: 'Pulls hardest, floats less', need: 17 },
 ];
+/** Everything is open while the game is being tried out. */
+export const OPEN_ALL = true;
 export const NIGHT_NEEDS = 4;    // crossings finished before the long night opens

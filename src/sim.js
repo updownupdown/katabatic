@@ -1,229 +1,191 @@
 // The physics. No drawing, no sound, no screen: it can run on its own in a test.
+//
+// One idea runs through it: the kite low pulls you along, the kite high holds you up.
+// Lift grows with speed and costs speed, so height is something you save up for.
 import { clamp, lerp, ease, wrapAngle, TAU } from './util.js';
-import { LINE } from './course.js';
+import { LINE, HAND } from './course.js';
 
-export const DT = 1 / 120;
+export const DT = 1 / 120, KITE_LO = 0.12, KITE_HI = 1.38, IN_FLOW = 0.5, ROPES = 3;
 const G = 25;
-export const IN_FLOW = 0.55;
 
-// Kites. pull: thrust, lift: hang time, quick: how fast it answers, room: how wide the good wind feels.
+// pull: thrust, lift: float, quick: how fast it answers.
 export const KITES = {
-  ember: { pull: 1, lift: 1, quick: 30, room: 1 },
-  tern: { pull: 0.97, lift: 0.9, quick: 44, room: 1.12 },
-  albatross: { pull: 0.95, lift: 1.28, quick: 22, room: 1 },
-  gale: { pull: 1.13, lift: 0.95, quick: 30, room: 0.82 },
+  ember: { pull: 1, lift: 1, quick: 26 },
+  tern: { pull: 1.02, lift: 0.9, quick: 40 },
+  albatross: { pull: 0.93, lift: 1.16, quick: 19 },
+  gale: { pull: 1.12, lift: 0.93, quick: 26 },
 };
 
+/** Upward pull in m/s² with the kite at angle `a` and moving at `v`. */
+export const liftAt = (a, v, k = 1) => Math.min(0.8 * G, 1.08 * G * Math.pow(Math.sin(clamp(a, 0, 1.5)), 1.5) * Math.pow(Math.max(0, v) / 30, 1.25)) * k;
+/** Forward pull. */
+export const thrustAt = (a, v, k = 1) => 15.5 * k * Math.cos(a) * (1 + 0.7 * clamp(1 - v / 22, 0, 1));
+
+/** Where a flight comes down if the kite stays at `a`. Used for the dotted path, the landing help and the bots. */
+export function flight(course, x, y, vx, vy, a, K = KITES.ember, out = null, max = 6, dt = 1 / 24) {
+  let t = 0, py = y;
+  while (t < max) {
+    const v = Math.hypot(vx, vy), L = liftAt(a, vx, K.lift);
+    vx += (thrustAt(a, v, K.pull) * 0.55 - 0.0085 * vx * vx - 0.2 * L) * dt; vy += (L - G - 0.05 * vy) * dt; py = y; x += vx * dt; y += vy * dt; t += dt;
+    if (out) out.push(x, y);
+    const d = course.deckAt(x);
+    if (d && py >= d.top(x) - 0.8 && y <= d.top(x)) return { x, y: d.top(x), vx, vy, t, slope: d.m, deck: d, hit: hitSpeed(vx, vy, d.m) };
+    const h = course.land(x);
+    if (y <= h) { const m = course.slope(x), g = course.gapAt(x); return { x, y: h, vx, vy, t, slope: m, lost: !!g && (x < g.wall || y < h - 2.2), ledge: !!g, hit: hitSpeed(vx, vy, m) }; }
+    if (y < course.even(x) - 26) return { x, y, vx, vy, t, slope: 0, lost: true, hit: 0 };
+  }
+  return { x, y, vx, vy, t, slope: 0, hit: 0, far: true };
+}
+const hitSpeed = (vx, vy, m) => { const q = Math.sqrt(1 + m * m); return Math.max(0, (vx * m - vy) / q); };
+
 export function makeSim(course, opt = {}) {
-  const K = KITES[opt.kite] || KITES.ember;
-  const help = opt.help ?? 0.4;     // how much the kite leans into the wind by itself when you are close
-  const { land, windA, windS } = course;
+  const K = KITES[opt.kite] || KITES.ember, help = opt.help ?? 2.2, { land, slope } = course;
   const s = {
-    course, t: 0, x: 0, y: land(0), vx: 13, vy: 0, ground: true, body: 0, dive: 0, crouch: 0, load: 0, held: 0,
-    th: 0.5, om: 0, wind: 0.5, amp: 1, match: 1, pull: 0, flow: opt.flow ?? 0.15, peak: 0,
-    pips: 1, loop: 0, loopDir: 1, burst: 0, air: 0, jumpX: 0, flip: 0, flipDir: 0, flipsNow: 0, down: 0,
-    flowTime: 0, windTime: 0, lights: 0, chain: 0, chainT: 0, flips: 0, smashed: 0, hits: 0, falls: 0, tumbles: 0, silk: 0, longest: 0, top: 0,
-    storm: -1e9, taken: 0, done: false, won: false, events: [], clear: 0,
+    course, K, t: 0, x: 0, y: land(0), vx: 15, vy: 0, ground: true, deck: null, pitch: 0, om: 0, lean: 0, crouch: 0, load: 0,
+    th: 0.45, tv: 0, lift: 0, pull: 0, air: 0, jumpX: 0, turned: 0, burst: 0, loop: 0, loopDir: 1, cool: 0, snag: 0, down: 0,
+    flow: opt.flow ?? 0.12, flowTime: 0, lights: 0, chain: 0, chainT: 0, flips: 0, clean: 0, crashes: 0, falls: 0, ledges: 0, smashed: 0, snags: 0, over: 0, longest: 0, top: 0, topAir: 0,
+    ropes: opt.ropes ?? ROPES, lost: 0, storm: -1e9, taken: 0, done: false, won: false, events: [], aim: null,
   };
-  const st = course.def.storm;
-  if (st) s.storm = -st.head;
-  let brim = false, wasHeld = false, late = 0, carried = false, ledgeFor = null, lightI = 0;
-  const lights = course.lights;
-  for (const l of lights) l.got = 0;
-  for (const b of course.ice) b.broken = 0;
-  const say = (type, v) => s.events.push({ type, x: s.x, y: s.y, v });
-  const gain = d => { s.flow = clamp(s.flow + d, 0, 1); };
+  const st = course.def.storm; if (st) s.storm = -st.head;
+  let was = false, late = 0, brim = false, tuckT = 0, lightI = 0, ledge = null, aimT = 0, restI = 0;
+  const lights = course.lights, edges = course.lips.filter(l => l.kind !== 'roll' && l.kind !== 'hill' && !l.flat).map(l => l.x);
+  for (const l of lights) l.got = 0; for (const b of course.ice) { b.broken = 0; b.clear = 0; } for (const q of course.thin) { q.crack = 0; q.broke = 0; } for (const d of course.decks) d.passed = 0;
+  const say = (type, v) => s.events.push({ type, x: s.x, y: s.y, v }), gain = d => { s.flow = clamp(s.flow + d, 0, 1); };
+  const speed = () => Math.hypot(s.vx, s.vy);
 
   s.step = (dt, c) => {
+    if (s.lost > 0) return fallen(dt);
     s.t += dt;
-    const { x } = s;
-    // ---- wind and kite
-    s.wind = windA(x); s.amp = windS(x);
-    let want = c.kite == null ? 1.25 : c.kite;
-    if (c.kite != null) { const d = s.wind - want; want += d * help * Math.exp(-((d / 0.38) ** 2)); }
-    want = clamp(want, -0.05, 1.45);
-    const q = c.kite == null ? 5 : K.quick;
-    s.om += ((want - s.th) * q * q - s.om * 1.9 * q) * dt; s.th += s.om * dt;
-    const off = Math.max(0, Math.abs(s.th - s.wind) - 0.06 * K.room);
-    s.match = (c.kite == null ? 0.7 : 1) * (0.12 + 0.88 * Math.exp(-((off / (0.215 * K.room)) ** 2)));
-    // ---- flow: grows in the wind, slips away slowly out of it
-    if (s.match > 0.7) { gain(dt * (s.flow < 0.62 ? 0.034 * (1.3 - s.flow) : -0.05 * (s.flow - 0.62))); s.windTime += dt; s.pips = Math.min(3, s.pips + dt / 7); }
-    else gain(-dt * 0.17 * (1 - s.match));
-    if (s.flow > IN_FLOW) s.flowTime += dt;
-    if (s.flow > 0.88 && !brim) { brim = true; say('full'); } else if (s.flow < 0.6) brim = false;
-    s.peak = Math.max(s.peak, s.flow);
-    s.chainT -= dt; if (s.chainT < 0) s.chain = 0;
-    // ---- loop: a burst of pull
-    if (c.loop && s.loop <= 0) {
-      if (s.pips >= 1) { s.pips -= 1; s.loop = 0.55; s.loopDir = c.loop; s.burst = 0.42; say('loop'); } else say('noloop');
-    }
-    s.loop = Math.max(0, s.loop - dt); s.burst = Math.max(0, s.burst - dt);
-    const F = 17.5 * K.pull * (1 + 0.75 * clamp(1 - s.vx / 24, 0, 1)) * s.match * s.amp * (0.96 + 0.32 * s.flow) * (s.down > 0 ? 0.4 : 1);
-    const B = s.burst > 0 ? 34 : 0;
-    s.pull = lerp(s.pull, F + B * 0.6, ease(14, dt));
-    const fx = (F + B) * Math.cos(s.th), fy = (F + B) * Math.sin(s.th);
-    // ---- the skis
-    s.down = Math.max(0, s.down - dt);
-    const hold = c.hold && s.down <= 0;
-    if (s.ground) ride(dt, hold, fx, fy); else fly(dt, hold, fx, fy, c);
-    wasHeld = hold;
-    s.crouch = lerp(s.crouch, hold ? 1 : 0, ease(16, dt));
-    collect(); hitIce();
-    s.top = Math.max(s.top, Math.hypot(s.vx, s.vy));
-    // ---- whatever is behind you
-    if (st && !s.done) {
-      const gapTo = s.x - s.storm;
-      s.storm += (st.speed + s.t * (st.gain || 0) * (1 + s.t / 380) + clamp((gapTo - st.head) * 0.2, -2.5, 16)) * dt;
-      s.taken = s.storm > s.x - 2 ? s.taken + dt : Math.max(0, s.taken - dt * 2);
-      if (s.taken > 1.2) { s.done = true; say('caught'); }
-    }
+    // ---- kite: goes where the thumb puts it
+    const want = clamp(c.kite == null ? 0.75 : c.kite, KITE_LO, KITE_HI), q = c.kite == null ? 4 : K.quick;
+    s.snag = Math.max(0, s.snag - dt);
+    s.tv += ((want - s.th) * q * q - s.tv * 1.9 * q) * dt; s.th += s.tv * dt;
+    s.cool = Math.max(0, s.cool - dt); s.loop = Math.max(0, s.loop - dt); s.burst = Math.max(0, s.burst - dt);
+    if (c.loop && s.loop <= 0) { if (s.cool <= 0) { s.cool = 5; s.loop = 0.55; s.loopDir = c.loop; s.burst = 0.45; say('loop'); } else say('noloop'); }
+    const v = speed(), live = s.snag > 0 ? 0.08 : 1;
+    // The wind itself is only a light touch: it breathes a little, and rises where the ground does.
+    const breath = 1 + 0.05 * Math.sin(s.x / 37) + 0.04 * Math.sin(s.x / 13 + 2), ridge = 1 + 0.12 * clamp((course.even(s.x + 14) - course.even(s.x - 6)) / 8, -0.5, 1);
+    s.lift = (liftAt(s.th, s.vx, K.lift) * ridge + (s.burst > 0 ? 16 : 0)) * live;
+    const pull = (thrustAt(s.th, v, K.pull) * breath * (0.94 + 0.2 * s.flow) + (s.burst > 0 ? 22 : 0)) * live * (s.down > 0 ? 0.4 : 1);
+    s.pull = lerp(s.pull, pull, ease(14, dt));
+    // ---- skis
+    s.down = Math.max(0, s.down - dt); const hold = c.hold && s.down <= 0; s.lean = lerp(s.lean, hold ? c.lean || 0 : 0, ease(16, dt)); s.crouch = lerp(s.crouch, hold ? 1 : 0, ease(16, dt));
+    if (s.ground) ride(dt, hold, pull); else fly(dt, hold, pull);
+    was = hold; kiteIce(dt); if (!s.lost) { hitIce(); collect(); }
+    // ---- flow comes from riding well: speed, clean landings, lights
+    gain(dt * (v > 27 ? 0.02 : v < 17 ? -0.05 : -0.008) - dt * 0.012 * s.flow);
+    if (s.flow > 0.88 && !brim) { brim = true; say('full'); if (s.ropes < ROPES) { s.ropes++; say('rope'); } } else if (s.flow < 0.6) brim = false;
+    if (s.flow > IN_FLOW) s.flowTime += dt; s.chainT -= dt; if (s.chainT < 0) s.chain = 0; s.top = Math.max(s.top, v);
+    while (restI < course.rests.length && s.x > course.rests[restI][0] + 20) { restI++; if (s.ropes < ROPES) { s.ropes++; say('rope'); } }
+    if (st && !s.done) { const d = s.x - s.storm; s.storm += (st.speed + s.t * (st.gain || 0) * (1 + s.t / 380) + clamp((d - st.head) * 0.2, -2, 16)) * dt; s.taken = s.storm > s.x - 2 ? s.taken + dt : Math.max(0, s.taken - dt * 2); if (s.taken > 1.2) { s.done = true; say('caught'); } }
     if (s.x > course.len && !s.done) { s.done = true; s.won = true; say('home'); }
   };
 
-  function ride(dt, hold, fx, fy) {
-    const m = course.slope(s.x), a = Math.atan(m), ca = Math.cos(a), sa = Math.sin(a), pit = course.gapAt(s.x);
-    let v = s.vx * ca + s.vy * sa;
-    if (hold) s.held += dt; else s.held = 0;
-    s.load = hold ? Math.min(1, s.load + dt * 2.4) : s.load;
-    let mu = 1.5, k = 0.0222, g = 0.5;
-    if (hold) { k *= 0.95; g = sa < 0 ? 0.85 : 0.6; mu += sa > -0.03 ? 1.2 : 0; }
-    if (course.within(course.powder, s.x)) mu += lerp(9, 1.6, clamp((s.match - 0.3) / 0.45, 0, 1));
-    else if (course.within(course.glaze, s.x)) { mu = 0.2; k *= 0.86; }
+  function ride(dt, hold, pull) {
+    const D = s.deck, m = D ? D.m : slope(s.x), a = Math.atan(m), ca = Math.cos(a), sa = Math.sin(a), pit = !D && course.gapAt(s.x);
+    let v = s.vx * ca + s.vy * sa; const fwd = Math.max(0, s.lean), back = Math.max(0, -s.lean), light = clamp(s.lift / G, 0, 0.9);
+    let mu = 1.5 * (1 - light), k = 0.0215, g = 0.55;
+    const deep = !D && course.within(course.powder, s.x), slick = !D && course.within(course.glaze, s.x);
+    // Forward is a tuck: less drag, more from the slope. Back digs the edges in: it slows you and winds up the jump.
+    k *= 1 - 0.3 * fwd; g += sa < 0 ? 0.4 * fwd : 0.1 * fwd; mu += back * (slick ? 1.5 : 8) + (hold ? 0.5 : 0);
+    if (deep) { mu += 7.5 * (1 - light) * (1 - 0.6 * back); tuckT = fwd > 0.4 ? tuckT + dt : 0; if (tuckT > 0.45) { tuckT = 0; crash('tips'); return; } } else tuckT = 0;
+    if (slick) { mu *= 0.15; k *= 0.84; }
     if (s.down > 0) mu += 8;
-    v += (fx * ca + fy * sa - G * sa * g - mu - k * v * Math.abs(v)) * dt;
-    if (s.done) v -= 8 * dt;
-    v = Math.max(v, s.done ? 0 : pit ? 9 : 5);  // in a chasm the kite hauls you up the ledges
-    if (!pit) ledgeFor = null;
-    let vx = v * ca, vy = v * sa;
-    const nx = s.x + vx * dt, h = land(nx), m2 = course.slope(nx);
-    let up = false;
-    if (wasHeld && !hold && s.down <= 0) { vy = pop(vy, fy); up = true; }
-    else {
-      // Leave the snow when it falls away faster than you do.
-      const stick = (hold ? G * 1.5 : G) - Math.min(fy * 0.4, G * 0.4), away = vy - stick * dt - m2 * vx;
-      if (away > (hold ? 3.4 : 1.1) && !pit) { up = true; late = 0.2; carried = hold; }
-      else if (pit && m2 < -2) up = true;
+    s.load = hold ? Math.min(1 + 0.5 * back, s.load + dt * (2 + 1.6 * back)) : s.load;
+    v += (pull * Math.cos(a) - G * sa * g - mu - k * v * Math.abs(v)) * dt; if (s.done) v -= 9 * dt;
+    v = Math.max(v, s.done ? 0 : pit ? 9 : 6); if (!pit) ledge = null;
+    const vx = v * ca; let vy = v * sa; const nx = s.x + vx * dt; let h, m2;
+    if (D && nx >= D.x1) { s.deck = null; launch(nx, D.top(D.x1), vx, vy, true); return; }
+    if (D) { h = D.top(nx); m2 = D.m; } else { h = land(nx); m2 = slope(nx); }
+    if (was && !hold && s.down <= 0 && !s.done) { launch(nx, h, ...pop(vx, vy), false); return; }
+    // A cut edge always throws you, holding or not.
+    if (!D && v > 10 && edges.some(l => l > s.x && l <= nx)) { launch(nx, s.y + vy * dt, vx, vy, true); return; }
+    // Leave the snow when it falls away faster than you do. Lift makes that easy, weight makes it hard.
+    const away = vy - (G - s.lift) * (hold ? 1.4 : 1) * dt - m2 * vx;
+    if (away > (hold ? 3.2 : 0.9) || h < s.y - 3) { launch(nx, s.y + vy * dt, vx, vy, true); return; }
+    s.vx = vx; s.vy = vy; s.x = nx; s.y = h; s.pitch = lerp(s.pitch, a, ease(20, dt)); s.om = 0;
+    // thin ice: weight times time
+    if (!D) for (const q of course.thin) if (nx > q.x0 && nx < q.x1) { q.crack += dt * 24.5 / (q.x1 - q.x0) * (1.05 - 0.95 * clamp(light / 0.6, 0, 1)) * (hold ? 1.15 : 1); q.at = nx; if (q.crack > 1) { q.broke = nx; lose('water'); } }
+  }
+  function launch(x, y, vx, vy, rolled) { s.ground = false; s.air = 0; s.jumpX = s.x; s.x = x; s.y = y + 0.02; s.vx = vx; s.vy = vy; s.turned = 0; late = rolled && was ? 0.12 : 0; if (!rolled) s.load = 0; }
+  /** Letting go: straight up for height, or forward for distance. */
+  function pop(vx, vy) {
+    const L = s.load, fwd = Math.max(0, s.lean), near = course.lips.some(l => l.x - s.x > -5 && l.x - s.x < 7), good = near && L > 0.4;
+    s.om = 0.5 - s.lean * 0.9; say('pop', good ? 2 : L > 0.4 ? 1 : 0); if (good) gain(0.02);
+    return [vx + 2.6 * fwd * Math.min(1, L), Math.max(vy, vy * 0.5) + (2.6 + 5.4 * L + (good ? 1 : 0)) * (1 - 0.4 * fwd)];
+  }
+
+  function fly(dt, hold, pull) {
+    s.air += dt; if (late > 0) late = Math.max(-1, late - dt);
+    // Let go just after the edge and it still counts. Hold on too long and you go anyway, with less spring.
+    if (late !== 0 && (late <= 0 || was && !hold)) { const near = s.load > 0.3 && course.lips.some(l => l.kind !== 'roll' && l.kind !== 'hill' && Math.abs(l.x - s.jumpX) < 4); if (late > 0 || near) { const y0 = s.vy, x0 = s.vx, q = late > 0 ? 1 : 0.75; [s.vx, s.vy] = pop(s.vx, s.vy); s.vx = lerp(x0, s.vx, q); s.vy = lerp(y0, s.vy, q); } late = 0; s.load = 0; }
+    s.vx += (pull * 0.55 - 0.0085 * s.vx * s.vx - 0.2 * s.lift) * dt; if (s.done) s.vx = Math.max(4, s.vx - 6 * dt);
+    s.vy += (s.lift - G - 0.05 * s.vy) * dt; const py = s.y; s.x += s.vx * dt; s.y += s.vy * dt;
+    // ---- where will this come down?
+    if ((aimT -= dt) <= 0) { aimT = 0.05; s.aim = flight(course, s.x, s.y, s.vx, s.vy, s.th, K); }
+    // ---- the left thumb turns you; left alone, you slowly come round to the slope
+    const goal = s.aim ? Math.atan(s.aim.slope) : 0, off = wrapAngle(goal - s.pitch), turn = hold ? -c0(s.lean) * (0.35 + 0.65 * Math.abs(s.lean)) * 6 : 0;
+    s.om = lerp(s.om, turn, ease(hold ? 12 : 2.6, dt)); if (!hold || Math.abs(s.lean) < 0.2) s.pitch += off * ease(help * (s.aim && s.aim.t < 0.9 ? 1.6 : 0.6), dt);
+    s.pitch += s.om * dt; s.turned += s.om * dt;
+    const D = course.deckAt(s.x);
+    if (D) {
+      const top = D.top(s.x), bottom = top - D.thick;
+      if (py >= top - 1.4 && s.y <= top && s.vy < 4) { s.y = top; touch(D, D.m); return; }
+      if (s.y + 2.6 > bottom && s.y < top - 1.4) { if (s.x < D.x0 + 1.6 && s.y > bottom - 1) { s.vx *= 0.55; s.vy = Math.min(s.vy, -3); s.x = D.x0 - 0.2; say('clip', { x: s.x, h: 3, y: s.y }); gain(-0.15); } else { s.y = Math.min(s.y, bottom - 2.6); s.vy = Math.min(s.vy, -1); } }
     }
-    s.vx = vx; s.vy = vy; s.x = nx;
-    if (up) { s.ground = false; s.air = 0; s.jumpX = nx; s.flip = 0; s.flipsNow = 0; s.y = Math.max(s.y + vy * dt, h) + 0.02; s.dive = 0; if (!hold) s.load = 0; } else s.y = h;
-    s.body = lerp(s.body, a, ease(20, dt));
+    const g = course.gapAt(s.x), h = land(s.x);
+    if (g && s.x >= g.wall && s.y < h - 2.4) { s.x = g.wall - 0.4; s.vx = 0; return lose('fall'); }
+    if (g && s.y < Math.min(g.top, g.y) - 15) return lose('fall');
+    if (s.y <= h) { s.y = h; touch(null, slope(s.x), g); }
+  }
+  const c0 = v => (Math.abs(v) < 0.16 ? 0 : v);
+
+  function touch(D, m, g) {
+    const a = Math.atan(m), ca = Math.cos(a), sa = Math.sin(a), hit = hitSpeed(s.vx, s.vy, m) * (was ? 0.86 : 1), off = Math.abs(wrapAngle(a - s.pitch)), far = s.x - s.jumpX, air = s.air;
+    let v = s.vx * ca + s.vy * sa; s.ground = true; s.deck = D; s.load = 0; s.aim = null; if (air > 0.5) { s.longest = Math.max(s.longest, far); s.topAir = Math.max(s.topAir, air); }
+    const n = Math.floor((Math.abs(s.turned) + 0.9) / TAU), put = q => { v = Math.max(6, q); s.vx = v * ca; s.vy = v * sa; };
+    if (air > 0.35 && (off > 1.2 || hit > 28)) { put(v); return crash(off > 1.2 ? 'tumble' : 'hard'); }
+    if (g && ledge !== g) { ledge = g; s.ledges++; const deep = g.shelves.length - 1 - g.shelves.filter(q => q <= s.x + 0.1).length + 1; put(Math.max(9, v * (0.72 - 0.12 * deep))); gain(-0.12 - 0.08 * deep); say('ledge', deep); return; }
+    if (n) { s.flips += n; gain(0.09 * n); v += 1.5 * n; s.cool = 0; say('flipped', n); }
+    if (air < 0.35) { put(v); return; }
+    if (off > 0.68) { put(v * 0.8); gain(-0.08); say('sloppy', hit); }
+    else if (off < 0.3 && (hit < 9 || hit < 16.5 && m < -0.08)) { s.clean++; s.cool = Math.max(0, s.cool - 2.5); gain(D ? 0.16 : 0.12); put(v + 2); say('silk', hit); }
+    else { put(hit > 20 ? v * 0.86 : v); if (hit > 20) gain(-0.05); say(hit > 20 ? 'heavy' : 'land', hit); }
   }
 
-  function pop(vy, fy) {
-    const lip = course.lips.find(l => Math.abs(l.x - s.x + 2) < (l.kind === 'roll' ? 9 : 7)), good = !!lip && s.load > 0.35;
-    const v = Math.max(vy, vy * 0.5) + 3.4 + 3.2 * s.load + (good ? 1.2 : 0) + Math.min(1.2, fy * 0.05);
-    if (good) { gain(0.05); say('pop', 2); } else say('pop', s.load > 0.4 ? 1 : 0);
-    s.load = 0; late = 0;
-    return v;
+  function crash(why) { s.crashes++; s.down = 0.9; s.load = 0; const v = Math.max(7, speed() * 0.42), k = v / Math.max(1, speed()); s.vx *= k; s.vy *= k; gain(-0.4); say('crash', why); if (s.ropes > 0 && why !== 'tips') { s.ropes--; if (s.ropes <= 0) { s.done = true; say('over'); } } }
+  function lose(why) { s.falls++; s.lost = why === 'water' ? 1.15 : 0.95; s.how = why; s.lostAt = s.x; gain(-0.5); say(why); }
+  /** Down a hole. The rope brings you back to the last good ground, while you have rope left. */
+  function fallen(dt) {
+    if (s.done) return;
+    s.lost -= dt; s.t += dt; if (s.how === 'fall') { s.vy -= G * dt; s.y += s.vy * dt; s.x += s.vx * dt * 0.25; } else { s.x += 3 * dt; s.y -= 2.2 * dt; }
+    s.pitch -= dt * 1.4; if (st) s.storm += st.speed * 0.4 * dt; if (s.lost > 0) return;
+    s.ropes--; if (s.ropes <= 0) { s.lost = 0.0001; s.done = true; s.dead = true; say('over'); return; }
+    let x = 0; for (const q of course.safe) if (q < s.lostAt - 24) x = q;
+    s.lost = 0; s.x = x; s.y = land(x); s.vx = 21; s.vy = 21 * slope(x); s.ground = true; s.deck = null; s.pitch = Math.atan(slope(x)); s.th = 0.45; s.tv = 0; s.om = 0; s.snag = 0; s.load = 0; was = false; ledge = null; lightI = 0; if (st) s.storm = Math.min(s.storm, x - 45);
+    for (const q of course.thin) { q.crack = 0; q.broke = 0; } for (const b of course.ice) if (b.x > x) { b.broken = 0; } say('back');
   }
 
-  function fly(dt, hold, fx, fy, c) {
-    s.air += dt; late -= dt;
-    // Letting go a moment after the edge still counts as a jump.
-    if (wasHeld && !hold && carried) { if (late > 0) s.vy = pop(s.vy, fy); carried = false; s.load = 0; }
-    if (!wasHeld && hold) carried = false;
-    const diving = hold && (!carried || s.air > 0.45);
-    s.dive = lerp(s.dive, diving ? 1 : 0, ease(12, dt));
-    const lift = Math.min(fy * 0.72 * K.lift, (s.burst > 0 ? 1.5 : 0.32) * G * K.lift) * (1 - 0.8 * s.dive);
-    s.vx += (fx * 0.55 - 0.0135 * s.vx * s.vx) * dt;
-    s.vy += (lift - G * (1 + 0.8 * s.dive)) * dt;
-    s.x += s.vx * dt; s.y += s.vy * dt;
-    // A swipe turns one whole flip.
-    if (c.flip && s.flip <= 0 && s.air > 0.06) { s.flip = 0.0001; s.flipDir = c.flip; say('flip'); }
-    if (s.flip > 0) { s.flip += dt / 0.62; if (s.flip >= 1) { s.flip = 0; s.flipsNow++; } }
-    const aim = Math.atan(lerp(s.vy / Math.max(8, s.vx) * 0.6, course.slope(s.x + s.vx * 0.15), clamp(1 - (s.y - land(s.x)) / 7, 0, 1)));
-    s.body += wrapAngle(clamp(aim, -0.7, 0.7) - s.body) * ease(7, dt);
-    const h = land(s.x);
-    if (s.y <= h) touch(h);
-  }
-
-  function touch(h) {
-    const a = Math.atan(course.slope(s.x)), ca = Math.cos(a), sa = Math.sin(a), pit = course.gapAt(s.x);
-    const hit = Math.max(0, s.vx * sa - s.vy * ca), far = s.x - s.jumpX;
-    let v = s.vx * ca + s.vy * sa;
-    s.y = h; s.ground = true; s.load = 0; s.held = 0;
-    if (s.air > 0.5) s.longest = Math.max(s.longest, far);
-    if (pit && ledgeFor !== pit) {
-      // Short of the good landing. The lower the ledge, the longer the climb.
-      ledgeFor = pit; s.falls++;
-      const above = pit.shelves.filter(q => q - 2.6 > s.x).length + (s.x > pit.far - 4.6 ? 0 : 1);
-      v = Math.max(9, v * (0.86 - 0.13 * above)); gain(-0.05 - 0.06 * above);
-      say('ledge', above);
-    } else if (s.flip > 0.12 && s.flip < 0.8) {
-      s.tumbles++; s.down = 0.7; v *= 0.55; gain(-0.22); say('tumble', hit);
-    } else {
-      if (s.flipsNow || s.flip >= 0.8) { const n = s.flipsNow + (s.flip >= 0.8 ? 1 : 0); s.flips += n; gain(0.05 * n); s.pips = Math.min(3, s.pips + n * 0.7); v += 1.5 * n; say('flipped', n); }
-      if (hit > 23) { v *= 0.84; gain(-0.07); say('heavy', hit); }
-      else if (s.air > 0.45 && (hit < 8 || (hit < 15.5 && course.slope(s.x) < -0.1))) { s.silk++; gain(0.07); v += 1.8; say('silk', hit); }
-      else say('land', hit);
-    }
-    s.flip = 0; s.flipsNow = 0; s.dive = 0;
-    v = Math.max(5, v); s.vx = v * ca; s.vy = v * sa;
-  }
-
-  function collect() {
-    const kx = s.x + LINE * Math.cos(s.th), ky = s.y + 1.7 + LINE * Math.sin(s.th);
-    while (lightI < lights.length && lights[lightI].x < s.x - 6) lightI++;
-    for (let i = lightI; i < lights.length && lights[i].x < s.x + LINE + 6; i++) {
-      const l = lights[i]; if (l.got) continue;
-      const dx = l.x - (l.kite ? kx : s.x), dy = l.y - (l.kite ? ky : s.y + 1.2);
-      if (dx * dx + dy * dy < (l.kite ? 9.5 : 12)) { l.got = s.t; s.lights++; s.chain++; s.chainT = 1.6; gain(0.009); s.events.push({ type: 'light', x: l.x, y: l.y, v: s.chain }); }
+  /** The kite and its lines can catch on ice overhead. */
+  function kiteIce(dt) {
+    if (s.snag > 0) return; const kx = s.x + LINE * Math.cos(s.th), ky = s.y + HAND + LINE * Math.sin(s.th);
+    for (const D of course.decks) {
+      if (kx < D.x0 - 3 || s.x > D.x1 || s.deck === D) continue; const bottom = D.top(clamp(s.x, D.x0, D.x1)) - D.thick; if (s.y > bottom) continue;
+      const inside = s.x > D.x0, kiteIn = kx > D.x0 && kx < D.x1, reach = (inside ? ky : kiteIn && ky < bottom + D.thick + 0.6 ? ky : -1e9) - bottom + 0.5;
+      if (reach > 0) { if (reach < 2.4 || s.th < 0.5) { s.th = Math.max(-0.25, s.th - Math.min(0.1, reach * 0.1)); s.tv = Math.min(0, s.tv); } else { s.snag = 1.2; s.snags++; s.vx *= 0.72; s.vy *= 0.72; gain(-0.25); say('snag'); return; } }
+      if (inside && !D.passed && s.x > D.x1 - 1.5) { D.passed = 1; if (s.ground) { gain(0.06); s.over++; say('under'); } }
     }
   }
-
   function hitIce() {
     for (const b of course.ice) {
-      if (b.broken || Math.abs(b.x - s.x) > 1.3) continue;
-      const top = land(b.x) + b.h, over = s.y - top;
-      if (over > -0.15) { if (!b.clear) { b.clear = 1; s.clear++; } continue; }
-      b.broken = s.t;
-      if (s.burst > 0 || s.loop > 0.1) { s.smashed++; gain(0.05); s.vx += 2; say('smash', b); }
-      else if (over > -1.1) { s.vx *= 0.88; gain(-0.06); say('clip', b); }
-      else { s.hits++; s.vx *= 0.62; s.vy *= 0.6; gain(-0.18); s.down = 0.25; say('crash', b); }
+      if (b.broken || Math.abs(b.x - s.x) > 1.3) continue; const over = s.y - (land(b.x) + b.h);
+      if (over > -0.15) { if (!b.clear) { b.clear = 1; if (over < 2.4) { gain(0.05); say('near'); } } continue; }
+      b.broken = s.t; if (s.burst > 0 || s.loop > 0.1) { s.smashed++; gain(0.06); s.vx += 2; say('smash', b); } else if (over > -1.1) { s.vx *= 0.8; gain(-0.12); say('clip', b); } else { say('ice', b); crash('ice'); }
     }
+  }
+  function collect() {
+    while (lightI < lights.length && lights[lightI].x < s.x - 6) lightI++;
+    for (let i = lightI; i < lights.length && lights[i].x < s.x + 6; i++) { const l = lights[i]; if (l.got) continue; const dx = l.x - s.x, dy = l.y - s.y - 1.2; if (dx * dx + dy * dy < 13) { l.got = s.t; s.lights++; s.chain++; s.chainT = 1.6; gain(0.014); s.events.push({ type: 'light', x: l.x, y: l.y, v: s.chain }); } }
   }
   return s;
-}
-
-/** Plays the course: keeps the kite in the wind, jumps at the lips. skill 1 is near perfect. */
-export function makeBot(sim, skill = 1) {
-  const c = { kite: 0.5, hold: false, loop: 0, flip: 0 }, { course } = sim;
-  let pressed = 0, miss = -1;
-  return dt => {
-    c.loop = 0; c.flip = 0;
-    const lead = course.windA(sim.x + sim.vx * 0.06);
-    const wob = (1 - skill) * 0.5 * Math.sin(sim.t * 1.3) + (1 - skill) * 0.25 * Math.sin(sim.t * 3.1);
-    c.kite = lerp(c.kite, lead + wob, ease(6 + skill * 14, dt));
-    const v = sim.vx, i = course.lips.findIndex(l => l.x > sim.x - 1), next = course.lips[i], d = next ? next.x - sim.x : 999;
-    if (i !== miss && next) { miss = i; pressed = (Math.sin(i * 12.9 + skill * 78) * 0.5 + 0.5) < skill ? 0 : 1; }
-    if (sim.ground) {
-      if (d < v * 0.6 + 2 && !pressed) c.hold = d > v * 0.045 + 0.4;
-      else c.hold = d > v * 0.6 + 2 && course.slope(sim.x) < -0.12 && course.slope(sim.x + v * 0.3) < -0.05 && skill > 0.5;
-    } else {
-      const gap = course.gapAt(sim.x) || course.gapAt(sim.x + v * 0.7), h = sim.y - course.land(sim.x);
-      const ice = course.ice.some(b => b.x > sim.x - 2 && b.x < sim.x + v * 0.6);
-      c.hold = !gap && !ice && skill > 0.5 && sim.air > 0.4 && sim.vy < 3 && h > 1.5 && course.slope(sim.x + v * 0.35) < -0.1;
-      if (skill > 0.8 && sim.vy > 7 && sim.air < 0.2 && sim.air > 0.07 && next && Math.floor(sim.jumpX) % 3 === 0) c.flip = -1;
-      if (gap && sim.pips >= 1 && sim.vy < -4 && gap.far - sim.x > 12 && skill > 0.6) c.loop = 1;
-    }
-    return c;
-  };
-}
-
-/** Places lights along the path a good run really takes through the jumps. */
-export function strewLights(course) {
-  const sim = makeSim(course, { flow: 0.4 }), bot = makeBot(sim, 0.97), arcs = course.arcs;
-  const found = [];
-  let last = -99, n = 0;
-  while (!sim.done && n++ < 120 * 900) {
-    sim.step(DT, bot(DT)); sim.events.length = 0;
-    if (!sim.ground && sim.x - last > 4.6 && sim.air > 0.12 && sim.y - course.land(sim.x) > 1.5 && arcs.some(a => sim.x > a[0] && sim.x < a[1])) {
-      last = sim.x; found.push({ x: sim.x, y: sim.y + 1.2, kite: false, got: 0 });
-    }
-  }
-  course.par = sim.t;
-  course.lights = course.lights.concat(found).sort((a, b) => a.x - b.x);
-  for (const l of course.lights) l.got = 0;
-  for (const b of course.ice) { b.broken = 0; b.clear = 0; }
-  return course;
 }
