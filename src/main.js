@@ -12,7 +12,7 @@ import { makeUI, clockText } from './ui.js';
 import { MOVES, snowFor, showMove, makePractice } from './moves.js';
 import { save, NIGHT_NEEDS, OPEN_ALL } from './save.js';
 
-export const VERSION = '0.5.0';
+export const VERSION = '0.5.1';
 const HELP = [0, 2.2, 5], STEP = 1 / 120;
 const FLOW_GOAL = 0.5;
 const FRESH = ['moves', 'ride', 'result'];   // screens whose landscape isn't the menu's
@@ -48,7 +48,7 @@ function start(d) { pilot = null; load(d, false); result = null; paused = false;
 /** The guide: the chosen move, ridden again and again. */
 function show(i, cut) {
   move = i; const m = MOVES[i], course = snowFor(m), list = W < 640 ? 228 : 252, free = W - list - inset; sim = makeSim(course, { ropes: 99, flow: 0.45 }); bot = showMove(m, sim); coach = null;
-  const o = { at: (list + inset + free * 0.2) / W, wide: Math.max(96, 74 * W / free), level: 0.46 };
+  const o = { at: (list + inset + free * (free > 440 ? 0.2 : 0.34)) / W, wide: Math.max(96, 74 * W / free), level: free > 440 ? 0.42 : 0.33 };
   if (cut && view.guide === course.def.look) view.recast(sim, o); else { view = makeView(sim, course.def.look, { ...o, kite: 'ember', saver: save.d.set.saver }); view.guide = course.def.look; view.resize(W, H, scale); }
 }
 function openMoves(i = move) { if (screen === 'ride' && paused && !def.practice) held = { def, sim, view, coach, over }; go('moves'); show(i); ui.showRow(i, H); }

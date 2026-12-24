@@ -18,7 +18,7 @@ export const clockText = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)
 const km = m => `${(m / 1000).toFixed(1)} km`;
 
 export function makeUI() {
-  let hits = [], pressed = null, drag = null, moved = 0, fade = 0, edge = 0, inset = 30, tone = '#10242c', ink = '#040c10';
+  let hits = [], pressed = null, drag = null, moved = 0, fade = 0, edge = 0, inset = 30, tone = '#10242c', ink = '#040c10', deep = '#10242c', tallest = null;
   const thumbs = new Map(), slides = {};             // each scrolling list keeps its own place
 
   const text = (c, s, x, y, font, col = CREAM, align = 'left') => { c.font = font; c.fillStyle = col; c.textAlign = align; c.textBaseline = 'alphabetic'; c.fillText(s, x, y); };
@@ -54,11 +54,11 @@ export function makeUI() {
     else { c.moveTo(4, -8); c.lineTo(-5, 0); c.lineTo(4, 8); }
     c.stroke(); c.restore();
   }
-  const railW = () => edge + 86;
+  const railW = () => edge + 86, calm = q => mix(ink, deep, q);   // plain panels, for words that sit beside a moving scene
   /** The dimmed landscape, the rail, and a heading. Gives back where the page begins. */
   function page(c, W, H, dt, at, title, o = {}) {
     fade = Math.min(1, fade + dt * 4); if (!o.clear) { c.fillStyle = alpha(ink, 0.62); c.fillRect(0, 0, W, H); }
-    const w = railW(), mid = edge + 43; c.fillStyle = alpha(ink, o.clear ? 0.78 : 0.55); c.fillRect(0, 0, w, H);
+    const w = railW(), mid = edge + 43; c.fillStyle = o.clear ? calm(0.1) : alpha(ink, 0.55); c.fillRect(0, 0, w, H);
     if (pressed === 'back') box(c, mid - 26, 8, 52, 48, 14, alpha(CREAM, 0.16)); icon(c, 'back', mid, 32); hit('back', 0, 0, w, 62);
     if (!o.held) PAGES.forEach(([id, name], i) => { const y = 66 + i * 81, on = id === at; if (on || pressed === id) box(c, mid - 37, y, 74, 72, 14, alpha(CREAM, on ? 0.13 : 0.2)); icon(c, id, mid, y + 26, on); text(c, name, mid, y + 58, F(600, 13.5), on ? CREAM : SOFT, 'center'); if (!on) hit(id, 0, y - 4, w, 80); });
     if (title) text(c, title, w + 24, 47, F(700, 28)); return w + 24;
@@ -88,7 +88,7 @@ export function makeUI() {
 
   const self = {
     get hits() { return hits; },
-    begin(ins, look) { hits = []; for (const k in slides) slides[k].seen = false; edge = ins || 0; inset = Math.max(26, edge); if (look) { ink = look.ink || '#04100f'; tone = mix(ink, look.snow[4], 0.5); } },
+    begin(ins, look) { hits = []; for (const k in slides) slides[k].seen = false; edge = ins || 0; inset = Math.max(26, edge); if (look) { ink = look.ink || '#04100f'; deep = look.snow[4]; tone = mix(ink, deep, 0.5); } },
     enter() { fade = 0; pressed = null; drag = null; for (const k in slides) slides[k].v = 0; },
     get fade() { return fade; },
 
@@ -127,14 +127,16 @@ export function makeUI() {
     /** The guide: a list on the left, and on the right the move itself, ridden for real. */
     moves(c, W, H, dt, st) {
       const x0 = page(c, W, H, dt, 'moves', '', { clear: true, held: st.held }) - 24, lw = W < 640 ? 142 : 166, row = 50, m = MOVES[st.move], show = st.show;
-      c.fillStyle = alpha(ink, 0.62); c.fillRect(x0, 0, lw, H);
+      c.fillStyle = calm(0.32); c.fillRect(x0, 0, lw, H);
       const at = slide('moves', MOVES.length * row + 16 - H, dt, x0, 0, lw, H, true); c.save(); c.beginPath(); c.rect(x0, 0, lw, H); c.clip();
       MOVES.forEach((q, i) => { const y = 8 + i * row - at; if (y > H || y + row < 0) return; const on = i === st.move; if (on || pressed === 'move:' + i) box(c, x0 + 6, y + 1, lw - 12, row - 2, 12, on ? CORAL : alpha(CREAM, 0.18)); text(c, q.name, x0 + 18, y + row / 2 + 6, F(600, 16), on ? '#1a0a0c' : CREAM); if (st.known[q.id]) tick(c, x0 + lw - 24, y + row / 2, on ? '#1a0a0c' : PEACH); hit('move:' + i, x0, y, lw, row); });
       c.restore();
-      const px = x0 + lw, pw = W - px, tx = px + 22, bw = 104, tw = pw - 22 - Math.max(16, edge); c.font = F(600, 16.5); const how = wrap(c, m.how, F(600, 16.5), tw), when = wrap(c, m.when, F(400, 15), tw - (pw > 440 ? bw + 20 : 0)), h = 52 + how.length * 21 + when.length * 19 + 14 + (pw > 440 ? Math.max(0, 52 - when.length * 19) : 56), y = H - h;
-      const g = c.createLinearGradient(0, y - 40, 0, y + 30); g.addColorStop(0, alpha(ink, 0)); g.addColorStop(1, alpha(ink, 0.82)); c.fillStyle = g; c.fillRect(px, y - 40, pw, h + 40);
-      text(c, m.name, tx, y + 32, F(700, 24)); how.forEach((l, i) => text(c, l, tx, y + 58 + i * 21, F(600, 16.5))); when.forEach((l, i) => text(c, l, tx, y + 62 + how.length * 21 + i * 19, F(400, 15), alpha(CREAM, 0.86)));
-      button(c, 'try', 'Try it', W - Math.max(16, edge) - bw, H - 58, bw, { main: true });
+      const px = x0 + lw, pw = W - px, tx = px + 22, bw = 104, tw = pw - 22 - Math.max(16, edge); c.font = F(600, 16.5); const lay = q => { const how = wrap(c, q.how, F(600, 16.5), tw), when = wrap(c, q.when, F(400, 15), tw - (pw > 440 ? bw + 20 : 0)); return { how, when, h: (pw > 440 ? 52 : 60) + how.length * 21 + (pw > 440 ? Math.max(66, when.length * 19 + 16) : when.length * 19 + 14) }; };
+      // One height for every move, so the page doesn't jump as you go down the list.
+      if (tallest?.pw !== pw) tallest = { pw, h: Math.max(...MOVES.map(q => lay(q).h)) }; const { how, when } = lay(m), y = H - tallest.h;
+      c.fillStyle = calm(0.18); c.fillRect(px, y, pw, tallest.h);
+      text(c, m.name, tx, y + 33, F(700, 24)); how.forEach((l, i) => text(c, l, tx, y + (pw > 440 ? 58 : 68) + i * 21, F(600, 16.5))); when.forEach((l, i) => text(c, l, tx, y + (pw > 440 ? 62 : 72) + how.length * 21 + i * 19, F(400, 15), alpha(CREAM, 0.86)));
+      const wideText = pw > 440; button(c, 'try', 'Try it', W - Math.max(16, edge) - bw, wideText ? H - 58 : y + 8, bw, { main: true, h: wideText ? 48 : 40 });
       if (show) self.pads(c, px + 22, 20, pw - 22 - Math.max(16, edge), show, st.set.swap);
     },
     /** Two small thumbs, doing what the rider's thumbs do. */
