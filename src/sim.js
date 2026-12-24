@@ -58,14 +58,14 @@ export function makeSim(course, opt = {}) {
   const s = {
     course, K, t: 0, x: 0, y: land(0), vx: 15, vy: 0, ground: true, deck: null, pitch: 0, om: 0, lean: 0, crouch: 0, load: 0,
     th: 0.45, want: 0.45, tv: 0, lift: 0, pull: 0, line: 0, weight: 1, surge: 0, sway: 0, sv: 0, scrub: 0, air: 0, jumpX: 0, turned: 0, burst: 0, loop: 0, loopDir: 1, cool: 0, snag: 0, down: 0,
-    flow: opt.flow ?? 0.12, flowTime: 0, lights: 0, chain: 0, chainT: 0, flips: 0, clean: 0, crashes: 0, falls: 0, ledges: 0, smashed: 0, snags: 0, over: 0, longest: 0, top: 0, topAir: 0,
+    flow: opt.flow ?? 0.12, flowTime: 0, lights: 0, chain: 0, chainT: 0, flips: 0, skipped: 0, clean: 0, crashes: 0, falls: 0, ledges: 0, smashed: 0, snags: 0, over: 0, longest: 0, top: 0, topAir: 0, woes: {},
     ropes: opt.ropes ?? ROPES, lost: 0, storm: -1e9, taken: 0, done: false, won: false, events: [], aim: null,
   };
   const st = course.def.storm; if (st) s.storm = -st.head;
   let was = false, late = 0, off = 0, brim = false, tuckT = 0, lightI = 0, ledge = null, aimT = 0, restI = 0;
   const lights = course.lights, edges = course.lips.filter(l => l.kind !== 'roll' && l.kind !== 'hill' && !l.flat).map(l => l.x);
   for (const l of lights) l.got = 0; for (const b of course.ice) { b.broken = 0; b.clear = 0; } for (const q of course.thin) { q.crack = 0; q.broke = 0; } for (const d of course.decks) d.passed = 0;
-  const say = (type, v) => s.events.push({ type, x: s.x, y: s.y, v }), gain = d => { s.flow = clamp(s.flow + d, 0, 1); };
+  const say = (type, v) => s.events.push({ type, x: s.x, y: s.y, v }), woe = k => { s.woes[k] = (s.woes[k] || 0) + 1; }, gain = d => { s.flow = clamp(s.flow + d, 0, 1); };
   const speed = () => Math.hypot(s.vx, s.vy);
 
   s.step = (dt, c) => {
@@ -112,7 +112,7 @@ export function makeSim(course, opt = {}) {
     // Forward is a tuck: you make yourself small. Back digs the edges in: it slows you and winds the lines up for the jump.
     k += BODY * (1 - 0.85 * fwd); k -= 0.002 * fwd; mu += back * (slick ? 1.5 : 7) * clamp((v - 13) / 9, 0, 1);
     if (deep) { mu += 0.3 * N * (1 - 0.6 * back); tuckT = fwd > 0.4 ? tuckT + dt : 0; if (tuckT > 0.45) { tuckT = 0; crash('tips'); return; } } else tuckT = 0;
-    if (slick) { mu *= 0.15; k *= 0.8; }
+    if (slick) { mu *= 0.15; k *= 0.95; }
     if (s.down > 0) mu += 8;
     s.load = hold ? Math.min(1 + 0.5 * back, s.load + dt * (2 + 1.6 * back)) : s.load;
     v += (pull * ca + (Math.min(lift, G * 0.9) - G) * sa - drag - mu - k * v * Math.abs(v)) * dt; if (s.done) v -= 9 * dt;
@@ -172,6 +172,7 @@ export function makeSim(course, opt = {}) {
     const n = Math.floor((Math.abs(s.turned) + 0.9) / TAU), put = q => { v = Math.max(6, q); s.vx = v * ca; s.vy = v * sa; };
     if (air > 0.35 && (off > 1.2 || hit > 28)) { put(v); return crash(off > 1.2 ? 'tumble' : 'hard'); }
     if (g && ledge !== g) { ledge = g; s.ledges++; const deep = g.shelves.length - 1 - g.shelves.filter(q => q <= s.x + 0.1).length + 1; put(Math.max(9, v)); s.scrub = v * (0.3 + 0.13 * deep); gain(-0.12 - 0.08 * deep); say('ledge', deep); return; }
+    const over = air > 1 ? course.lips.filter(l => l.kind === 'hill' && l.x > s.jumpX + 12 && l.x < s.x - 4).length : 0; if (over) { s.skipped += over; gain(0.06 * over); say('skipped', over); }
     if (n) { s.flips += n; gain(0.09 * n); s.cool = 0; say('flipped', n); }
     if (air < 0.35) { put(v); return; }
     if (off > 0.68) { put(v); s.scrub = v * 0.24; gain(-0.08); say('sloppy', hit); }
@@ -179,8 +180,8 @@ export function makeSim(course, opt = {}) {
     else { put(v); if (hit > 20) { s.scrub = v * 0.18; gain(-0.05); } say(hit > 20 ? 'heavy' : 'land', hit); }
   }
 
-  function crash(why) { s.crashes++; s.down = 0.9; s.load = 0; const v = Math.max(7, speed() * 0.42), k = v / Math.max(1, speed()); s.vx *= k; s.vy *= k; gain(-0.4); say('crash', why); if (s.ropes > 0 && why !== 'tips') { s.ropes--; if (s.ropes <= 0) { s.done = true; say('over'); } } }
-  function lose(why) { s.falls++; s.lost = why === 'water' ? 1.15 : 0.95; s.how = why; s.lostAt = s.x; gain(-0.5); say(why); }
+  function crash(why) { woe(why); s.crashes++; s.down = 0.9; s.load = 0; const v = Math.max(7, speed() * 0.42), k = v / Math.max(1, speed()); s.vx *= k; s.vy *= k; gain(-0.4); say('crash', why); if (s.ropes > 0 && why !== 'tips') { s.ropes--; if (s.ropes <= 0) { s.done = true; say('over'); } } }
+  function lose(why) { woe(why); s.falls++; s.lost = why === 'water' ? 1.15 : 0.95; s.how = why; s.lostAt = s.x; gain(-0.5); say(why); }
   /** Down a hole. The rope brings you back to the last good ground, while you have rope left. */
   function fallen(dt) {
     if (s.done) return;
@@ -198,7 +199,7 @@ export function makeSim(course, opt = {}) {
     for (const D of course.decks) {
       if (kx < D.x0 - 3 || s.x > D.x1 || s.deck === D) continue; const bottom = D.top(clamp(s.x, D.x0, D.x1)) - D.thick; if (s.y > bottom) continue;
       const inside = s.x > D.x0, kiteIn = kx > D.x0 && kx < D.x1, reach = (inside ? ky : kiteIn && ky < bottom + D.thick + 0.6 ? ky : -1e9) - bottom + 0.5;
-      if (reach > 0) { if (reach < 2.4 || s.th < 0.5) { s.th = Math.max(-0.25, s.th - Math.min(0.1, reach * 0.1)); s.tv = Math.min(0, s.tv); } else { s.snag = 1.2; s.snags++; s.vx *= 0.72; s.vy *= 0.72; gain(-0.25); say('snag'); return; } }
+      if (reach > 0) { if (reach < 2.4 || s.th < 0.5) { s.th = Math.max(-0.25, s.th - Math.min(0.1, reach * 0.1)); s.tv = Math.min(0, s.tv); } else { s.snag = 1.2; s.snags++; woe('snag'); s.vx *= 0.72; s.vy *= 0.72; gain(-0.25); say('snag'); return; } }
       if (inside && !D.passed && s.x > D.x1 - 1.5) { D.passed = 1; if (s.ground) { gain(0.06); s.over++; say('under'); } }
     }
   }

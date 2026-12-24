@@ -8,8 +8,7 @@ import { drawSights } from './sights.js';
 
 export const CORAL = '#ff5a43', CREAM = '#ffe9cf', INK = '#04100f';
 const WIDE = 112;                 // metres across the screen on easy ground
-const LEVEL = 0.7;               // height of the ground line on screen, from the top
-const SKIER_AT = 0.25;           // where he stands, as a share of the width
+const LEVEL = 0.7, SKIER_AT = 0.25; // where the ground line and the skier sit, as shares of the screen
 
 export const WINGS = {
   ember: { top: '#ffb39a', main: '#ff5a43', dull: '#8a4a44', rib: '#6f231c' },
@@ -19,17 +18,17 @@ export const WINGS = {
 };
 
 export function makeView(sim, look, opt = {}) {
-  const { course } = sim, { land } = course;
+  let { course } = sim, { land } = course; let stand = opt.at ?? SKIER_AT, wide = opt.wide ?? WIDE; const level = opt.level ?? LEVEL;
   const sky = makeSky(look), weather = makeWeather(look), wing = WINGS[opt.kite] || WINGS.ember;
   const S = look.snow, streakCol = look.streak || CREAM;
   const v = { W: 890, H: 400, k: 9, camX: 0, camY: 0, x0: 0, x1: 0, t: 0, px: null, py: null, wx: null };
-  let span = opt.span || WIDE, spanV = 0, camY = course.even(0), shake = 0, kick = 0, glow = sim.flow, live = 1, pathT = 0, trailT = 0, dustT = 0, veil = 0;
+  let span = opt.span || wide, spanV = 0, camY = course.even(0), shake = 0, kick = 0, glow = sim.flow, live = 1, pathT = 0, trailT = 0, dustT = 0, veil = 0, lag = 0, was = sim.vx, squash = 0;
   const dust = [], chips = [], sparks = [], words = [], trail = [], path = []; let land1 = null;
   let hs = new Float32Array(400);
 
-  v.wx = X => v.camX + (X - v.W * SKIER_AT) / v.k;
-  v.px = x => v.W * SKIER_AT + (x - v.camX) * v.k;
-  v.py = y => v.H * LEVEL - (y - v.camY) * v.k;
+  v.wx = X => v.camX + (X - v.W * stand) / v.k;
+  v.px = x => v.W * stand + (x - v.camX) * v.k;
+  v.py = y => v.H * level - (y - v.camY) * v.k;
 
   const say = (text, big) => { if (opt.quiet) return; words.length = 0; words.push({ text, t: 0, big }); };
   const puff = (n, vy, r = 1) => { for (let i = 0; i < n && dust.length < 110; i++) { const a = Math.random(), b = Math.random(); dust.push({ x: sim.x - 1 - a * 1.6, y: sim.y + 0.15, vx: sim.vx * (0.25 + 0.35 * b), vy: 0.8 + b * vy, l: 0.35 + a * 0.45, r }); } };
@@ -46,6 +45,7 @@ export function makeView(sim, look, opt = {}) {
       case 'flipped': say(e.v > 1 ? e.v + ' flips' : 'Flip'); kick = 1; break;
       case 'crash': puff(28, 10, 1.4); shake = 1; say({ tumble: 'Tumbled', hard: 'Too hard', ice: 'Into the ice', tips: 'Tips caught' }[e.v]); break;
       case 'ledge': puff(14, 7); shake = Math.max(shake, 0.3 + e.v * 0.15); say(e.v ? 'Lower ledge' : 'Just short'); break;
+      case 'skipped': say(e.v > 1 ? 'Over ' + e.v + ' hills' : 'Over the hill'); break; case 'float': puff(4, 2); break;
       case 'snag': shake = 0.6; say('Kite caught'); break; case 'under': say('Under'); break; case 'near': kick = Math.max(kick, 0.4); break;
       case 'water': shake = 0.8; for (let i = 0; i < 26; i++) chips.push({ x: e.x + Math.random() * 6 - 2, y: e.y + 0.4, vx: Math.random() * 14 - 4, vy: 5 + Math.random() * 11, l: 0.9 + Math.random() * 0.5, r: 2 + Math.random() * 5, a: Math.random() * 6 }); break;
       case 'rope': say('Rope back'); break; case 'back': dust.length = chips.length = trail.length = 0; camY = course.even(sim.x); veil = 1; break;
@@ -62,17 +62,17 @@ export function makeView(sim, look, opt = {}) {
   /** How much ground should be in view: more when fast, far more when a big jump is coming. */
   function wantSpan() {
     const { x } = sim, speed = Math.hypot(sim.vx, sim.vy);
-    let want = WIDE + clamp((speed - 24) * 1.5, 0, 26), sure = 0;
+    let want = wide + clamp((speed - 24) * 1.5, 0, 26), sure = 0;
     for (const g of course.big) {
       if (g.far + 30 < x) continue;
       if (g.lip - x > 75 + speed * 4.4) break;
       // Have the whole jump on screen, landing included, well before the lip.
-      const need = (g.far + 24 - Math.min(x, g.lip)) / (1 - SKIER_AT) * 1.04, near = smooth(75 + speed * 4.4, 30 + speed * 2.5, g.lip - x);
+      const need = (g.far + 24 - Math.min(x, g.lip)) / (1 - stand) * 1.04, near = smooth(75 + speed * 4.4, 30 + speed * 2.5, g.lip - x);
       const w = lerp(want, clamp(need, want, 206), near);
       if (w > want) { want = w; sure = near; }
     }
     const high = sim.y - course.even(x);
-    if (high > 6) want = Math.max(want, Math.min(210, WIDE + (high - 6) * 4.2));
+    if (high > 6) want = Math.max(want, Math.min(210, wide + (high - 6) * 4.2));
     return { want, sure };
   }
 
@@ -83,16 +83,18 @@ export function makeView(sim, look, opt = {}) {
     v.k = v.W / span;
     const ahead = lerp(course.even(sim.x + 14), course.even(sim.x + span * 0.38), 0.4), high = sim.y - course.even(sim.x);
     const pit = sim.lost ? 0 : high < -2 ? high * 0.4 : 0;
-    const goal = lerp(ahead, course.even(sim.x), 0.5) + (sim.lost ? 0 : clamp(high, 0, 40) * 0.5) + pit;
+    // The camera is on a soft line of its own: it falls behind when the kite hauls, and catches up when you coast.
+    if (dt > 0.001) { const push = sim.lost || sim.down ? 0 : clamp((sim.vx - was) / dt, -14, 14); lag = lerp(lag, push * 0.42, ease(2.6, dt)); was = sim.vx; }
+    const goal = lerp(ahead, course.even(sim.x), 0.5) + (sim.lost ? 0 : clamp(high, 0, 40) * 0.5 + (sim.th - 0.45) * 2.4) + pit;
     camY = lerp(camY, goal, ease(high > 0 ? 6 : 4, dt));
-    v.camX = sim.lost ? sim.lostAt + (sim.x - sim.lostAt) * 0.4 : sim.x; v.camY = camY + v.H * -0.02 / v.k;
+    v.camX = sim.lost ? sim.lostAt + (sim.x - sim.lostAt) * 0.4 : sim.x - lag; v.camY = camY + v.H * -0.02 / v.k;
     v.x0 = v.wx(-10); v.x1 = v.wx(v.W + 10);
   }
 
   function step(dt) {
     v.t += dt; shake = Math.max(0, shake - dt * 2.6); kick = Math.max(0, kick - dt * 2.8);
     glow = lerp(glow, sim.flow, ease(1.6, dt)); live = lerp(live, sim.snag > 0 || sim.lost ? 0 : 1, ease(9, dt)); veil = Math.max(0, veil - dt * 2.2);
-    if (sim.ground && (dustT += dt) > 0.02) { dustT = 0; const deep = course.within(course.powder, sim.x); if (sim.vx > 15 || deep) puff(deep || sim.lean < -0.4 ? 2 : 1, 2 + sim.vx * 0.12 + (deep ? 4 : 0) + Math.max(0, -sim.lean) * 9, 1 + Math.max(0, -sim.lean) * 0.5); }
+    if (sim.ground && (dustT += dt) > 0.02) { dustT = 0; const deep = course.within(course.powder, sim.x); if (sim.vx > 15 || deep) { const w = clamp(sim.weight, 0, 2), dig = Math.max(0, -sim.lean); if (w * sim.vx > 9 || deep) puff(deep || dig > 0.4 || w * sim.vx > 33 ? 2 : 1, 1 + sim.vx * 0.16 * w + (deep ? 4 : 0) + dig * 9, 0.55 + 0.5 * w + dig * 0.5); } }
     for (const l of [dust, chips, sparks]) for (let i = l.length; i--;) { const p = l[i]; p.l -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy -= (l === sparks ? 5 : 16) * dt; if (p.l < 0) l.splice(i, 1); }
     for (let i = words.length; i--;) if ((words[i].t += dt) > 1.1) words.splice(i, 1);
   }
@@ -270,17 +272,29 @@ export function makeView(sim, look, opt = {}) {
     c.globalAlpha = 1;
   }
 
+  /** Loose snow streaming back along the ground: how fast it feels down low. */
+  function rush(c) {
+    const sp = smooth(25, 36, sim.vx) * (sim.ground ? clamp(sim.weight, 0.15, 1) : 0.25); if (sp < 0.04 || sim.lost) return;
+    const { k, px, py, x0, x1 } = v; c.strokeStyle = streakCol; c.lineCap = 'round'; c.lineWidth = Math.max(1, 0.12 * k); c.globalAlpha = 0.5 * sp; c.beginPath();
+    for (let q = Math.floor(x0 / 6) * 6; q < x1; q += 6) { const h = hash(q), x = q + ((v.t * -9 + h * 40) % 6), len = (2 + 5 * h) * sp; if (h < 0.35 || course.gapAt(x) || course.gapAt(x + len)) continue; const o = 0.35 + 1.5 * hash(q + 3); c.moveTo(px(x), py(land(x) + o)); c.lineTo(px(x + len), py(land(x + len) + o)); }
+    c.stroke(); c.globalAlpha = 1;
+  }
+
   function skier(c) {
     const { k, px, py, t } = v, X = px(sim.x), Y = py(sim.y), s = k / 11 * 1.42 * Math.pow(9.3 / k, 0.42), tumble = sim.down > 0.35;
-    const fwd = Math.max(0, sim.lean), dig = Math.max(0, -sim.lean), squat = clamp(sim.crouch * 0.8 + kick * 0.15 + fwd * 0.2, 0, 1), th = sim.th, back = clamp(sim.pull * 0.03 * Math.max(0.2, Math.cos(th)) + dig * 0.35 - fwd * 0.75, -0.5, 1);
+    const fwd = Math.max(0, sim.lean), dig = Math.max(0, -sim.lean), air = !sim.ground, th = sim.th, g = 25;
+    // The body answers the forces: sat back against a low kite, squashed in a dip, stretched out and swinging under a high one.
+    squash = lerp(squash, air ? 0.04 : clamp((sim.weight - 0.35) * 0.3, 0, 0.75), 0.25);
+    const squat = clamp(squash + sim.crouch * (air ? 0.55 : 0.6) + fwd * 0.12 + kick * 0.1, 0, 1), lean = air ? clamp(sim.sway * 1.5, -0.45, 0.7) + dig * 0.15 - fwd * 0.2 : clamp(Math.atan2(sim.pull, g * Math.max(0.5, sim.weight)) * 1.3, 0, 0.85) + dig * 0.3 - fwd * 0.5;
     const u = !sim.ground && Math.abs(sim.turned) > 0.7 ? 1 : 0, rot = -sim.pitch + (tumble ? Math.sin(t * 20) * 0.45 * sim.down : 0);
     c.save(); c.translate(X, Y); if (u > 0) c.translate(0, -13 * s); c.rotate(rot); if (u > 0) c.translate(0, 13 * s); c.scale(s, s); c.lineCap = 'round'; c.lineJoin = 'round';
     const ink = look.ink || INK;
     c.strokeStyle = CORAL; c.lineWidth = 3; c.beginPath(); c.moveTo(-17, -1.5); c.lineTo(15, -1.5); c.quadraticCurveTo(20, -2, 23, -6); c.stroke();
-    const hip = [-3 - squat * 5 - back * 6, -15 + squat * 6], knee = [5 + squat * 3 - Math.max(0, back), -10 + squat * 2], sh = [hip[0] - 1 - back * 10 + squat * 6, hip[1] - 13 + Math.max(0, back) * 5 + squat * 2.5], head = [sh[0] + 1.5, sh[1] - 6.5];
+    const leg = 15.5 * (1 - 0.46 * squat), hip = [1 - Math.sin(lean) * leg - squat * 2, -3 - Math.cos(lean) * leg], bend = Math.sqrt(Math.max(1, 68 - leg * leg / 4)), knee = [(1 + hip[0]) / 2 + Math.cos(lean) * bend, (hip[1] - 3) / 2 - Math.sin(lean) * bend * 0.6];
+    const back = lean * 0.75 - squat * 0.5 - fwd * 0.55, sh = [hip[0] - Math.sin(back) * 14, hip[1] - Math.cos(back) * 14], head = [sh[0] + 1.5 - Math.sin(back) * 4, sh[1] - 6.3];
     c.strokeStyle = ink; c.lineWidth = 6; c.beginPath(); c.moveTo(1, -3); c.lineTo(knee[0], knee[1]); c.lineTo(hip[0], hip[1]); c.stroke(); c.lineWidth = 8.5; c.beginPath(); c.moveTo(hip[0], hip[1]); c.lineTo(sh[0], sh[1]); c.stroke();
     c.strokeStyle = S[0]; c.lineWidth = 1.3; c.beginPath(); c.moveTo(hip[0] - 4, hip[1]); c.lineTo(sh[0] - 4, sh[1]); c.stroke();
-    const ha = [sh[0] + 12, sh[1] + 5 - Math.sin(th) * 9]; c.strokeStyle = ink; c.lineWidth = 4; c.beginPath(); c.moveTo(sh[0], sh[1] + 1); c.lineTo(ha[0], ha[1]); c.stroke();
+    const reach = th + rot, ha = [sh[0] + Math.cos(reach) * 12.5, sh[1] + 2 - Math.sin(reach) * 12.5]; c.strokeStyle = ink; c.lineWidth = 4; c.beginPath(); c.moveTo(sh[0], sh[1] + 1); c.lineTo(ha[0], ha[1]); c.stroke();
     c.fillStyle = CORAL; c.beginPath(); c.arc(head[0], head[1], 4.6, 0, TAU); c.fill(); c.fillStyle = CREAM; c.fillRect(head[0] + 1.6, head[1] - 1.8, 3.4, 3);
     const fl = 8 + sim.vx * 0.7; c.strokeStyle = CORAL; c.lineWidth = 2.6; c.beginPath(); c.moveTo(sh[0] - 1, sh[1] - 1); c.quadraticCurveTo(sh[0] - fl * 0.5, sh[1] - 2 + Math.sin(t * 19) * 3, sh[0] - fl, sh[1] + 1 + Math.sin(t * 19 + 1.4) * 4); c.stroke();
     c.restore();
@@ -289,15 +303,15 @@ export function makeView(sim, look, opt = {}) {
   }
 
   function kite(c, body) {
-    const { k, px, py, t } = v, { hand } = body, th = sim.th - (1 - live) * 0.5 * Math.sin(t * 7), on = live, g = clamp(sim.lift / 20, 0, 1);
+    const { k, px, py, t } = v, { hand } = body, th = sim.th - (1 - live) * 0.5 * Math.sin(t * 7), on = live, load = clamp(sim.line / 30, 0, 1.3), g = clamp(sim.lift / 28, 0, 1), hum = clamp(sim.surge * 1.6 + (load - 0.9), 0, 1);
     let [wx, wy] = kiteAt(sim.x, sim.y, th), turn = 0;
     if (sim.loop > 0) { const u = 1 - sim.loop / 0.55; turn = sim.loopDir * u * TAU; const r = 3.4; wx += Math.cos(th) * r - Math.cos(th - turn) * r; wy += Math.sin(th) * r - Math.sin(th - turn) * r; }
     const KX = px(wx), KY = py(wy);
     if ((trailT += 1) % 2 === 0) { const q = trail[trail.length - 1]; if (!q || Math.hypot(wx - q[0], wy - q[1]) > 40) trail.push([wx, wy]); else if (Math.hypot(wx - q[0], wy - q[1]) > 0.7) trail.push([lerp(q[0], wx, 0.75), lerp(q[1], wy, 0.55)]); if (trail.length > 54) trail.shift(); }
     const flap = (1 - on) * Math.sin(t * 40) * 0.13, q0 = -th + flap + sim.tv * 0.02 + turn, cq = Math.cos(q0), sq = Math.sin(q0);
     const r = k * 3.5 * Math.pow(9.3 / k, 0.3) * (0.8 + 0.22 * on + 0.1 * g * on + 0.1 * kick), deep = 0.5 + 0.4 * on, loc = (a, b) => [KX + a * cq - b * sq, KY + a * sq + b * cq], A = [-r * 0.45, -r * 1.02], B = [-r * 0.45, r * 1.02];
-    c.strokeStyle = on > 0.5 ? CREAM : mix(CREAM, look.ridges[0], 0.45); c.lineWidth = 0.8 + on + (sim.burst > 0 ? 1.2 : 0); c.globalAlpha = 0.45 + 0.5 * on; c.beginPath();
-    for (const p of [A, B]) { const e = loc(...p); c.moveTo(hand[0], hand[1]); c.quadraticCurveTo((hand[0] + e[0]) / 2, (hand[1] + e[1]) / 2 + (1 - on) * 22, e[0], e[1]); } c.stroke(); c.globalAlpha = 1;
+    c.strokeStyle = on > 0.5 ? CREAM : mix(CREAM, look.ridges[0], 0.45); c.lineWidth = 0.9 + 1.3 * on * load; c.globalAlpha = 0.4 + 0.3 * on + 0.3 * on * Math.min(1, load); c.beginPath();
+    for (const p of [A, B]) { const e = loc(...p); c.moveTo(hand[0], hand[1]); c.quadraticCurveTo((hand[0] + e[0]) / 2, (hand[1] + e[1]) / 2 + (1 - on) * 22 + Math.max(0, 0.75 - load) * 13 + Math.sin(t * 70 + p[1]) * 2.2 * hum, e[0], e[1]); } c.stroke(); c.globalAlpha = 1;
     const draw = (o, i, col) => { c.fillStyle = col; c.beginPath(); c.moveTo(...loc(...A)); c.bezierCurveTo(...loc(r * o, -r * 0.95), ...loc(r * o, r * 0.95), ...loc(...B)); c.bezierCurveTo(...loc(r * i, r * 0.72), ...loc(r * i, -r * 0.72), ...loc(...A)); c.fill(); };
     draw(deep * 0.88, 0.02, mix(wing.dull, wing.main, on)); draw(deep * 0.88, deep * 0.6, mix(wing.dull, wing.top, 0.35 + 0.65 * on));
     c.strokeStyle = wing.rib; c.lineWidth = 1.2; c.beginPath(); for (const f of [-0.55, -0.2, 0.2, 0.55]) { const b = 1 - f * f; c.moveTo(...loc(r * (deep * 0.58 * b - 0.02), r * f)); c.lineTo(...loc(r * 0.02 * b - r * 0.3 * f * f, r * f * 0.86)); } c.stroke();
@@ -327,6 +341,8 @@ export function makeView(sim, look, opt = {}) {
   return {
     v, sky, look, react, say,
     get span() { return span; }, get glow() { return glow; },
+    /** Cut to a new ride over the same sky. */
+    recast(s, o = {}) { sim = s; course = s.course; land = course.land; stand = o.at ?? stand; wide = o.wide ?? wide; dust.length = chips.length = sparks.length = words.length = trail.length = path.length = 0; land1 = null; camY = course.even(s.x); span = wide; spanV = lag = 0; was = s.vx; veil = 1; },
     resize(w, h, scale) { v.W = w; v.H = h; sky.resize(w, h, scale); v.k = w / span; },
     draw(c, dt) {
       step(dt); camera(dt);
@@ -336,7 +352,7 @@ export function makeView(sim, look, opt = {}) {
       sky.ridges(c, v.camX, lift, () => drawSights(c, v, course, look, dt));
       weather.fog(c, v, 0); weather.streaks(c, v, dt, sim);
       decks(c, true); ground(c); weather.ground(c, v, dt, sim); things(c); decks(c, false); lights(c);
-      wake(c); if (!opt.quiet) ahead(c, dt);
+      rush(c); wake(c); if (!opt.quiet) ahead(c, dt);
       const body = skier(c); kite(c, body); specks(c, body);
       weather.fog(c, v, 1); weather.front(c, v, dt, sim); whiteout(c);
       const dark = Math.max(veil, sim.lost ? clamp(1 - sim.lost / 0.4, 0, 1) : 0); if (dark > 0) { c.globalAlpha = dark; c.fillStyle = look.ink || INK; c.fillRect(0, 0, v.W, v.H); c.globalAlpha = 1; }

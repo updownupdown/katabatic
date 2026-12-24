@@ -52,11 +52,11 @@ export function makeAudio() {
       const v = Math.hypot(sim.vx, sim.vy), near = sim.course.def.storm ? clamp(1 - (sim.x - sim.storm) / 70, 0, 1) : 0, on = sim.course.within;
       level = lerp(level, sim.flow, 1 - Math.exp(-dt * 0.8));
       // Low and fast roars; high and floating thins out to a whistle on the lines.
-      const up = clamp(sim.lift / 20, 0, 1), rush = clamp(v / 34, 0, 1.2);
-      to(beds.low.g.gain, 0.05 + 0.2 * rush * (1 - 0.6 * up) + 0.3 * near + (sim.burst > 0 ? 0.16 : 0)); to(beds.low.b.frequency, 160 + 420 * rush * (1 - 0.35 * up));
-      to(beds.whistle.g.gain, 0.006 + 0.05 * up * rush); to(beds.whistle.b.frequency, 520 + 760 * up + v * 5, 0.12);
+      const up = clamp(sim.lift / 27, 0, 1), rush = clamp(v / 34, 0, 1.2), pull = clamp(sim.line / 30, 0, 1.3), w = clamp(sim.weight, 0, 2);
+      to(beds.low.g.gain, 0.05 + 0.22 * rush * rush * (1 - 0.65 * up) + 0.3 * near + (sim.burst > 0 ? 0.16 : 0)); to(beds.low.b.frequency, 160 + 420 * rush * (1 - 0.35 * up));
+      to(beds.whistle.g.gain, 0.004 + 0.05 * up * rush + 0.03 * clamp(sim.surge, 0, 1)); to(beds.whistle.b.frequency, 420 + 620 * up + 420 * pull, 0.1);
       const deep = on(sim.course.powder, sim.x), slick = on(sim.course.glaze, sim.x);
-      to(beds.snow.g.gain, sim.ground ? 0.02 + v * 0.0032 + (deep ? 0.08 : 0) + sim.crouch * 0.03 + Math.max(0, -sim.lean) * 0.09 : 0, 0.03); to(beds.snow.b.frequency, (slick ? 3400 : deep ? 700 : 1300) + v * 32);
+      to(beds.snow.g.gain, sim.ground ? 0.012 + v * 0.0042 * w + (deep ? 0.08 : 0) + sim.crouch * 0.03 + Math.max(0, -sim.lean) * 0.09 : 0, 0.03); to(beds.snow.b.frequency, (slick ? 3400 : deep ? 700 : 1300) + v * 32 * (0.5 + 0.5 * w));
       this.score(1);
     },
     /** In menus: only a quiet pad. */
@@ -92,6 +92,7 @@ export function makeAudio() {
         case 'crash': thud(130, 34, 0.35, 0.5); hiss(800, 260, 0.5, 0.3); break;
         case 'ledge': thud(120, 40, 0.22, 0.22 + e.v * 0.06); hiss(1000, 300, 0.4, 0.16); break;
         case 'sloppy': thud(120, 50, 0.16, 0.25); hiss(1200, 400, 0.4, 0.2); break;
+        case 'float': hiss(1400, 500, 0.5, 0.08, 0.7); break; case 'skipped': pluck(key + 33, 0.045); pluck(key + 40, 0.04, c.currentTime + 0.08); break;
         case 'under': hiss(300, 1400, 0.35, 0.14, 0.8); break; case 'near': hiss(2600, 1200, 0.18, 0.1); break;
         case 'snag': hiss(2400, 300, 0.6, 0.4, 1.2); thud(200, 60, 0.25, 0.3); break;
         case 'fall': hiss(900, 160, 1, 0.35, 0.6); break; case 'water': thud(90, 30, 0.5, 0.5); hiss(1600, 200, 1, 0.45, 0.5); break;

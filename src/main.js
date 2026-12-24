@@ -9,11 +9,13 @@ import { makeInput } from './input.js';
 import { makeAudio } from './audio.js';
 import { makeCoach } from './coach.js';
 import { makeUI, clockText } from './ui.js';
+import { MOVES, snowFor, showMove, makePractice } from './moves.js';
 import { save, NIGHT_NEEDS, OPEN_ALL } from './save.js';
 
-export const VERSION = '0.4.1';
+export const VERSION = '0.5.0';
 const HELP = [0, 2.2, 5], STEP = 1 / 120;
 const FLOW_GOAL = 0.5;
+const FRESH = ['moves', 'ride', 'result'];   // screens whose landscape isn't the menu's
 
 // For checking a release: ?stats shows frame times, ?auto lets a bot ride, ?go=3 starts at a crossing.
 const ask = new URLSearchParams(location.search), stats = ask.has('stats'), auto = ask.has('auto');
@@ -25,6 +27,7 @@ const cv = document.getElementById('game'), cx = cv.getContext('2d', { alpha: fa
 const ui = makeUI(), input = makeInput(), audio = makeAudio();
 let W = 888, H = 400, css = 1, scale = 1, turned = false, inset = 0, resCap = 1.8;
 let screen = 'title', from = 'title', sim, view, bot, coach, def, result = null, resume = 1, paused = false, over = 0, forgot = false, best = '';
+let move = 0, held = null;          // the guide's page, and the paused ride it was opened from
 let stale = false, last = 0, skip = false, frames = 0, seconds = 0;
 const day = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
 const cards = LEVELS.map(d => ({ def: d }));
@@ -34,14 +37,22 @@ const built = new Map();             // each road is laid out once
 // ---- starting a ride
 function load(d, demo) {
   def = d; const s = save.d.set;
-  const course = built.get(d) || strewLights(buildCourse(d)); built.set(d, course);
-  sim = makeSim(course, { kite: demo ? 'ember' : save.d.kite, help: demo ? 2.2 : HELP[s.help] });
+  const course = d.practice ? snowFor(MOVES.find(m => m.id === d.practice), true) : built.get(d) || strewLights(buildCourse(d)); if (!d.practice) built.set(d, course);
+  sim = makeSim(course, { ropes: d.practice ? 99 : 3, kite: demo ? 'ember' : save.d.kite, help: demo ? 2.2 : HELP[s.help] });
   view = makeView(sim, d.look, { kite: demo ? 'ember' : save.d.kite, saver: s.saver, quiet: demo });
   view.resize(W, H, scale); bot = demo ? makeBot(sim, { lag: 0.05, wob: 0.03, time: 0.02, miss: 0, blur: 1, flip: 1 }, 3) : null;
-  coach = demo ? null : makeCoach(sim, save.d.learned, () => save.put());
+  coach = demo ? null : d.practice ? makePractice(MOVES.find(m => m.id === d.practice), sim, () => { save.d.moves[d.practice] = 1; save.put(); audio.react({ type: 'full' }); }) : makeCoach(sim, save.d.learned, () => save.put());
   input.clear(); input.follow(() => sim.th); audio.key(d.key || 0);
 }
 function start(d) { pilot = null; load(d, false); result = null; paused = false; resume = 0.25; over = 0; go('ride'); }
+/** The guide: the chosen move, ridden again and again. */
+function show(i, cut) {
+  move = i; const m = MOVES[i], course = snowFor(m), list = W < 640 ? 218 : 252, free = W - list - inset; sim = makeSim(course, { ropes: 99, flow: 0.45 }); bot = showMove(m, sim); coach = null;
+  const o = { at: (list + inset + free * 0.2) / W, wide: Math.max(96, 74 * W / free), level: 0.46 };
+  if (cut && view.guide === course.def.look) view.recast(sim, o); else { view = makeView(sim, course.def.look, { ...o, kite: 'ember', saver: save.d.set.saver }); view.guide = course.def.look; view.resize(W, H, scale); }
+}
+function openMoves(i = move) { if (screen === 'ride' && paused && !def.practice) held = { def, sim, view, coach, over }; go('moves'); show(i); ui.showRow(i, H); }
+function closeMoves() { if (held) { ({ def, sim, view, coach, over } = held); held = null; bot = null; view.resize(W, H, scale); input.follow(() => sim.th); audio.key(def.key || 0); screen = 'ride'; paused = true; ui.enter(); } else { attract(); go('title'); } }
 function attract() { const open = LEVELS.filter((_, i) => isOpen(i)); load(open[Math.floor(Math.random() * open.length)], true); }
 const isOpen = i => OPEN_ALL || i === 0 || !!save.d.best[LEVELS[i - 1].id]?.flags[0];
 const done = () => LEVELS.filter(l => save.d.best[l.id]?.flags[0]).length;
@@ -51,7 +62,7 @@ function go(to) {
   if (to === 'crossings') refresh(); from = screen; screen = to; ui.enter(); forgot = false; swap();
 }
 function refresh() {
-  cards.forEach((c, i) => { const b = save.d.best[c.def.id]; c.open = isOpen(i); c.flags = b?.flags || []; c.best = b?.t ? clockText(b.t) : ''; c.why = i ? `Finish ${LEVELS[i - 1].name} first` : ''; });
+  cards.forEach((c, i) => { const b = save.d.best[c.def.id]; c.open = isOpen(i); c.km ||= buildCourse(c.def).len; c.flags = b?.flags || []; c.best = b?.t ? clockText(b.t) : ''; c.why = i ? `Finish ${LEVELS[i - 1].name} first` : ''; });
   const D = day(); if (!night.def || night.day !== D) { night.def = longNight(D); night.day = D; night.img = null; }
   night.open = OPEN_ALL || done() >= NIGHT_NEEDS; night.flags = []; night.why = `Finish ${NIGHT_NEEDS} crossings to open it`;
   night.best = save.d.night.best ? `${save.d.night.best} m` : '';
@@ -60,8 +71,8 @@ function refresh() {
 const nextUp = () => { const i = LEVELS.findIndex(l => !save.d.best[l.id]?.flags[0]); return i < 0 ? LEVELS.length - 1 : i; };
 
 function finish() {
-  const flow = sim.flowTime / sim.t, share = sim.course.lights.length ? sim.lights / sim.course.lights.length : 0, facts = [[String(Math.round(sim.top * 3.6)), 'km/h at your fastest'.slice(0, 13)], [`${Math.round(sim.longest)} m`, 'longest jump'], [String(sim.clean), 'clean landings'], [String(sim.flips), sim.flips === 1 ? 'flip' : 'flips']];
-  facts[0][1] = 'top km/h';
+  if (def.practice) return openMoves();
+  const flow = sim.flowTime / sim.t, share = sim.course.lights.length ? sim.lights / sim.course.lights.length : 0, facts = [[String(Math.round(sim.top * 3.6)), 'top km/h'], [`${Math.round(sim.longest)} m`, 'longest jump'], [String(sim.clean), 'clean landings'], [String(sim.flips), sim.flips === 1 ? 'flip' : 'flips']];
   if (def.endless) {
     const m = Math.floor(sim.x), n = save.d.night, record = m > n.best; if (n.day !== night.day) { n.day = night.day; n.today = 0; }
     n.today = Math.max(n.today, m); n.best = Math.max(n.best, m); save.put();
@@ -71,17 +82,28 @@ function finish() {
     result = {
       title: sim.won ? 'You reached the hut' : sim.taken > 1 ? 'The storm caught you' : 'Out of rope', line: !sim.won ? `${Math.round(sim.course.len - sim.x)} m from the hut. Time in flow earns a rope back.` : r.faster && !r.first ? `${clockText(sim.t)}, your fastest yet` : clockText(sim.t),
       goals: [['Reach the hut', sim.won ? 'Yes' : 'Not yet', flags[0]], ['In flow for half the way', Math.round(flow * 100) + '%', flags[1]], ['No falls and no crashes', flags[2] ? 'Yes' : String(sim.falls + sim.crashes), flags[2]]],
-      facts, next: sim.won && i < LEVELS.length - 1,
+      facts, next: sim.won && i < LEVELS.length - 1, tip: sim.won ? null : advice(),
     };
   }
   go('result');
 }
 
+/** After a run that ended early: the one move that would have helped most. */
+function advice() {
+  const n = sim.woes, worst = Object.keys(n).sort((a, b) => n[b] - n[a])[0], say = { fall: ['big', 'For a wide chasm, come in low and fast, then swing the kite right up as you let go.'], hard: ['soft', 'Swing the kite up just before you touch down. It takes the weight out of the landing.'], tumble: ['slope', 'Hold your left thumb and slide it in the air, until the mark on the snow lights up.'], ice: ['jump', 'Hold your left thumb early, and let go at the red edge before the ice.'], water: ['light', 'Cross thin ice fast, or raise the kite so your skis barely touch.'], tips: ['tuck', 'Slide your thumb back to the middle before deep snow. A tuck catches your tips there.'], snag: ['under', 'Bring the kite right down well before low ice.'] }[worst];
+  return say ? { move: MOVES.findIndex(m => m.id === say[0]), text: say[1] } : null;
+}
+
 function act(id) {
   if (!id) return; audio.wake(); audio.tap();
   if (id === 'play') return ride(LEVELS[nextUp()]);
-  if (id === 'crossings' || id === 'leave') { attract(); go('crossings'); ui.reveal(def && LEVELS.includes(def) ? nextUp() : 0, W); return; }
-  if (id === 'kites' || id === 'settings') return go(id);
+  if (id === 'moves') return openMoves(); if (id === 'learn') { attract(); return openMoves(result.tip.move); }
+  if (id.startsWith('move:')) { const i = +id.slice(5); if (i !== move) show(i); return; }
+  if (id === 'try') return ride({ ...snowFor(MOVES[move], true).def, practice: MOVES[move].id });
+  if (id === 'leave' && def?.practice) { paused = false; return openMoves(); }
+  if (id === 'crossings' || id === 'leave') { if (FRESH.includes(screen)) attract(); go('crossings'); ui.reveal(def && LEVELS.includes(def) ? nextUp() : 0, W); return; }
+  if (id === 'kites' || id === 'settings') { if (FRESH.includes(screen)) attract(); return go(id); }
+  if (id === 'back' && screen === 'moves') return closeMoves();
   if (id === 'back') { if (screen !== 'title') go('title'); return; }
   if (id === 'pause') { pause(); return; }
   if (id === 'resume') { paused = false; resume = 0.1; input.clear(); return; }
@@ -112,7 +134,7 @@ const BUZZ = { pop: 8, silk: 14, heavy: 35, loop: 22, smash: 30, crash: 65, clip
 function frame(now) {
   requestAnimationFrame(frame);
   if (document.hidden) { last = now; return; }
-  const menu = screen !== 'ride' || paused;
+  const menu = (screen !== 'ride' || paused) && screen !== 'moves';
   if (save.d.set.saver || menu) { skip = !skip; if (skip) return; }
   const el = clamp((now - last) / 1000, 0.001, 0.1); last = now;
   if (!menu) { frames++; seconds += el; watchSpeed(el); }
@@ -143,12 +165,12 @@ function tick(el) {
     if (sim.done && (over += el) > (sim.won ? 1.5 : 1)) finish();
   } else if (moving) {
     if (result && screen === 'result') advance(dt, { kite: 1.1, hold: false, lean: 0 });
-    else { advance(dt, null); if (sim.done) attract(); }
+    else { advance(dt, null); if (screen === 'moves') { if (bot.over()) show(move, true); } else if (sim.done) attract(); }
   }
   if (riding) audio.ride(sim, el); else audio.idle(el);
-  cx.setTransform(scale, 0, 0, scale, 0, 0); ui.begin(inset);
+  cx.setTransform(scale, 0, 0, scale, 0, 0); ui.begin(inset, view.look);
   if (paused && screen === 'ride') view.draw(cx, 0.00001); else view.draw(cx, dt);
-  const s = { flags: save.flags(), set: save.d.set, kite: save.d.kite, version: `Katabatic ${VERSION}`, forgot, cards: [...cards, night], scale: Math.min(scale, 2), budget: 1, started: done() > 0, name: def?.name };
+  const s = { flags: save.flags(), set: save.d.set, kite: save.d.kite, version: `Katabatic ${VERSION}`, forgot, cards: [...cards, night], scale: Math.min(scale, 2), budget: 1, name: def?.name, next: LEVELS[nextUp()].name, move, held: !!held, known: save.d.moves, show: bot?.ctl, practice: !!def?.practice, now: now2(), left: !def || def.practice ? null : def.endless ? `${Math.floor(sim.x)} m so far` : `${Math.max(0, sim.course.len - sim.x) < 950 ? Math.round(Math.max(0, sim.course.len - sim.x) / 10) * 10 + ' m' : (Math.max(0, sim.course.len - sim.x) / 1000).toFixed(1) + ' km'} to go` };
   if (screen === 'ride') {
     if (paused) ui.pause(cx, W, H, el, s);
     else { ui.touches(cx, input); if (!sim.done) { ui.hud(cx, W, H, sim, { show: clamp(sim.t * 0.7, 0, 1) }); if (coach) ui.coach(cx, W, H, coach, sim.t + now2(), save.d.set.swap); } }
@@ -188,7 +210,7 @@ cv.addEventListener('pointerdown', e => {
   const [x, y] = local(e), hit = ui.down(x, y, e.pointerId); moveAt = e.timeStamp;
   if (screen === 'ride' && !paused && hit !== 'pause') { ui.up(e.pointerId); input.down(e.pointerId, x, y, W); }
 });
-cv.addEventListener('pointermove', e => { const [x, y] = local(e); if (screen === 'ride' && !paused) input.move(e.pointerId, x, y); else { ui.move(x, e.pointerId, (e.timeStamp - moveAt) / 1000); moveAt = e.timeStamp; } });
+cv.addEventListener('pointermove', e => { const [x, y] = local(e); if (screen === 'ride' && !paused) input.move(e.pointerId, x, y); else { ui.move(x, y, e.pointerId, (e.timeStamp - moveAt) / 1000); moveAt = e.timeStamp; } });
 for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => { input.up(e.pointerId); const id = ui.up(e.pointerId); if (n === 'pointerup') act(id); });
 for (const n of ['contextmenu', 'selectstart', 'gesturestart', 'touchstart', 'touchmove']) document.addEventListener(n, e => e.preventDefault(), { passive: false });
 addEventListener('keydown', e => {
@@ -199,7 +221,7 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => input.key(e.key.length === 1 ? e.key.toLowerCase() : e.key, false));
 addEventListener('resize', fit);
-addEventListener('popstate', () => { if (screen === 'ride' && !paused) pause(); else if (screen !== 'title') go('title'); });
+addEventListener('popstate', () => { if (screen === 'ride' && !paused) pause(); else if (screen === 'moves') closeMoves(); else if (screen !== 'title') go('title'); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); audio.sleep(); } else { last = performance.now(); audio.wake(); } });
 
 fit(); audio.set(save.d.set); input.set(save.d.set); refresh(); attract();
@@ -207,7 +229,7 @@ fit(); audio.set(save.d.set); input.set(save.d.set); refresh(); attract();
 
 // ---- offline copy, and picking up new versions
 
-const swap = () => { if (stale && screen !== 'ride' && screen !== 'result') location.reload(); };
+const swap = () => { if (stale && !held && screen !== 'ride' && screen !== 'result') location.reload(); };
 if (navigator.serviceWorker && location.protocol === 'https:') {
   const had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(r => document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); })).catch(() => {});

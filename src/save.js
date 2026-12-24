@@ -1,6 +1,6 @@
 // Progress, kept on the phone.
 const KEY = 'katabatic.v2';
-const fresh = () => ({ best: {}, night: { best: 0, day: 0, today: 0 }, kite: 'ember', learned: {}, set: { sound: true, music: true, buzz: true, help: 1, saver: false, swap: false, gain: 1 } });
+const fresh = () => ({ best: {}, night: { best: 0, day: 0, today: 0 }, kite: 'ember', learned: {}, moves: {}, set: { sound: true, music: true, buzz: true, help: 1, saver: false, swap: false, gain: 1 } });
 let data = fresh();
 try { const d = JSON.parse(localStorage.getItem(KEY)); if (!d) { const o = JSON.parse(localStorage.getItem('katabatic.v1')); if (o?.set) data.set = { ...data.set, ...o.set }; } if (d) { data = { ...data, ...d, set: { ...data.set, ...d.set }, night: { ...data.night, ...d.night } }; } } catch { /* private window: play on without saving */ }
 
