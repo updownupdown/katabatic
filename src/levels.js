@@ -5,7 +5,7 @@ import { LOOKS } from './looks.js';
 
 export const LEVELS = [
   {
-    id: 'first-light', sight: 'lighthouse', name: 'First light', sub: 'Clear dawn, wide ledges', look: LOOKS.dawn, seed: 4, grade: 0.055, key: 0,
+    id: 'first-light', gentle: true, sight: 'lighthouse', name: 'First light', sub: 'Clear dawn, wide ledges', look: LOOKS.dawn, seed: 4, grade: 0.055, key: 0,
     phrases: [
       // out along the shore
       ['glide', 110], ['hills', 1, { size: 8 }], ['ice'], ['glide', 60], ['gap', 'S'], ['rest', 80], ['hills', 2], ['arch'], ['ice'], ['gap', 'M'], ['relic', 'sky'],
@@ -32,7 +32,7 @@ export const LEVELS = [
   {
     id: 'spindrift', wide: 5, sight: 'turbines', name: 'Spindrift', sub: 'Snow running over the ground, big hills', look: LOOKS.day, seed: 23, grade: 0.062, key: 7,
     phrases: [
-      ['glide', 70], ['hills', 3, { size: 13 }], ['relic', 'far'], ['gap', 'M'], ['powder', 80], ['gap', 'M'], ['ice', { flat: true }], ['bridge', 80], ['drop', 18], ['rest', 90], ['hills', 2, { size: 13, wide: 104 }], ['slots', 3], ['arch'], ['gap', 'L'], ['relic', 'sky'], ['powder', 70], ['high', 3, { len: 40, gap: 34 }],
+      ['glide', 80], ['drop', 14], ['hills', 3, { size: 12 }], ['relic', 'far'], ['gap', 'M'], ['powder', 80], ['gap', 'M'], ['ice', { flat: true }], ['bridge', 80], ['drop', 18], ['rest', 90], ['hills', 2, { size: 13, wide: 104 }], ['slots', 3], ['arch'], ['gap', 'L'], ['relic', 'sky'], ['powder', 70], ['high', 3, { len: 40, gap: 34 }],
       ['rest', 80], ['drop', 20], ['gap', 'L'], ['glide', 60],
       ['chase', 'avalanche', 29, 'Avalanche'], ['plunge', 200, 58], ['gap', 'S'], ['hills', 2, { size: 10 }], ['ice'], ['drop', 20], ['gap', 'M'], ['relic', 'ledge'], ['plunge', 180, 50], ['gap', 'L'], ['glide', 60], ['safe'], ['rest', 110],
     ],
@@ -47,7 +47,7 @@ export const LEVELS = [
   {
     id: 'long-snow', wide: 5, hard: true, sight: 'camp', name: 'Long snow', sub: 'Big slow flakes, deep drifts', look: LOOKS.snow, seed: 44, grade: 0.066, key: 3,
     phrases: [
-      ['glide', 70], ['powder', 90], ['hills', 2, { size: 13 }], ['relic', 'far'], ['ice'], ['drop', 20], ['powder', 70], ['gap', 'L'], ['high', 2, { len: 60 }], ['relic', 'low'], ['rest', 90], ['powder', 80], ['glide', 50], ['ice', { flat: true, count: 2 }], ['hills', 3, { size: 12 }], ['glide', 50], ['arch'], ['gap', 'L'], ['rest', 90], ['glaze', 100], ['gap', 'XL'], ['drop', 18], ['gap', 'M'],
+      ['glide', 80], ['drop', 14], ['hills', 2, { size: 11 }], ['relic', 'far'], ['powder', 80], ['glide', 40], ['ice'], ['drop', 20], ['powder', 70], ['gap', 'L'], ['high', 2, { len: 60 }], ['relic', 'low'], ['rest', 90], ['powder', 80], ['glide', 50], ['ice', { flat: true, count: 2 }], ['hills', 3, { size: 12 }], ['glide', 50], ['arch'], ['gap', 'L'], ['rest', 90], ['glaze', 100], ['gap', 'XL'], ['drop', 18], ['gap', 'M'],
       ['rest', 120], ['title', 'The long way down'], ['plunge', 420, 142], ['gap', 'XL'], ['relic', 'sky'], ['plunge', 260, 80], ['hills', 2, { size: 13 }], ['powder', 60], ['rest', 110],
     ],
   },
@@ -61,7 +61,7 @@ export const LEVELS = [
   {
     id: 'solar-storm', wide: 9, hard: true, sight: 'observatory', name: 'Solar storm', sub: 'The whole sky is moving', look: LOOKS.solar, seed: 66, grade: 0.068, key: 1,
     phrases: [
-      ['rest', 90], ['hills', 2, { size: 13 }], ['gap', 'L'], ['bridge', 90], ['slots', 4], ['drop', 22], ['gap', 'XL'], ['relic', 'sky'], ['rest', 90], ['arch'], ['thinice', 72], ['ice', { flat: true, count: 2 }], ['gap', 'L'], ['hills', 3, { size: 14, wide: 104 }], ['relic', 'far'], ['rest', 90], ['glaze', 100], ['gap', 'XL'], ['arch'], ['high', 3, { len: 38, gap: 36 }], ['gap', 'L'], ['drop', 22], ['gap', 'XL'],
+      ['rest', 90], ['drop', 16], ['hills', 2, { size: 12 }], ['gap', 'L'], ['bridge', 90], ['slots', 4], ['drop', 22], ['gap', 'XL'], ['relic', 'sky'], ['rest', 90], ['arch'], ['thinice', 72], ['ice', { flat: true, count: 2 }], ['gap', 'L'], ['hills', 3, { size: 14, wide: 104 }], ['relic', 'far'], ['rest', 90], ['glaze', 100], ['gap', 'XL'], ['arch'], ['high', 3, { len: 38, gap: 36 }], ['gap', 'L'], ['drop', 22], ['gap', 'XL'],
       ['rest', 120], ['title', 'The Rift'], ['plunge', 220, 62], ['rift', 250, { drafts: 3, drop: 14 }], ['relic', 'ledge'], ['drop', 22], ['hills', 2, { size: 13 }], ['rest', 120],
     ],
   },

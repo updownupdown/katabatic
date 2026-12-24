@@ -10,12 +10,16 @@ import { KITE_LIST, NIGHT_NEEDS, OPEN_ALL } from './save.js';
 import { LEVELS } from './levels.js';
 import { KITES } from './sim.js';
 import { MOVES } from './moves.js';
+import { RELICS, HOW, relicCount } from './relics.js';
+import { drawFind } from './drama.js';
 
 const F = (w, s) => `${w} ${s}px Archivo, system-ui, sans-serif`;
 const DARK = 'rgba(4,12,16,', SOFT = alpha(CREAM, 0.8), PEACH = '#ffb39a';
-const PAGES = [['crossings', 'Crossings'], ['moves', 'Moves'], ['kites', 'Kites'], ['settings', 'Settings']];
+const PAGES = [['crossings', 'Crossings'], ['moves', 'Moves'], ['kites', 'Kites'], ['finds', 'Finds'], ['settings', 'Settings']];
 export const clockText = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const km = m => `${(m / 1000).toFixed(1)} km`;
+
+const relicHow = (d, j) => d.phrases.filter(p => p[0] === 'relic')[j]?.[1];
 
 export function makeUI() {
   let hits = [], pressed = null, drag = null, moved = 0, fade = 0, edge = 0, inset = 30, tone = '#10242c', ink = '#040c10', deep = '#10242c', tallest = null, pale = false;
@@ -50,6 +54,7 @@ export function makeUI() {
     if (id === 'crossings') { c.moveTo(-12, 8); c.lineTo(-4, -5); c.lineTo(1, 2); c.lineTo(5, -3); c.lineTo(12, 8); c.closePath(); }
     else if (id === 'moves') { c.moveTo(-12, 8); c.quadraticCurveTo(-1, -17, 10, 2); c.moveTo(10, 2); c.lineTo(10.5, -5); c.moveTo(10, 2); c.lineTo(3.5, 0); }
     else if (id === 'kites') { c.moveTo(-11, -1); c.bezierCurveTo(-9, -12, 9, -12, 11, -1); c.bezierCurveTo(6, -5, -6, -5, -11, -1); c.moveTo(-11, -1); c.lineTo(0, 10); c.lineTo(11, -1); }
+    else if (id === 'finds') { c.arc(0, -4, 7.5, 0.75 * Math.PI, 2.25 * Math.PI); c.lineTo(0, 7); c.closePath(); c.moveTo(-2.5, 11); c.lineTo(2.5, 11); }
     else if (id === 'settings') { for (const [Y, k] of [[-6, 4], [1, -4], [8, 6]]) { c.moveTo(-11, Y); c.lineTo(k - 3.5, Y); c.moveTo(k + 3.5, Y); c.lineTo(11, Y); c.moveTo(k + 3, Y); c.arc(k, Y, 3, 0, TAU); } }
     else { c.moveTo(4, -8); c.lineTo(-5, 0); c.lineTo(4, 8); }
     c.stroke(); c.restore();
@@ -60,7 +65,7 @@ export function makeUI() {
     fade = Math.min(1, fade + dt * 4); if (!o.clear) { c.fillStyle = alpha(ink, 0.62); c.fillRect(0, 0, W, H); }
     const w = railW(), mid = edge + 43; c.fillStyle = o.clear ? calm(0.1) : alpha(ink, 0.55); c.fillRect(0, 0, w, H);
     if (pressed === 'back') box(c, mid - 26, 8, 52, 48, 14, alpha(CREAM, 0.16)); icon(c, 'back', mid, 32); hit('back', 0, 0, w, 62);
-    if (!o.held) PAGES.forEach(([id, name], i) => { const y = 66 + i * 81, on = id === at; if (on || pressed === id) box(c, mid - 37, y, 74, 72, 14, alpha(CREAM, on ? 0.13 : 0.2)); icon(c, id, mid, y + 26, on); text(c, name, mid, y + 58, F(600, 13.5), on ? CREAM : SOFT, 'center'); if (!on) hit(id, 0, y - 4, w, 80); });
+    if (!o.held) PAGES.forEach(([id, name], i) => { const y = 62 + i * 67, on = id === at; if (on || pressed === id) box(c, mid - 37, y, 74, 62, 14, alpha(CREAM, on ? 0.13 : 0.2)); icon(c, id, mid, y + 22, on); text(c, name, mid, y + 51, F(600, 13.5), on ? CREAM : SOFT, 'center'); if (!on) hit(id, 0, y - 2, w, 66); });
     if (title) text(c, title, w + 24, 47, F(700, 28)); return w + 24;
   }
   const tally = (c, W, st) => { const s = `${st.flags} of ${LEVELS.length * 3}`; c.font = F(600, 15); const w = c.measureText(s).width; text(c, s, W - inset, 45, F(600, 15), CREAM, 'right'); flag(c, W - inset - w - 24, 48, 20, true); };
@@ -99,7 +104,7 @@ export function makeUI() {
       const size = Math.min(68, W * 0.094), w = size * 4.62, x = W - inset - w - Math.max(0, W - 760) * 0.12; c.save(); c.globalAlpha = fade; text(c, 'Katabatic', x - 3, 118, F(700, size));
       text(c, 'The wind that runs down off the ice', x + 1, 146, F(400, Math.min(16, w / 17.5)), CREAM); c.restore();
       button(c, 'play', 'Ride', x, 176, Math.min(236, w), { main: true, h: 66, sub: st.next });
-      const tw = Math.min(150, (W - inset * 2) / 4), x0 = W / 2 - tw * 2;
+      const tw = Math.min(142, (W - inset * 2) / PAGES.length), x0 = W / 2 - tw * PAGES.length / 2;
       PAGES.forEach(([id, name], i) => { const X = x0 + i * tw; if (pressed === id) box(c, X + 6, H - 76, tw - 12, 68, 14, alpha(CREAM, 0.18)); icon(c, id, X + tw / 2, H - 50); text(c, name, X + tw / 2, H - 20, F(600, 15), CREAM, 'center'); hit(id, X, H - 84, tw, 84); });
     },
 
@@ -113,6 +118,7 @@ export function makeUI() {
         c.beginPath(); c.roundRect(x, y, cw, ch, 18); c.fillStyle = d.def.look.snow[4]; c.fill(); c.clip(); if (img) c.drawImage(img, x, y, cw, ch);
         const g = c.createLinearGradient(0, y + ch - 142, 0, y + ch), dk = d.def.look.ink || '#04100f'; g.addColorStop(0, alpha(dk, 0)); g.addColorStop(0.42, alpha(dk, 0.72)); g.addColorStop(1, alpha(dk, 0.92)); c.fillStyle = g; c.fillRect(x, y + ch - 142, cw, 142);
         if (!d.open) { c.fillStyle = alpha(dk, 0.55); c.fillRect(x, y, cw, ch); }
+        const own = RELICS[d.def.id]; if (own) { box(c, x + cw - 104, y + 10, 94, 32, 16, alpha(dk, 0.6)); own.forEach((r, j) => { const X = x + cw - 86 + j * 29, Y = y + 26; if (d.finds?.[j]) drawFind(c, r.icon, X, Y, 22, '#ffd98c', 1.9); else { c.fillStyle = alpha(CREAM, 0.4); c.beginPath(); c.arc(X, Y, 2.6, 0, TAU); c.fill(); } }); }
         text(c, d.def.name, x + 16, y + ch - 82, F(700, 20)); para(c, d.open ? d.def.sub : d.why, x + 16, y + ch - 62, F(400, 14.5), cw - 30, 17, alpha(CREAM, 0.88));
         if (d.open && !d.def.endless) { for (let j = 0; j < 3; j++) flag(c, x + 18 + j * 24, y + ch - 13, 18, d.flags[j]); }
         text(c, d.best || (d.km && !d.def.endless ? km(d.km) : ''), x + cw - 16, y + ch - 15, F(600, 14.5), CREAM, 'right');
@@ -164,6 +170,18 @@ export function makeUI() {
       c.restore();
     },
 
+    /** The shelf at home: what the Vesper party left on each crossing, or a hint where to look. */
+    finds(c, W, H, dt, st) {
+      const cw = 296, ch = 300, gap = 14, y = 72, x0 = page(c, W, H, dt, 'finds', 'Finds'), room = W - x0 - inset, at = slide('finds', LEVELS.length * (cw + gap) - gap - room, dt, x0 - 24, 60, W, 330), got = Object.values(st.finds).reduce((n, q) => n + q.filter(Boolean).length, 0);
+      text(c, `${got} of ${relicCount}`, W - inset, 45, F(600, 15), CREAM, 'right'); if (W > 720) text(c, 'The Vesper party crossed here a long time ago', x0 + 92, 45, F(400, 15), SOFT);
+      c.save(); c.beginPath(); c.rect(railW(), 0, W, H); c.clip();
+      LEVELS.forEach((d, i) => {
+        const x = x0 + i * (cw + gap) - at; if (x > W || x + cw < railW()) return; box(c, x, y, cw, ch, 18, alpha(tone, 0.9)); text(c, d.name, x + 18, y + 31, F(700, 18));
+        RELICS[d.id].forEach((r, j) => { const Y = y + 46 + j * 84, on = st.finds[d.id]?.[j]; box(c, x + 16, Y, 50, 50, 14, alpha(CREAM, on ? 0.14 : 0.06)); if (on) drawFind(c, r.icon, x + 41, Y + 25, 34, '#ffd98c', 1.6); else text(c, '?', x + 41, Y + 32, F(600, 20), alpha(CREAM, 0.45), 'center'); text(c, on ? r.name : 'Not found yet', x + 78, Y + 14, F(600, 15.5), on ? CREAM : SOFT); para(c, on ? r.note : HOW[relicHow(d, j)] || '', x + 78, Y + 32, F(400, 14), cw - 94, 16.5, alpha(CREAM, on ? 0.88 : 0.72)); });
+      });
+      c.restore();
+    },
+
     settings(c, W, H, dt, st) {
       const x0 = page(c, W, H, dt, 'settings', 'Settings'), s = st.set, gap = 12, cw = Math.min(400, (W - x0 - inset - gap) / 2), one = cw < 205, w = one ? W - x0 - inset : cw;
       const rows = [
@@ -210,6 +228,8 @@ export function makeUI() {
       if (!day) { box(c, x, 19, w, 3, 1.5, alpha(T, 0.28)); box(c, x, 19, w * u, 3, 1.5, alpha(T, 0.85)); if (sim.course.def.storm) box(c, x, 17, w * clamp(sim.storm / sim.course.len, 0, 1), 7, 3.5, '#93b1ab'); c.fillStyle = CORAL; c.beginPath(); c.arc(x + w * u, 20.5, 5, 0, TAU); c.fill(); }
       else text(c, `${Math.floor(sim.x)} m`, W / 2, 27, F(700, 20), T, 'center');
       text(c, `${Math.round(Math.hypot(sim.vx, sim.vy) * 3.6)} km/h`, x - 16, 26, F(600, 14), T, 'right');
+      // the streak, as six small strokes under the speed it gives you
+      if (sim.streak) for (let i = 0; i < 6; i++) { const X = x - 16 - 6 * 9 + i * 9 + 3, on = i < sim.streak; c.globalAlpha = (on ? 0.95 : 0.25) * st.show; c.strokeStyle = on ? CORAL : T; c.lineWidth = 2.6; c.lineCap = 'round'; c.beginPath(); c.moveTo(X, 40); c.lineTo(X + 3, 34); c.stroke(); } c.globalAlpha = 0.9 * st.show;
       c.fillStyle = sim.course.def.look.light; c.beginPath(); c.arc(x + w + 20, 21, 3.6, 0, TAU); c.fill(); text(c, String(sim.lights), x + w + 30, 26, F(600, 14), T);
       // ropes left: one for every fall you can still afford
       if (!sim.course.def.practice) for (let i = 0; i < 3; i++) { const on = i < sim.ropes, X = W / 2 - 16 + i * 16; c.globalAlpha = (on ? 0.95 : 0.5) * st.show; c.beginPath(); c.arc(X, 39, on ? 4.6 : 4, 0, TAU); if (on) { c.fillStyle = CORAL; c.fill(); } else { c.strokeStyle = T; c.lineWidth = 1.2; c.stroke(); } }

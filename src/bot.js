@@ -56,7 +56,7 @@ function placeRelics(course) {
     if (w.how === 'ledge') { const x = gap.shelves[0] + 2.6; return { how: w.how, x, y: course.land(x) + 1.9 }; }
     if (w.how === 'roof') { const x = lerp(deck.x0, deck.x1, 0.36); return { how: w.how, x, y: course.land(x) + 8.6 }; }
     // the best jump there is from here: fast, wound up, and the kite swung right up
-    const path = [], v = 34.5, x = lip.x, m = lip.kind === 'hill' ? 0.02 : course.slope(x - 1), end = flight(course, x, course.land(x - 0.6), v, v * m + (lip.kind === 'hill' ? 7.5 : springOf(1.45, -0.8, 30) + 1), 1.3, KITES.ember, path, 0.3), n = path.length / 2, i = Math.min(n - 2, Math.round(n * (w.how === 'far' ? 0.66 : 0.42)));
+    const path = [], v = lip.kind === 'hill' ? 32 : 34.5, x = lip.x, m = lip.kind === 'hill' ? 0.02 : course.slope(x - 1), end = flight(course, x, lip.kind === 'hill' ? course.land(x) + 0.4 : course.land(x - 0.6), v, v * m + (lip.kind === 'hill' ? 7.5 : springOf(1.45, -0.8, 30) + 1), 1.3, KITES.ember, path, 0.3), n = path.length / 2, i = Math.min(n - 2, Math.round(n * (w.how === 'far' ? 0.66 : 0.42)));
     return { how: w.how, x: path[i * 2], y: path[i * 2 + 1] + 1.2, reach: end.x - x };
   });
 }
@@ -64,11 +64,17 @@ function placeRelics(course) {
 /** Places lights on the path a good run really takes: through the jumps, and along the bridges. */
 export function strewLights(course) {
   placeRelics(course);
-  const sim = makeSim(course, { flow: 0.4, ropes: 99 }), bot = makeBot(sim, { ...PERFECT, slow: true }), found = []; let last = -99, n = 0;
+  const sim = makeSim(course, { flow: 0.4, ropes: 99 }), bot = makeBot(sim, { ...PERFECT, slow: true }), found = [], missed = []; let last = -99, n = 0;
   while (!sim.done && n++ < 120 * 900) {
-    sim.step(DT, bot(DT)); sim.events.length = 0;
+    sim.step(DT, bot(DT)); const short = sim.events.some(e => e.type === 'ledge' || e.type === 'fall'); sim.events.length = 0;
+    if (short) missed.push(course.gaps.findLast(g => g.lip < sim.x + 2));
     if (sim.lost) { while (found.length && found[found.length - 1].x > sim.lostAt - 90) found.pop(); }
     if (!sim.ground && !sim.lost && sim.x - last > 4.8 && sim.air > 0.12 && sim.y - course.land(sim.x) > 1.5 && course.arcs.some(a => sim.x > a[0] && sim.x < a[1])) { last = sim.x; found.push({ x: sim.x, y: sim.y + 1.2 }); }
+  }
+  // Never lead anyone onto a ledge: where this rider came up short, show the jump that makes it instead.
+  for (const g of new Set(missed.filter(Boolean))) {
+    for (let i = found.length; i--;) if (found[i].x > g.lip - 2 && found[i].x < g.far + 40) found.splice(i, 1);
+    const m = course.slope(g.lip - 1); find: for (let v = 28; v < 46; v += 1) for (const a of [0.75, 1, 1.28]) { const p = [], f = flight(course, g.lip, course.land(g.lip - 0.6), v, v * m + 8.4, a, KITES.ember, p, 0.3, 9); if (f.lost || f.ledge || f.x < g.far + 3) continue; let at = g.lip; for (let i = 0; i < p.length - 2; i += 2) if (p[i] - at > 4.8) { at = p[i]; found.push({ x: p[i], y: p[i + 1] + 1.2 }); } break find; }
   }
   course.par = sim.t; course.botFalls = sim.falls;
   for (const d of course.decks) if (d.lights) for (let x = d.lights[0]; x < d.lights[1]; x += 6) found.push({ x, y: d.top(x) + 1.4 });

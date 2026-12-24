@@ -12,7 +12,7 @@ import { makeUI, clockText } from './ui.js';
 import { MOVES, snowFor, showMove, makePractice } from './moves.js';
 import { save, NIGHT_NEEDS, OPEN_ALL } from './save.js';
 
-export const VERSION = '0.6.0';
+export const VERSION = '0.7.0';
 const HELP = [0, 2.2, 5], STEP = 1 / 120;
 const FLOW_GOAL = 0.5;
 const FRESH = ['moves', 'ride', 'result'];   // screens whose landscape isn't the menu's
@@ -39,7 +39,7 @@ function load(d, demo) {
   def = d; const s = save.d.set;
   const course = d.practice ? snowFor(MOVES.find(m => m.id === d.practice), true) : built.get(d) || strewLights(buildCourse(d)); if (!d.practice) built.set(d, course);
   sim = makeSim(course, { ropes: d.practice ? 99 : 3, kite: demo ? 'ember' : save.d.kite, help: demo ? 2.2 : HELP[s.help] });
-  view = makeView(sim, d.look, { kite: demo ? 'ember' : save.d.kite, saver: s.saver, quiet: demo, cue: clamp(1.15 - (save.d.lean || 0) / 45, 0, 1) });
+  view = makeView(sim, d.look, { kite: demo ? 'ember' : save.d.kite, saver: s.saver, quiet: demo, found: d.id ? save.d.finds[d.id] : null, cue: clamp(1.15 - (save.d.lean || 0) / 45, 0, 1) });
   view.resize(W, H, scale); bot = demo ? makeBot(sim, { lag: 0.05, wob: 0.03, time: 0.02, miss: 0, blur: 1, flip: 1 }, 3) : null;
   coach = demo ? null : d.practice ? makePractice(MOVES.find(m => m.id === d.practice), sim, () => { save.d.moves[d.practice] = 1; save.put(); audio.react({ type: 'full' }); }) : makeCoach(sim, save.d.learned, () => save.put());
   input.clear(); input.follow(() => sim.th); audio.key(d.key || 0);
@@ -62,7 +62,7 @@ function go(to) {
   if (to === 'crossings') refresh(); from = screen; screen = to; ui.enter(); forgot = false; swap();
 }
 function refresh() {
-  cards.forEach((c, i) => { const b = save.d.best[c.def.id]; c.open = isOpen(i); c.km ||= buildCourse(c.def).len; c.flags = b?.flags || []; c.best = b?.t ? clockText(b.t) : ''; c.why = i ? `Finish ${LEVELS[i - 1].name} first` : ''; });
+  cards.forEach((c, i) => { const b = save.d.best[c.def.id]; c.open = isOpen(i); c.km ||= buildCourse(c.def).len; c.flags = b?.flags || []; c.finds = save.d.finds[c.def.id] || []; c.best = b?.t ? clockText(b.t) : ''; c.why = i ? `Finish ${LEVELS[i - 1].name} first` : ''; });
   const D = day(); if (!night.def || night.day !== D) { night.def = longNight(D); night.day = D; night.img = null; }
   night.open = OPEN_ALL || done() >= NIGHT_NEEDS; night.flags = []; night.why = `Finish ${NIGHT_NEEDS} crossings to open it`;
   night.best = save.d.night.best ? `${save.d.night.best} m` : '';
@@ -70,9 +70,10 @@ function refresh() {
 /** The first crossing not finished yet, or the last one. */
 const nextUp = () => { const i = LEVELS.findIndex(l => !save.d.best[l.id]?.flags[0]); return i < 0 ? LEVELS.length - 1 : i; };
 
+const found = id => (save.d.finds[id] || []).filter(Boolean).length;
 function finish() {
   if (def.practice) return openMoves();
-  const flow = sim.flowTime / sim.t, share = sim.course.lights.length ? sim.lights / sim.course.lights.length : 0, facts = [[String(Math.round(sim.top * 3.6)), 'top km/h'], [`${Math.round(sim.longest)} m`, 'longest jump'], [String(sim.clean), 'clean landings'], [String(sim.flips), sim.flips === 1 ? 'flip' : 'flips']];
+  const flow = sim.flowTime / sim.t, share = sim.course.lights.length ? sim.lights / sim.course.lights.length : 0, facts = [[String(Math.round(sim.top * 3.6)), 'top km/h'], [`${Math.round(sim.longest)} m`, 'longest jump'], [String(sim.best), 'best streak'], def.endless ? [String(sim.flips), sim.flips === 1 ? 'flip' : 'flips'] : [`${found(def.id)} of 3`, 'finds']];
   if (def.endless) {
     const m = Math.floor(sim.x), n = save.d.night, record = m > n.best; if (n.day !== night.day) { n.day = night.day; n.today = 0; }
     n.today = Math.max(n.today, m); n.best = Math.max(n.best, m); save.put();
@@ -90,7 +91,7 @@ function finish() {
 
 /** After a run that ended early: the one move that would have helped most. */
 function advice() {
-  const n = sim.woes, worst = Object.keys(n).sort((a, b) => n[b] - n[a])[0], say = { fall: ['big', 'For a wide chasm, come in low and fast, then swing the kite right up as you let go.'], hard: ['soft', 'Swing the kite up just before you touch down. It takes the weight out of the landing.'], tumble: ['slope', 'Hold your left thumb and slide it in the air, until the mark on the snow lights up.'], ice: ['jump', 'Hold your left thumb early, and let go at the red edge before the ice.'], water: ['light', 'Cross thin ice fast, or raise the kite so your skis barely touch.'], tips: ['tuck', 'Slide your thumb back to the middle before deep snow. A tuck catches your tips there.'], snag: ['under', 'Bring the kite right down well before low ice.'] }[worst];
+  const n = sim.woes, worst = Object.keys(n).sort((a, b) => n[b] - n[a])[0], say = { fall: ['big', 'For a wide chasm, come in low and fast, then swing the kite right up as you let go.'], hard: ['soft', 'Swing the kite up just before you touch down. It takes the weight out of the landing.'], tumble: ['slope', 'Hold your left thumb and slide it in the air, until the mark on the snow lights up.'], ice: ['jump', 'Hold your left thumb early, and let go at the red edge before the ice.'], water: ['light', 'Cross thin ice fast, or raise the kite so your skis barely touch.'], swept: ['fast', 'With something coming down behind you, keep the kite low and jump only when you must.'], tips: ['tuck', 'Slide your thumb back to the middle before deep snow. A tuck catches your tips there.'], snag: ['under', 'Bring the kite right down well before low ice.'] }[worst];
   return say ? { move: MOVES.findIndex(m => m.id === say[0]), text: say[1] } : null;
 }
 
@@ -102,7 +103,7 @@ function act(id) {
   if (id === 'try') return ride({ ...snowFor(MOVES[move], true).def, practice: MOVES[move].id });
   if (id === 'leave' && def?.practice) { paused = false; return openMoves(); }
   if (id === 'crossings' || id === 'leave') { if (FRESH.includes(screen)) attract(); go('crossings'); ui.reveal(def && LEVELS.includes(def) ? nextUp() : 0, W); return; }
-  if (id === 'kites' || id === 'settings') { if (FRESH.includes(screen)) attract(); return go(id); }
+  if (id === 'kites' || id === 'settings' || id === 'finds') { if (FRESH.includes(screen)) attract(); return go(id); }
   if (id === 'back' && screen === 'moves') return closeMoves();
   if (id === 'back') { if (screen !== 'title') go('title'); return; }
   if (id === 'pause') { pause(); return; }
@@ -128,7 +129,7 @@ function full() {
   } catch { /* the game works without it */ }
 }
 const buzz = ms => { if (save.d.set.buzz) try { navigator.vibrate?.(ms); } catch { /* no motor */ } };
-const BUZZ = { pop: 8, silk: 14, heavy: 35, loop: 22, smash: 30, crash: 65, clip: 25, tumble: 70, ledge: 40, flipped: 18, home: 40, sloppy: 25, snag: 45, fall: 60, water: 60, rope: 12, under: 10 };
+const BUZZ = { pop: 8, silk: 14, heavy: 35, loop: 22, smash: 30, crash: 65, clip: 25, tumble: 70, ledge: 40, flipped: 18, home: 40, chase: 60, relic: 30, escaped: 25, sloppy: 25, snag: 45, fall: 60, water: 60, rope: 12, under: 10 };
 
 // ---- each frame
 function frame(now) {
@@ -170,7 +171,7 @@ function tick(el) {
   if (riding) audio.ride(sim, el); else audio.idle(el);
   cx.setTransform(scale, 0, 0, scale, 0, 0); ui.begin(inset, view.look);
   if (paused && screen === 'ride') view.draw(cx, 0.00001); else view.draw(cx, dt);
-  const s = { flags: save.flags(), set: save.d.set, kite: save.d.kite, version: `Katabatic ${VERSION}`, forgot, cards: [...cards, night], scale: Math.min(scale, 2), budget: 1, name: def?.name, next: LEVELS[nextUp()].name, move, held: !!held, known: save.d.moves, show: bot?.ctl, practice: !!def?.practice, now: now2(), left: !def || def.practice ? null : def.endless ? `${Math.floor(sim.x)} m so far` : `${Math.max(0, sim.course.len - sim.x) < 950 ? Math.round(Math.max(0, sim.course.len - sim.x) / 10) * 10 + ' m' : (Math.max(0, sim.course.len - sim.x) / 1000).toFixed(1) + ' km'} to go` };
+  const s = { flags: save.flags(), set: save.d.set, kite: save.d.kite, version: `Katabatic ${VERSION}`, forgot, cards: [...cards, night], scale: Math.min(scale, 2), budget: 1, name: def?.name, next: LEVELS[nextUp()].name, move, held: !!held, known: save.d.moves, finds: save.d.finds, show: bot?.ctl, practice: !!def?.practice, now: now2(), left: !def || def.practice ? null : def.endless ? `${Math.floor(sim.x)} m so far` : `${Math.max(0, sim.course.len - sim.x) < 950 ? Math.round(Math.max(0, sim.course.len - sim.x) / 10) * 10 + ' m' : (Math.max(0, sim.course.len - sim.x) / 1000).toFixed(1) + ' km'} to go` };
   if (screen === 'ride') {
     if (paused) ui.pause(cx, W, H, el, s);
     else { ui.touches(cx, input, view.look.hud); if (!sim.done) { ui.hud(cx, W, H, sim, { show: clamp(sim.t * 0.7, 0, 1) }); if (coach) ui.coach(cx, W, H, coach, sim.t + now2(), save.d.set.swap); } }
@@ -183,7 +184,7 @@ function advance(dt, ctl) {
   const n = Math.max(1, Math.ceil(dt / STEP - 0.01)), h = dt / n;
   for (let i = 0; i < n; i++) {
     sim.step(h, ctl || bot(h)); if (ctl) ctl.loop = 0;
-    for (const e of sim.events) { view.react(e); if (e.type === 'fit' && !bot && !auto) save.d.lean = (save.d.lean || 0) + 1; if (bot) continue; coach?.react(e); if (screen === 'ride') { audio.react(e); if (BUZZ[e.type] && !(e.type === 'pop' && e.v < 2)) buzz(BUZZ[e.type]); } }
+    for (const e of sim.events) { view.react(e); if (e.type === 'fit' && !bot && !auto) save.d.lean = (save.d.lean || 0) + 1; if (e.type === 'relic' && !bot && !auto && def.id) { (save.d.finds[def.id] ||= [])[e.v] = 1; save.put(); } if (bot) continue; coach?.react(e); if (screen === 'ride') { audio.react(e); if (BUZZ[e.type] && !(e.type === 'pop' && e.v < 2)) buzz(BUZZ[e.type]); } }
     sim.events.length = 0;
   }
 }
@@ -225,7 +226,7 @@ addEventListener('popstate', () => { if (screen === 'ride' && !paused) pause(); 
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); audio.sleep(); } else { last = performance.now(); audio.wake(); } });
 
 fit(); audio.set(save.d.set); input.set(save.d.set); refresh(); attract();
-(document.fonts?.load ? Promise.all(['400 16px Archivo', '600 16px Archivo', '700 16px Archivo'].map(f => document.fonts.load(f))) : Promise.resolve()).catch(() => {}).then(() => { document.body.classList.add('ready'); last = performance.now(); if (ask.has('go')) start(LEVELS[clamp(+ask.get('go') || 1, 1, LEVELS.length) - 1]); else if (['moves', 'crossings', 'kites', 'settings'].includes(ask.get('page'))) { act(ask.get('page')); if (screen === 'moves' && ask.has('move')) show(clamp(+ask.get('move') || 0, 0, MOVES.length - 1)); } requestAnimationFrame(frame); });
+(document.fonts?.load ? Promise.all(['400 16px Archivo', '600 16px Archivo', '700 16px Archivo'].map(f => document.fonts.load(f))) : Promise.resolve()).catch(() => {}).then(() => { document.body.classList.add('ready'); last = performance.now(); if (ask.has('go')) start(LEVELS[clamp(+ask.get('go') || 1, 1, LEVELS.length) - 1]); else if (['moves', 'crossings', 'kites', 'finds', 'settings'].includes(ask.get('page'))) { act(ask.get('page')); if (screen === 'moves' && ask.has('move')) show(clamp(+ask.get('move') || 0, 0, MOVES.length - 1)); } requestAnimationFrame(frame); });
 
 // ---- offline copy, and picking up new versions
 

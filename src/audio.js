@@ -49,7 +49,7 @@ export function makeAudio() {
     /** Every frame: wind and ski noise follow the ride, the music follows the flow. */
     ride(sim, dt) {
       if (!awake || !c || c.state !== 'running') return;
-      const v = Math.hypot(sim.vx, sim.vy), near = sim.course.def.storm ? clamp(1 - (sim.x - sim.storm) / 70, 0, 1) : 0, on = sim.course.within;
+      const v = Math.hypot(sim.vx, sim.vy), near = Math.max(sim.course.def.storm ? clamp(1 - (sim.x - sim.storm) / 70, 0, 1) : 0, sim.chase && !sim.chase.out ? clamp(1.25 - (sim.x - sim.chase.x) / 60, 0.25, 1) : 0), on = sim.course.within;
       level = lerp(level, sim.flow, 1 - Math.exp(-dt * 0.8));
       // Low and fast roars; high and floating thins out to a whistle on the lines.
       const up = clamp(sim.lift / 27, 0, 1), rush = clamp(v / 34, 0, 1.2), pull = clamp(sim.line / 30, 0, 1.3), w = clamp(sim.weight, 0, 2);
@@ -82,7 +82,13 @@ export function makeAudio() {
         case 'light': { const i = Math.min(e.v - 1, 14); if (music || sound) pluck(key + 24 + SCALE[i % 5] + 12 * Math.floor(i / 5), 0.055); break; }
         case 'pop': hiss(500, 2200, 0.22 + e.v * 0.05, 0.1 + e.v * 0.05); break;
         case 'land': thud(110, 45, 0.14, clamp(e.v * 0.02, 0.06, 0.3)); hiss(1600, 500, 0.2, 0.09); break;
-        case 'silk': hiss(3200, 900, 0.5, 0.14, 0.7); pluck(key + 31, 0.05); break;
+        case 'silk': hiss(3200, 900, 0.5, 0.14, 0.7); break;
+        // each link in a streak is one step further up the scale
+        case 'link': { const i = Math.min(e.v, 9); pluck(key + 24 + SCALE[i % 5] + 12 * Math.floor(i / 5), 0.055); if (i > 2) pluck(key + 12 + SCALE[i % 5] + 12 * Math.floor(i / 5), 0.04, c.currentTime + 0.07); break; }
+        case 'broke': pluck(key + 15, 0.04); pluck(key + 10, 0.04, c.currentTime + 0.12); break;
+        case 'relic': [0, 4, 7, 11, 14].forEach((n, i) => pluck(key + 24 + n, 0.055, c.currentTime + i * 0.11)); break;
+        case 'chase': thud(70, 24, 1.1, 0.7); hiss(200, 700, 1.6, 0.4, 0.6); break; case 'escaped': [0, 7, 12, 19].forEach((n, i) => pluck(key + 12 + n, 0.05, c.currentTime + i * 0.14)); break; case 'swept': thud(100, 26, 0.8, 0.6); hiss(700, 160, 1.2, 0.5, 0.5); break;
+        case 'moment': pluck(key + 12, 0.05); pluck(key + 19, 0.045, c.currentTime + 0.2); break;
         case 'heavy': thud(120, 36, 0.24, 0.5); hiss(900, 250, 0.35, 0.25); break;
         case 'loop': hiss(260, 1500, 0.5, 0.4, 1.6); break;
         case 'noloop': thud(170, 120, 0.09, 0.08); break;

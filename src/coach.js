@@ -29,6 +29,7 @@ export function makeCoach(sim, learned, done) {
       else if (learned.turn && !learned.tuck && sim.ground && course.slope(x) < -0.11 && course.slope(x + 28) < -0.09 && d > 60) { say('Downhill the wands lean forward. Hold and slide forward to match them', { mode: 'forward' }, null, 0.75); if (ctl.hold && ctl.lean > 0.5) good += dt; if (good > 0.6) know('tuck'); }
       else if (learned.gap && !learned.dig && lip?.kind === 'gap' && (lip.size === 'M' || lip.size === 'L') && sim.ground && d < v * 1.8) { say('Up a ramp the wands lean back. Hold and slide back, then let go at the edge', { mode: 'back' }, null, 0.6); }
       else if (learned.dig && !learned.loop && sim.cool <= 0 && !sim.ground && sim.vy < 3 && plan?.t > 0.8 && tried < 6) { say('Flick your right thumb sideways: the kite loops for a burst', null, { mode: 'flick' }, 0.5); }
+      else if (learned.gap && !learned.streak && sim.streak >= 3 && sim.ground) { say('Clean landings in a row make you faster and lighter', null, null, 0.9); if (shown > 3.5) know('streak'); }
       self.text = text; self.left = left; self.right = right; slow = lerp(slow, want, ease(want < slow ? 9 : 4, dt));
     },
     react(e) {

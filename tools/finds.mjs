@@ -1,0 +1,10 @@
+// node tools/finds.mjs : is each find within reach, and how often do riders of each kind get it without trying?
+import { LEVELS } from '../src/levels.js'; import { buildCourse } from '../src/course.js'; import { makeSim, flight, springOf, DT, KITES } from '../src/sim.js'; import { makeBot, strewLights } from '../src/bot.js'; import { PEOPLE } from './riders.mjs';
+for (const def of LEVELS) {
+  const co = strewLights(buildCourse(def)), wants = co.wants.map(w => co.lips[w.lip]), speeds = co.wants.map(() => []), got = {};
+  for (const who of ['perfect', 'expert', 'casual']) { got[who] = [0, 0, 0]; for (let seed = 1; seed <= 5; seed++) { const s = makeSim(co), b = makeBot(s, PEOPLE[who], seed); let g = 0, i = [0, 0, 0]; while (!s.done && g++ < 60000) { s.step(DT, b(DT)); wants.forEach((l, j) => { if (!i[j] && s.x >= l.x - 1) { i[j] = 1; if (who !== 'casual') speeds[j].push(s.vx); } }); s.events.length = 0; } s.relics.forEach(r => got[who][r]++); } }
+  co.relics.forEach((r, j) => {
+    let need = '-'; if (r.how === 'sky' || r.how === 'far') { const l = wants[j], m = l.kind === 'hill' ? 0.02 : co.slope(l.x - 1); need = 'out of reach'; for (let v = 22; v < 48 && need[0] === 'o'; v += 0.5) for (const a of [0.5, 0.7, 0.9, 1.1, 1.3]) for (const L of [0.4, 0.8, 1.2, 1.5]) for (const lean of [0, -0.9]) { const p = []; flight(co, l.x, l.kind === 'hill' ? co.land(l.x) + 0.4 : co.land(l.x - 0.6), v, v * m + (l.kind === 'hill' ? springOf(Math.min(1, L), 0, 28) : springOf(L, lean, 30) + 1), a, KITES.ember, p, 0.3, 8); for (let i = 0; i < p.length; i += 2) if (Math.hypot(p[i] - r.x, p[i + 1] + 1.5 - r.y) < 2.6) { need = `${v} m/s`; break; } if (need[0] !== 'o') break; } }
+    console.log(def.id.padEnd(12), r.how.padEnd(6), 'at', Math.round(r.x), 'above ground', (r.y - co.even(r.x)).toFixed(0), '| needs', need, '| arrive at', speeds[j].length ? Math.min(...speeds[j]).toFixed(0) + '-' + Math.max(...speeds[j]).toFixed(0) : '', '| by luck', Object.entries(got).map(([k, v]) => `${k} ${v[j]}/5`).join(', '));
+  });
+}

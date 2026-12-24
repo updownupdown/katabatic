@@ -5,6 +5,7 @@ import { flight, springOf } from './sim.js';
 import { makeSky } from './sky.js';
 import { makeWeather } from './weather.js';
 import { drawSights } from './sights.js';
+import { makeDrama } from './drama.js';
 
 export const CORAL = '#ff5a43', CREAM = '#ffe9cf', INK = '#04100f';
 const WIDE = 112;                 // metres across the screen on easy ground
@@ -18,7 +19,7 @@ export const WINGS = {
 };
 
 export function makeView(sim, look, opt = {}) {
-  let { course } = sim, { land } = course; let stand = opt.at ?? SKIER_AT, wide = opt.wide ?? WIDE; const level = opt.level ?? LEVEL;
+  let { course } = sim, { land } = course; let base = opt.at ?? SKIER_AT, stand = base, drama = makeDrama(course, look), chasing = 0, big = null; let wide = opt.wide ?? WIDE; const level = opt.level ?? LEVEL;
   const sky = makeSky(look), weather = makeWeather(look), wing = WINGS[opt.kite] || WINGS.ember;
   const S = look.snow, streakCol = look.streak || CREAM, MARK = look.mark || CREAM, TEXT = look.hud || CREAM;
   // Colours of light: the northern lights where there are any, otherwise the sun's or the moon's.
@@ -40,7 +41,9 @@ export function makeView(sim, look, opt = {}) {
     switch (e.type) {
       case 'pop': puff(6 + e.v * 4, 5 + e.v * 2); if (e.v === 2) kick = Math.max(kick, 0.6); break;
       case 'loop': kick = 1; shake = Math.max(shake, 0.25); break;
-      case 'silk': puff(12, 4); kick = Math.max(kick, 0.7); say('Clean'); break;
+      case 'silk': puff(12, 4); kick = Math.max(kick, 0.7); say(sim.streak > 1 ? `Clean ×${sim.streak}` : 'Clean'); break;
+      case 'moment': if (!opt.quiet) big = { text: e.v, t: 0 }; break;
+      case 'relic': kick = 1; big = { text: drama.name(e.v) || '', t: 0, find: true }; for (let i = 0; i < 22; i++) sparks.push({ x: e.x, y: e.y, vx: sim.vx * 0.7 + (Math.random() - 0.5) * 26, vy: (Math.random() - 0.3) * 22, l: 0.9 }); break;
       case 'land': puff(clamp(e.v * 0.7, 3, 14), 6); shake = Math.max(shake, clamp(e.v * 0.012, 0, 0.3)); break;
       case 'heavy': puff(22, 10, 1.3); shake = Math.max(shake, 0.6); break;
       case 'sloppy': puff(18, 8, 1.2); shake = Math.max(shake, 0.45); break;
@@ -94,7 +97,9 @@ export function makeView(sim, look, opt = {}) {
   }
 
   function step(dt) {
-    v.t += dt; shake = Math.max(0, shake - dt * 2.6); kick = Math.max(0, kick - dt * 2.8);
+    v.t += dt; if (big && (big.t += dt) > 3) big = null;
+    { const q = sim.chase && !sim.chase.out && !sim.lost ? 1 : 0; chasing = lerp(chasing, q, ease(1.1, dt)); stand = base + 0.13 * chasing; if (q) shake = Math.max(shake, 0.55 * clamp(1 - (sim.x - sim.chase.x - 8) / 42, 0, 1)); }
+    shake = Math.max(0, shake - dt * 2.6); kick = Math.max(0, kick - dt * 2.8);
     glow = lerp(glow, sim.flow, ease(1.6, dt)); live = lerp(live, sim.snag > 0 || sim.lost ? 0 : 1, ease(9, dt)); veil = Math.max(0, veil - dt * 2.2);
     if (sim.ground && (dustT += dt) > 0.02) { dustT = 0; const deep = course.within(course.powder, sim.x); if (sim.vx > 15 || deep) { const w = clamp(sim.weight, 0, 2), dig = Math.max(0, -sim.lean); if (w * sim.vx > 9 || deep) puff(deep || dig > 0.4 || w * sim.vx > 33 ? 2 : 1, 1 + sim.vx * 0.16 * w + (deep ? 4 : 0) + dig * 9, 0.55 + 0.5 * w + dig * 0.5); } }
     for (const l of [dust, chips, sparks]) for (let i = l.length; i--;) { const p = l[i]; p.l -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy -= (l === sparks ? 5 : 16) * dt; if (p.l < 0) l.splice(i, 1); }
@@ -113,7 +118,7 @@ export function makeView(sim, look, opt = {}) {
       q.addColorStop(0, look.pit[0]); q.addColorStop(1, look.pit[1]);
       c.fillStyle = q; c.beginPath(); c.moveTo(px(g.lip) - 1, py(g.top) + 2);
       const m = 9; for (let j = 1; j < m; j++) c.lineTo(px(lerp(g.lip, g.far, j / m)), py(lerp(g.top, g.y, j / m)) + (j % 2 ? 0.95 : 0.3) * k + hash(g.lip + j) * k * 1.1 * Math.sin(Math.PI * j / m));
-      c.lineTo(px(g.far) + 1, py(g.y) + 2); c.lineTo(px(g.far), yb + 30); c.lineTo(px(g.lip), yb + 30); c.fill();
+      c.lineTo(px(g.far) + 1, py(g.y) + 2); c.lineTo(px(g.far), Math.max(yb, H) + 30); c.lineTo(px(g.lip), Math.max(yb, H) + 30); c.fill();
       c.strokeStyle = look.pit[2]; c.lineWidth = 1; c.globalAlpha = 0.5; c.beginPath();
       for (let j = 1; j < 5; j++) { const f = j / 5, y = lerp(yt + 2.4 * k, yb, f); c.moveTo(px(g.lip + 1.5), y); c.quadraticCurveTo(px(lerp(g.lip, g.far, 0.4)), y + 5 * Math.sin(j * 3), px(lerp(g.lip, g.far, 0.95 - f * 0.55)), y - 3); }
       c.stroke(); c.globalAlpha = 1;
@@ -162,7 +167,7 @@ export function makeView(sim, look, opt = {}) {
   function decks(c, behind) {
     const { px, py, k, x0, x1 } = v;
     for (const d of course.decks) {
-      if (d.x1 < x0 - 12 || d.x0 > x1 + 12) continue; const L = px(d.x0), R = px(d.x1), tl = py(d.top(d.x0)), tr = py(d.top(d.x1)), th = d.thick * k, at = (f, dy) => [lerp(L, R, f), lerp(tl, tr, f) + dy];
+      if (d.kind === 'cave') continue; if (d.x1 < x0 - 12 || d.x0 > x1 + 12) continue; const L = px(d.x0), R = px(d.x1), tl = py(d.top(d.x0)), tr = py(d.top(d.x1)), th = d.thick * k, at = (f, dy) => [lerp(L, R, f), lerp(tl, tr, f) + dy];
       if (behind) {
         // legs, standing on the far side of the track
         c.fillStyle = mix(look.snow[2], look.pit[0], 0.45);
@@ -283,7 +288,7 @@ export function makeView(sim, look, opt = {}) {
     c.lineCap = 'butt'; c.lineJoin = 'round';
     for (let j = 0; j < 3; j++) {
       const on = clamp(glow * 3.2 - 0.35 - j * 0.75, 0, 1); if (on <= 0) continue;
-      const cs = cols[Math.min(j, cols.length - 1)], w = k * (0.55 + 0.35 * j);
+      const cs = cols[Math.min(j, cols.length - 1)], w = k * (0.55 + 0.35 * j) * (1 + 0.9 * sim.boost);
       c.strokeStyle = cs[j === 1 ? 1 : 0]; c.lineWidth = w;
       const o = (j - 1) * k * 0.8, m = trail.length, chunk = 2;
       for (let i = 0; i < m - 1; i += chunk) {
@@ -298,7 +303,7 @@ export function makeView(sim, look, opt = {}) {
   /** Loose snow streaming back along the ground: how fast it feels down low. */
   function rush(c) {
     const sp = smooth(25, 36, sim.vx) * (sim.ground ? clamp(sim.weight, 0.15, 1) : 0.25); if (sp < 0.04 || sim.lost) return;
-    const { k, px, py, x0, x1 } = v; c.strokeStyle = streakCol; c.lineCap = 'round'; c.lineWidth = Math.max(1, 0.12 * k); c.globalAlpha = 0.5 * sp; c.beginPath();
+    const { k, px, py, x0, x1 } = v; c.strokeStyle = streakCol; c.lineCap = 'round'; c.lineWidth = Math.max(1, 0.12 * k); c.globalAlpha = (0.5 + 0.25 * sim.boost) * sp; c.beginPath();
     for (let q = Math.floor(x0 / 6) * 6; q < x1; q += 6) { const h = hash(q), x = q + ((v.t * -9 + h * 40) % 6), len = (2 + 5 * h) * sp; if (h < 0.35 || course.gapAt(x) || course.gapAt(x + len)) continue; const o = 0.35 + 1.5 * hash(q + 3); c.moveTo(px(x), py(land(x) + o)); c.lineTo(px(x + len), py(land(x + len) + o)); }
     c.stroke(); c.globalAlpha = 1;
   }
@@ -341,6 +346,8 @@ export function makeView(sim, look, opt = {}) {
     if (kick > 0.05) { c.strokeStyle = CREAM; c.globalAlpha = kick * 0.6; c.lineWidth = 2.5 * kick; c.beginPath(); c.arc(KX, KY, r * (1.2 + (1 - kick) * 1.5), 0, TAU); c.stroke(); c.globalAlpha = 1; }
   }
 
+  /** A soft edge round words, so they read on any sky. */
+  const shade = (c, s, x, y) => { c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = look.hud ? alpha(S[0], 0.55) : alpha(look.ink || INK, 0.4); c.strokeText(s, x, y); };
   function specks(c, body) {
     const { k, px, py, t } = v;
     c.fillStyle = S[0]; for (const p of dust) { c.globalAlpha = Math.min(0.85, p.l * 1.8); c.beginPath(); c.arc(px(p.x), py(p.y), (1.4 + (0.8 - p.l) * 8) * p.r * k / 10, 0, TAU); c.fill(); }
@@ -349,7 +356,7 @@ export function makeView(sim, look, opt = {}) {
     // crouching winds up a ring; full means let go
     if (sim.load > 0.08 && sim.ground && course.lips.some(l => l.x > sim.x - 2 && l.x < sim.x + 45) && !sim.lost) { c.strokeStyle = CREAM; c.lineCap = 'round'; c.globalAlpha = 0.25 + 0.6 * sim.load; c.lineWidth = 2.4; c.beginPath(); c.arc(body.X, body.Y - 13 * body.s, 25 * body.s, -Math.PI / 2, -Math.PI / 2 + Math.min(1, sim.load / 1.5) * TAU); c.stroke(); c.globalAlpha = 1; }
     c.textAlign = 'center'; c.fillStyle = TEXT;
-    for (const w of words) { c.globalAlpha = clamp(w.t * 8, 0, 1) * clamp((1.1 - w.t) * 2.4, 0, 1) * 0.92; c.font = '600 15px Archivo, sans-serif'; c.fillText(w.text, body.X, body.Y - 46 * body.s - 10 - w.t * 16); }
+    for (const w of words) { c.globalAlpha = clamp(w.t * 8, 0, 1) * clamp((1.1 - w.t) * 2.4, 0, 1) * 0.92; c.font = '600 15px Archivo, sans-serif'; shade(c, w.text, body.X, body.Y - 46 * body.s - 10 - w.t * 16); c.fillText(w.text, body.X, body.Y - 46 * body.s - 10 - w.t * 16); }
     c.globalAlpha = 1;
   }
 
@@ -365,7 +372,7 @@ export function makeView(sim, look, opt = {}) {
     v, sky, look, react, say,
     get span() { return span; }, get glow() { return glow; },
     /** Cut to a new ride over the same sky. */
-    recast(s, o = {}) { sim = s; course = s.course; land = course.land; stand = o.at ?? stand; wide = o.wide ?? wide; dust.length = chips.length = sparks.length = words.length = trail.length = path.length = 0; land1 = null; camY = course.even(s.x); span = wide; spanV = lag = 0; was = s.vx; veil = 1; },
+    recast(s, o = {}) { sim = s; course = s.course; land = course.land; drama = makeDrama(course, look); big = null; base = o.at ?? base; wide = o.wide ?? wide; dust.length = chips.length = sparks.length = words.length = trail.length = path.length = 0; land1 = null; camY = course.even(s.x); span = wide; spanV = lag = 0; was = s.vx; veil = 1; },
     resize(w, h, scale) { v.W = w; v.H = h; sky.resize(w, h, scale); v.k = w / span; },
     draw(c, dt) {
       step(dt); camera(dt);
@@ -374,10 +381,13 @@ export function makeView(sim, look, opt = {}) {
       const lift = clamp((v.camY + course.def.fall * v.camX) * 1.4, -24, 40);
       sky.ridges(c, v.camX, lift, () => drawSights(c, v, course, look, dt));
       weather.fog(c, v, 0); weather.streaks(c, v, dt, sim);
-      decks(c, true); ground(c); weather.ground(c, v, dt, sim); things(c); decks(c, false); lights(c);
+      drama.behind(c, v); decks(c, true);
+      const cut = drama.lost(sim), broken = cut > v.x0; if (broken) { c.save(); c.beginPath(); c.rect(v.px(cut) - 1, -10, v.W + 20, v.H + 20); c.clip(); }
+      ground(c); weather.ground(c, v, dt, sim); things(c); if (broken) c.restore(); drama.chase(c, v, sim); decks(c, false); drama.roof(c, v); lights(c); drama.relics(c, v, sim, opt.found);
       rush(c); wake(c); if (!opt.quiet) ahead(c, dt);
       const body = skier(c); kite(c, body); if (!opt.quiet) hint(c, body); specks(c, body);
       weather.fog(c, v, 1); weather.front(c, v, dt, sim); whiteout(c);
+      if (big) { const a = clamp(big.t * 2.5, 0, 1) * clamp((3 - big.t) * 1.4, 0, 1); c.globalAlpha = a; c.textAlign = 'center'; c.fillStyle = TEXT; c.font = `700 ${big.find ? 20 : 27}px Archivo, sans-serif`; shade(c, big.text, v.W / 2, 88 - 4 * big.t); c.fillText(big.text, v.W / 2, 88 - 4 * big.t); if (big.find) { c.font = '400 14px Archivo, sans-serif'; shade(c, 'Left by the Vesper party', v.W / 2, 108 - 4 * big.t); c.fillText('Left by the Vesper party', v.W / 2, 108 - 4 * big.t); } c.globalAlpha = 1; }
       const dark = Math.max(veil, sim.lost ? clamp(1 - sim.lost / 0.4, 0, sim.dead ? 0.7 : 1) : 0); if (dark > 0) { c.globalAlpha = dark; c.fillStyle = look.ink || INK; c.fillRect(0, 0, v.W, v.H); c.globalAlpha = 1; }
       return body;
     },

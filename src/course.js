@@ -134,7 +134,7 @@ export function buildCourse(def) {
       at(6, -0.9, -0.2); at(70, -21, -0.28); at(26, -2.8, -0.03); arcs.push([lip - 2, X - 40]);
     },
     /** From here to `safe`, something is coming down behind you. */
-    chase(kind, speed = 27, title) { chases.push({ kind, x0: X + 6, x1: Infinity, speed, head: 70 }); moments.push({ x: X, title }); },
+    chase(kind, speed = 27, title) { chases.push({ kind, x0: X + 6, x1: Infinity, speed, head: 52 }); moments.push({ x: X, title }); },
     safe() { chases[chases.length - 1].x1 = X; },
     title(text) { moments.push({ x: X + 4, title: text }); },
     /** Something of the Vesper party's, to be placed on or after the phrase just laid. */
