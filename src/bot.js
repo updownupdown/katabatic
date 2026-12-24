@@ -1,7 +1,7 @@
 // Riders that aren't you: one for the title screen, one that lays out the lights,
 // and imperfect ones that tell us how hard a crossing is.
 import { clamp, lerp, ease, rng, wrapAngle } from './util.js';
-import { flight, makeSim, DT } from './sim.js';
+import { flight, makeSim, springOf, DT, KITES } from './sim.js';
 
 const PERFECT = { lag: 0, wob: 0, time: 0, miss: 0, blur: 0 };
 
@@ -17,7 +17,7 @@ export function makeBot(sim, p = PERFECT, seed = 1) {
     if (sim.ground) {
       const lip = course.lips.find(l => l.x > x - 1), d = lip ? lip.x - x : 999, s = course.slope(x);
       if (lip && lip !== lipN) { lipN = lip; start = 0.6 + g() * p.time * 2; rel = 0.05 + g() * p.time; skip = R() < p.miss || (lip.kind === 'roll' && R() < 0.4); over = R() < 0.6; }
-      const big = lip && (lip.kind === 'deck' ? over : lip.kind === 'hill' || lip.size === 'M' || lip.size === 'L' || lip.size === 'XL' || lip.flat);
+      const big = lip && (lip.kind === 'deck' ? over : lip.kind === 'hill' || (lip.size && lip.size !== 'S' && lip.size !== 'slot') || lip.flat);
       if (course.within(course.powder, x + 2)) out.th = 0.85;
       for (const q of course.thin) if (x > q.x0 - 6 && x < q.x1) out.th = v > 28 - q.crack * 8 ? 0.15 : 1.15;
       if (lip && !skip && d < v * start + 2 && !(lip.kind === 'deck' && !over) && !(lip.kind === 'drop')) { out.hold = d > v * rel + 0.4; out.lean = !p.stiff && d < 26 && course.leanAt(x + 2) < 0 ? -0.8 : 0; if (d < v * 0.22 && big) out.th = lip.size === 'M' ? 0.95 : 1.25; }
@@ -47,8 +47,23 @@ export function makeBot(sim, p = PERFECT, seed = 1) {
   };
 }
 
+/** Puts each of the Vesper party's things where a strong line passes and an ordinary one doesn't. */
+function placeRelics(course) {
+  course.relics = course.wants.map(w => {
+    const lip = course.lips[w.lip], gap = course.gaps[w.gap], deck = course.decks[w.deck];
+    if (w.how === 'deck') { const x = deck.x1 - 12; return { how: w.how, x, y: deck.top(x) + 7.4 }; }
+    if (w.how === 'low') { const x = deck.x0 + 20; return { how: w.how, x, y: course.land(x) + 1.6 }; }
+    if (w.how === 'ledge') { const x = gap.shelves[0] + 2.6; return { how: w.how, x, y: course.land(x) + 1.9 }; }
+    if (w.how === 'roof') { const x = lerp(deck.x0, deck.x1, 0.36); return { how: w.how, x, y: course.land(x) + 8.6 }; }
+    // the best jump there is from here: fast, wound up, and the kite swung right up
+    const path = [], v = 34.5, x = lip.x, m = lip.kind === 'hill' ? 0.02 : course.slope(x - 1), end = flight(course, x, course.land(x - 0.6), v, v * m + (lip.kind === 'hill' ? 7.5 : springOf(1.45, -0.8, 30) + 1), 1.3, KITES.ember, path, 0.3), n = path.length / 2, i = Math.min(n - 2, Math.round(n * (w.how === 'far' ? 0.66 : 0.42)));
+    return { how: w.how, x: path[i * 2], y: path[i * 2 + 1] + 1.2, reach: end.x - x };
+  });
+}
+
 /** Places lights on the path a good run really takes: through the jumps, and along the bridges. */
 export function strewLights(course) {
+  placeRelics(course);
   const sim = makeSim(course, { flow: 0.4, ropes: 99 }), bot = makeBot(sim, { ...PERFECT, slow: true }), found = []; let last = -99, n = 0;
   while (!sim.done && n++ < 120 * 900) {
     sim.step(DT, bot(DT)); sim.events.length = 0;

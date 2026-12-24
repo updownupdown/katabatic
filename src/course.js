@@ -20,7 +20,7 @@ const CHASMS = {
 
 export function buildCourse(def) {
   const R = rng(def.seed || 1), rnd = (a, b) => a + (b - a) * R();
-  const pts = [], gaps = [], ice = [], powder = [], glaze = [], thin = [], decks = [], drops = [], lips = [], arcs = [], rests = [], safe = [];
+  const pts = [], gaps = [], ice = [], powder = [], glaze = [], thin = [], decks = [], drops = [], lips = [], arcs = [], rests = [], safe = [], drafts = [], chases = [], moments = [], wants = [];
   let X = -80, Y = 6;
   const grade = def.grade ?? 0.06;
   const at = (dx, dy, m) => { X += dx; Y += dy; pts.push({ x: X, y: Y, m }); };
@@ -104,6 +104,41 @@ export function buildCourse(def) {
     powder(len = 80) { const x0 = X + 4; phrases.glide(len, { rough: 0.7 }); powder.push([x0, X - 4]); },
     /** Blue ice: a long fast slope. */
     glaze(len = 90) { mark(); const x0 = X + 6; at(len * 0.3, -len * 0.3 * 0.11, -0.13); at(len * 0.4, -len * 0.4 * 0.14, -0.13); at(len * 0.3, -len * 0.3 * 0.08, -0.03); glaze.push([x0, X]); },
+    /**
+     * Two ways on. Fly up to the high road, a broken line of ice bridges where one careless jump drops you off it,
+     * or keep the kite down and take the fast blue ice underneath.
+     */
+    high(n = 3, o = {}) {
+      const len = o.len ?? 46, gapX = o.gap ?? 30; mark(); at(30, -5.6, -0.14); at(12, 0, 0.1); at(14, 3.1, 0.31); const lip = X, top = Y; lips.push({ x: lip, kind: 'deck' });
+      at(4, -1.6, -0.42); at(20, -8.4, -0.2); const g0 = X, run = n * (len + gapX) - gapX + 6; at(run * 0.5, -run * 0.03, -0.055); at(run * 0.5, -run * 0.03, -0.055); const g1 = X;
+      glaze.push([g0 - 4, g1 - 2]); const fall = 0.055, first = lip + 27;
+      for (let i = 0; i < n; i++) {
+        const x0 = first + i * (len + gapX), y0 = top + 2 - fall * (x0 - lip) - i * 0.5, m = -0.04, d = { x0, x1: x0 + len, y0, m, thick: 2.3, kind: 'bridge', top: x => y0 + m * (x - x0), lights: [x0 + 10, x0 + len - 6] }; decks.push(d);
+        if (i) { arcs.push([x0 - gapX - 1, x0 + 8]); if (i % 2) ice.push({ x: x0 - gapX * 0.45, h: 2.1, broken: 0, seed: ice.length + 1 }); }
+      }
+      arcs.push([lip - 1, first + 10]); at(20, -3, -0.14); at(34, -4.6, -0.06); arcs.push([decks[decks.length - 1].x1 - 1, X - 8]);
+    },
+    /** A cave of blue ice. The roof is far off at first, then it isn't. */
+    cave(len = 210) {
+      mark(); at(30, -3, -0.07); const x0 = X, y0 = Y; at(len * 0.22, -len * 0.22 * 0.06, -0.09); at(len * 0.2, -len * 0.2 * 0.09, 0.04); at(len * 0.16, 0.4, -0.12); at(len * 0.22, -len * 0.22 * 0.1, -0.02); at(len * 0.2, -len * 0.2 * 0.05, -0.08); const x1 = X, y1 = Y;
+      const roof = x => { const u = clamp((x - x0) / (x1 - x0), 0, 1); return lerp(y0, y1, u) + 21 - 7 * Math.exp(-(((u - 0.62) / 0.16) ** 2)) + 1.2 * Math.sin(x * 0.11); };
+      decks.push({ x0, x1, y0: 0, m: 0, thick: 60, kind: 'cave', top: x => roof(x) + 60, roof }); glaze.push([x0 + len * 0.45, x1 - 8]); at(26, -3.4, -0.12); at(26, -3, -0.08);
+    },
+    /** One long fall of the land. Lean into it. */
+    plunge(len = 300, deep = 88) { mark(); at(40, -4, -0.16); const n = 5; for (let i = 0; i < n; i++) at(len / n, -deep / n, i === n - 1 ? -0.1 : -(deep / len) * (i % 2 ? 0.8 : 1.25)); at(46, -2.6, -0.02); },
+    /** A chasm far too wide to jump, with warm air rising out of it in columns of light. */
+    rift(open = 118, o = {}) {
+      const n = o.drafts ?? Math.max(1, Math.round(open / 85)), drop = o.drop ?? 8, rise = 4.4, led = def.hard ? 1 : 2; mark(); at(10, -0.4, -0.05); at(52, -10.5, -0.2); at(32, -1.6, 0); at(16, 2.4, 0.33); const lip = X, top = Y, far = top - drop; lips.push({ x: lip, kind: 'gap', size: 'rift' });
+      at(1.4, -ABYSS, 0); at(open - 2.4, 0, 0); X += 1; Y = far - rise * led; pts.push({ x: X, y: Y, m: 0.04 }); const wall = X, shelves = []; for (let i = 0; i < led; i++) { shelves.push(X); at(6.5, 0.3, 0.06); at(3.6, rise - 0.3, i < led - 1 ? 0.1 : -0.04); }
+      gaps.push({ lip, wall, far: X, top, y: Y, size: 'rift', shelves }); for (let i = 0; i < n; i++) { const mid = lip + open * (i + 0.62) / n; drafts.push({ x0: mid - 15, x1: mid + 15, top: top + 34, base: top - 40 }); }
+      at(6, -0.9, -0.2); at(70, -21, -0.28); at(26, -2.8, -0.03); arcs.push([lip - 2, X - 40]);
+    },
+    /** From here to `safe`, something is coming down behind you. */
+    chase(kind, speed = 27, title) { chases.push({ kind, x0: X + 6, x1: Infinity, speed, head: 70 }); moments.push({ x: X, title }); },
+    safe() { chases[chases.length - 1].x1 = X; },
+    title(text) { moments.push({ x: X + 4, title: text }); },
+    /** Something of the Vesper party's, to be placed on or after the phrase just laid. */
+    relic(how) { wants.push({ how, lip: lips.length - 1, gap: gaps.length - 1, deck: decks.length - 1, x: X }); },
     /** Quiet ground: room to breathe and look up. A spare rope waits here. */
     rest(len = 100) { const x0 = X; mark(); at(len * 0.5, -len * 0.5 * grade * 0.8 - 0.6, -grade * 0.8); at(len * 0.5, -len * 0.5 * grade * 0.8 + 0.6, -grade * 0.8); rests.push([x0, X]); },
   };
@@ -113,7 +148,7 @@ export function buildCourse(def) {
   for (const [name, ...args] of def.phrases) phrases[name](...args);
   const len = X + 40;
   at(50, -1.6, -0.02); at(60, -1, 0); at(240, -2, 0);
-  return finish(def, { pts, gaps, ice, powder, glaze, thin, decks, drops, lips, arcs, rests, safe, len });
+  return finish(def, { pts, gaps, ice, powder, glaze, thin, decks, drops, lips, arcs, rests, safe, drafts, chases, moments, wants, len });
 }
 
 function finish(def, c) {
@@ -152,8 +187,9 @@ function finish(def, c) {
     within: (list, x) => list.some(q => x > q[0] && x < q[1]),
     sightsAt: c.rests.filter((r, i) => i === 0 || r[0] - c.rests[i - 1][0] > 700).slice(0, 3),
     // everything worth pulling the camera back for: {lip, far} in metres
-    big: [...c.gaps.filter(g => g.size !== 'slot'), ...c.decks.map(d => ({ lip: d.x0 - 25, far: d.x0 + 34 })), ...c.drops.map(d => ({ lip: d.x, far: d.x + 48 })), ...c.lips.filter(l => l.kind === 'hill').map(l => ({ lip: l.x, far: l.x + 78 }))].sort((a, b) => a.lip - b.lip),
-    lights: [],
+    big: [...c.gaps.filter(g => g.size !== 'slot'), ...c.decks.filter(d => d.kind !== 'cave').map(d => ({ lip: d.x0 - 25, far: d.x0 + 34 })), ...c.drops.map(d => ({ lip: d.x, far: d.x + 48 })), ...c.lips.filter(l => l.kind === 'hill').map(l => ({ lip: l.x, far: l.x + 78 }))].sort((a, b) => a.lip - b.lip),
+    lights: [], relics: [],
+    draftAt: (x, y) => c.drafts.find(q => x > q.x0 && x < q.x1 && y < q.top),
   };
 }
 
