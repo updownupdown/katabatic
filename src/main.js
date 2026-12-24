@@ -11,7 +11,7 @@ import { makeCoach } from './coach.js';
 import { makeUI, clockText } from './ui.js';
 import { save, NIGHT_NEEDS, OPEN_ALL } from './save.js';
 
-export const VERSION = '0.4.0';
+export const VERSION = '0.4.1';
 const HELP = [0, 2.2, 5], STEP = 1 / 120;
 const FLOW_GOAL = 0.5;
 

@@ -262,7 +262,7 @@ export function makeView(sim, look, opt = {}) {
       c.strokeStyle = cs[j === 1 ? 1 : 0]; c.lineWidth = w;
       const o = (j - 1) * k * 0.8, m = trail.length, chunk = 2;
       for (let i = 0; i < m - 1; i += chunk) {
-        const u = i / m; c.globalAlpha = on * 0.5 * u * u; c.beginPath();
+        const u = i / m; c.globalAlpha = on * 0.4 * u * u * (1 - smooth(0.9, 1, u) * 0.5); c.beginPath();
         for (let q = i; q <= Math.min(m - 1, i + chunk); q++) c.lineTo(px(trail[q][0]), py(trail[q][1]) + o * (0.4 + 0.6 * (1 - q / m)) + Math.sin(trail[q][0] * 0.16 + j * 2 + v.t * 2) * k * 0.35 * (1 - q / m));
         c.stroke();
       }
@@ -293,7 +293,7 @@ export function makeView(sim, look, opt = {}) {
     let [wx, wy] = kiteAt(sim.x, sim.y, th), turn = 0;
     if (sim.loop > 0) { const u = 1 - sim.loop / 0.55; turn = sim.loopDir * u * TAU; const r = 3.4; wx += Math.cos(th) * r - Math.cos(th - turn) * r; wy += Math.sin(th) * r - Math.sin(th - turn) * r; }
     const KX = px(wx), KY = py(wy);
-    if ((trailT += 1) % 2 === 0) { trail.push([wx, wy]); if (trail.length > 54) trail.shift(); }
+    if ((trailT += 1) % 2 === 0) { const q = trail[trail.length - 1]; if (!q || Math.hypot(wx - q[0], wy - q[1]) > 40) trail.push([wx, wy]); else if (Math.hypot(wx - q[0], wy - q[1]) > 0.7) trail.push([lerp(q[0], wx, 0.75), lerp(q[1], wy, 0.55)]); if (trail.length > 54) trail.shift(); }
     const flap = (1 - on) * Math.sin(t * 40) * 0.13, q0 = -th + flap + sim.tv * 0.02 + turn, cq = Math.cos(q0), sq = Math.sin(q0);
     const r = k * 3.5 * Math.pow(9.3 / k, 0.3) * (0.8 + 0.22 * on + 0.1 * g * on + 0.1 * kick), deep = 0.5 + 0.4 * on, loc = (a, b) => [KX + a * cq - b * sq, KY + a * sq + b * cq], A = [-r * 0.45, -r * 1.02], B = [-r * 0.45, r * 1.02];
     c.strokeStyle = on > 0.5 ? CREAM : mix(CREAM, look.ridges[0], 0.45); c.lineWidth = 0.8 + on + (sim.burst > 0 ? 1.2 : 0); c.globalAlpha = 0.45 + 0.5 * on; c.beginPath();
