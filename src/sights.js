@@ -1,0 +1,52 @@
+// One thing to look at in the distance on each crossing, passed slowly in the quiet stretches.
+import { alpha, clamp, lerp, TAU } from './util.js';
+
+const line = (c, pts) => { c.beginPath(); for (const p of pts) c.lineTo(p[0], p[1]); };
+const glow = (c, x, y, r, col, a) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, alpha(col, a)); g.addColorStop(1, alpha(col, 0)); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); };
+
+const SIGHTS = {
+  /** A weather balloon on its way up. */
+  balloon(c, t, col, lit) {
+    const y = -118 + Math.sin(t * 0.5) * 4, x = Math.sin(t * 0.32) * 5; c.fillStyle = lit; c.beginPath(); c.ellipse(x, y, 15, 18, 0, 0, TAU); c.fill();
+    c.fillStyle = col; c.globalAlpha = 0.25; c.beginPath(); c.ellipse(x + 4, y + 2, 11, 15, 0, 0, TAU); c.fill(); c.globalAlpha = 1;
+    c.strokeStyle = lit; c.lineWidth = 1; line(c, [[x, y + 18], [x - 3, y + 44]]); c.stroke(); c.fillRect(x - 6, y + 44, 6, 7);
+    c.fillRect(-26, -13, 30, 14); c.fillRect(-12, -22, 3, 10);
+  },
+  /** Radar domes. */
+  domes(c, t, col, lit) { c.fillStyle = col; for (const [x, r] of [[-24, 19], [18, 26], [54, 13]]) { c.beginPath(); c.arc(x, -r * 0.75, r, 0, TAU); c.fill(); } c.strokeStyle = alpha(lit, 0.35); c.lineWidth = 1; for (const [x, r] of [[-24, 19], [18, 26], [54, 13]]) { c.beginPath(); c.arc(x, -r * 0.75, r - 0.5, -2.7, -0.6); c.stroke(); } c.fillStyle = lit; for (const x of [-44, -4, 40]) c.fillRect(x, -6, 3, 3); },
+  /** A ship held fast in the ice since some other century. */
+  ship(c, t, col, lit) {
+    c.save(); c.rotate(-0.09); c.fillStyle = col; line(c, [[-62, -20], [-52, 4], [46, 4], [66, -26], [40, -17], [-40, -15]]); c.fill(); c.strokeStyle = col; c.lineWidth = 2.4;
+    for (const [x, h] of [[-34, 66], [0, 82], [30, 62]]) { line(c, [[x, -14], [x, -h]]); c.stroke(); c.lineWidth = 1.5; for (const q of [0.5, 0.75]) { line(c, [[x - 14, -h * q], [x + 14, -h * q]]); c.stroke(); } c.lineWidth = 2.4; }
+    c.lineWidth = 0.8; line(c, [[66, -26], [30, -62], [0, -82], [-34, -66], [-62, -20]]); c.stroke(); line(c, [[46, -20], [78, -38]]); c.lineWidth = 1.8; c.stroke();
+    glow(c, -50, -18, 18, '#ffd98c', 0.5 + 0.15 * Math.sin(t * 3)); c.fillStyle = lit; c.fillRect(-52, -20, 4, 4); c.restore();
+  },
+  /** Wind turbines, the only thing out here that likes this weather. */
+  turbines(c, t, col) { c.strokeStyle = col; for (const [x, h, o] of [[-40, 74, 0], [8, 96, 1.2], [52, 66, 2.3]]) { c.lineWidth = 3; line(c, [[x, 4], [x, -h]]); c.stroke(); c.lineWidth = 2.2; c.beginPath(); for (let i = 0; i < 3; i++) { const a = t * 1.5 + o + i * TAU / 3; c.moveTo(x, -h); c.lineTo(x + Math.cos(a) * h * 0.4, -h + Math.sin(a) * h * 0.4); } c.stroke(); } },
+  /** A lighthouse at the edge of the fog. */
+  lighthouse(c, t, col, lit) {
+    const a = Math.sin(t * 0.7), w = 190 * a; c.fillStyle = alpha('#fff1cf', 0.2 * Math.abs(a)); line(c, [[0, -88], [w, -108], [w, -62]]); c.fill();
+    c.fillStyle = col; line(c, [[-13, 6], [-7, -80], [7, -80], [13, 6]]); c.fill(); c.fillRect(-10, -84, 20, 5); c.fillRect(-6, -98, 12, 16); line(c, [[-9, -97], [0, -107], [9, -97]]); c.fill(); c.fillRect(13, -12, 26, 18);
+    glow(c, 0, -90, 26, '#fff1cf', 0.7 - 0.4 * Math.abs(a)); c.fillStyle = lit; c.fillRect(-3.5, -94, 7, 8); c.fillRect(24, -6, 4, 4);
+  },
+  /** A camp, lit from inside. */
+  camp(c, t, col, lit) { for (const [x, s, o] of [[-44, 1, 0], [-6, 1.35, 1], [42, 0.9, 2]]) { glow(c, x, -9 * s, 34 * s, '#ffc874', 0.34 + 0.05 * Math.sin(t * 2.4 + o)); c.fillStyle = '#f0a95c'; c.beginPath(); c.moveTo(x - 19 * s, 4); c.quadraticCurveTo(x - 13 * s, -22 * s, x, -23 * s); c.quadraticCurveTo(x + 13 * s, -22 * s, x + 19 * s, 4); c.fill(); c.strokeStyle = col; c.lineWidth = 1.4; c.beginPath(); c.moveTo(x, -23 * s); c.quadraticCurveTo(x + 5 * s, -10 * s, x + 6 * s, 4); c.stroke(); } c.strokeStyle = col; c.lineWidth = 1.6; line(c, [[68, 4], [68, -46]]); c.stroke(); c.fillStyle = lit; line(c, [[68, -46], [84, -41 + Math.sin(t * 8) * 2], [68, -35]]); c.fill(); },
+  /** A radio mast, still blinking. */
+  mast(c, t, col) { c.strokeStyle = col; c.lineWidth = 2; line(c, [[-7, 4], [0, -128], [7, 4]]); c.stroke(); c.lineWidth = 1; c.beginPath(); for (let i = 0; i < 9; i++) { const y = -i * 13, w = 7 * (1 + y / 132); c.moveTo(-w, y); c.lineTo(w * 0.9, y - 13); c.moveTo(w, y); c.lineTo(-w * 0.9, y - 13); } c.moveTo(0, -110); c.lineTo(-56, 4); c.moveTo(0, -110); c.lineTo(56, 4); c.stroke(); const b = Math.max(0, Math.sin(t * 2.2)); glow(c, 0, -129, 22, '#ff4a3a', 0.85 * b); c.fillStyle = b > 0.3 ? '#ffb0a0' : '#7a2a26'; c.beginPath(); c.arc(0, -129, 2.4, 0, TAU); c.fill(); c.fillStyle = col; c.fillRect(22, -12, 30, 16); },
+  /** An observatory with its roof open. */
+  observatory(c, t, col, lit) { c.fillStyle = col; c.fillRect(-26, -30, 52, 36); c.beginPath(); c.arc(0, -30, 28, Math.PI, 0); c.fill(); c.save(); c.translate(0, -34); c.rotate(-0.9 + 0.14 * Math.sin(t * 0.2)); c.fillStyle = lit; c.globalAlpha = 0.85; c.fillRect(6, -4.5, 34, 9); c.restore(); c.fillStyle = '#ffcf9a'; c.fillRect(-6, -10, 7, 13); c.fillStyle = col; c.fillRect(26, -14, 34, 20); c.fillStyle = '#ffcf9a'; c.fillRect(38, -8, 5, 5); c.fillRect(48, -8, 5, 5); },
+};
+
+/** Draws whatever stands near here, a long way back. */
+export function drawSights(c, v, course, look, dt) {
+  const s = course.def.sight; if (!s || !SIGHTS[s]) return;
+  const par = 2.5;
+  for (const [a, b] of course.sightsAt) {
+    const X = v.W * 0.62 + ((a + b) / 2 - v.camX) * par; if (X < -160 || X > v.W + 200) continue;
+    // Stand it just behind the ground line, moving gently so it never bobs with every roller.
+    const at = v.py(course.even(v.wx(clamp(X, 0, v.W)))) - 7; v.sightY = v.sightY == null ? at : lerp(v.sightY, at, 1 - Math.exp(-dt * 1.4));
+    const Y = v.sightY;
+    c.fillStyle = look.ridges[1]; c.beginPath(); c.ellipse(X, Y + 27, 150, 32, 0, 0, TAU); c.fill();
+    c.save(); c.translate(X, Y - 2); c.scale(0.92, 0.92); SIGHTS[s](c, v.t, look.ridges[2], look.snow[0]); c.restore();
+  }
+}

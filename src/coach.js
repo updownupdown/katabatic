@@ -25,7 +25,7 @@ export function makeCoach(sim, learned, done) {
         text = 'A chasm. Hold, then let go at the red edge'; left = { mode: ctl.hold ? 'held' : 'hold' }; want = 0.8;
       } else if (learned.jump && !learned.roll && sim.ground && course.lips.some(l => l.kind === 'roll' && l.x > sim.x && l.x < sim.x + 50)) {
         text = 'Hold on the way down, let go on the way up'; left = { mode: course.slope(sim.x) < 0 ? 'hold' : 'release' }; shown += dt;
-        if (shown > 5) know('roll');
+        if (shown > 4) know('roll');
       } else if (learned.gap && !learned.dive && !sim.ground && sim.vy < -4 && !course.gapAt(sim.x) && sim.y - course.land(sim.x) > 4) {
         text = 'Hold in the air to drop onto the slope'; left = { mode: 'hold' }; want = 0.6;
         if (ctl.hold) know('dive');
@@ -39,7 +39,7 @@ export function makeCoach(sim, learned, done) {
       slow = lerp(slow, want, ease(want < slow ? 9 : 4, dt));
     },
     react(e) {
-      if (e.type === 'pop' && e.v === 2 && learned.kite) know('jump');
+      if (e.type === 'pop' && e.v === 2 && learned.kite) { know('jump'); if (course.lips.some(l => l.kind === 'roll' && Math.abs(l.x - sim.x) < 12)) know('roll'); }
       if (e.type === 'silk' || e.type === 'land') { const g = course.gaps.find(q => sim.jumpX < q.lip + 4 && sim.x > q.far); if (g && learned.jump) know('gap'); }
       if (e.type === 'loop') know('loop');
       if (e.type === 'flip') { know('flip'); }

@@ -114,8 +114,8 @@ export function makeSky(look) {
       if (aur.next <= 0) { aur.next = quiet ? 0.09 : 0.048; paintAurora(t, camX * 0.0006); }
       if (aur.level >= 0.02) c.drawImage(aur.cv, 0, 0, W, H * 0.8);
     },
-    ridges(c, camX, lift) {
-      look.ridges.forEach((col, i) => ridge(c, col, [296, 322, 350][i] / 400 * H + lift * [0.3, 0.6, 1][i], [92, 58, 42][i], [3, 8, 15][i] + (look.seed || 0), camX * [0.9, 2, 4.2][i], [74, 56, 44][i]));
+    ridges(c, camX, lift, between) {
+      look.ridges.forEach((col, i) => { if (i === 2) between?.(); ridge(c, col, [296, 322, 350][i] / 400 * H + lift * [0.3, 0.6, 1][i], [92, 58, 42][i], [3, 8, 15][i] + (look.seed || 0), camX * [0.9, 2, 4.2][i], [74, 56, 44][i]); });
     },
   };
 

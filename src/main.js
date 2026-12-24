@@ -10,18 +10,18 @@ import { makeCoach } from './coach.js';
 import { makeUI, clockText } from './ui.js';
 import { save, NIGHT_NEEDS } from './save.js';
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 const HELP = [0, 0.42, 0.72], STEP = 1 / 120;
 const FLOW_GOAL = 0.7, LIGHT_GOAL = 0.75;
 
 // For checking a release: ?stats shows frame times, ?auto lets a bot ride, ?go=3 starts at a crossing.
 const ask = new URLSearchParams(location.search), stats = ask.has('stats'), auto = ask.has('auto');
-let cost = 0, lastError = '', pilot = null;
+let pace = 0.03, cost = 0, lastError = '', pilot = null;
 if (stats) for (const n of ['error', 'unhandledrejection']) addEventListener(n, e => { lastError = String(e.message || e.reason).slice(0, 90); });
 
 const cv = document.getElementById('game'), cx = cv.getContext('2d', { alpha: false });
 const ui = makeUI(), input = makeInput(), audio = makeAudio();
-let W = 888, H = 400, css = 1, scale = 1, turned = false, inset = 0, resCap = 2;
+let W = 888, H = 400, css = 1, scale = 1, turned = false, inset = 0, resCap = 1.8;
 let screen = 'title', from = 'title', sim, view, bot, coach, def, result = null, resume = 1, paused = false, over = 0, forgot = false, best = '';
 let stale = false, last = 0, slowFrames = 0, skip = false, frames = 0, seconds = 0;
 const day = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
@@ -121,7 +121,11 @@ function showStats() {
   cx.fillStyle = '#000a'; cx.fillRect(0, H - 18, W, 18); cx.fillStyle = '#fff'; cx.font = '12px system-ui'; cx.textAlign = 'left'; cx.fillText(line, 34, H - 5);
 }
 /** If the phone can't keep up, draw fewer pixels. */
-function watchSpeed(el) { if (el > (save.d.set.saver ? 0.045 : 0.024)) slowFrames++; else slowFrames = Math.max(0, slowFrames - 0.5); if (slowFrames > 45 && resCap > 1.2) { resCap = resCap > 1.6 ? 1.5 : 1.2; slowFrames = 0; fit(); } }
+function watchSpeed(el) {
+  pace = Math.min(pace + 0.00002, el);                      // the screen's own rhythm: 11 ms at 90 Hz, 17 at 60
+  if (el > Math.max(0.0145, pace * 1.6)) slowFrames++; else slowFrames = Math.max(0, slowFrames - 0.5);
+  if (slowFrames > 60 && resCap > 1.2) { resCap = resCap > 1.6 ? 1.5 : 1.2; slowFrames = 0; fit(); }
+}
 
 function tick(el) {
   const riding = screen === 'ride' && !paused, moving = riding || ((screen !== 'ride') && sim);

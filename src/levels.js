@@ -67,35 +67,35 @@ const LOOKS = {
 
 export const LEVELS = [
   {
-    id: 'first-light', name: 'First light', sub: 'Clear dawn, easy wind', look: LOOKS.dawn, seed: 4, swing: 0.26, beat: 56, grade: 0.055, soft: 12, key: 0,
+    id: 'first-light', sight: 'balloon', name: 'First light', sub: 'Clear dawn, easy wind', look: LOOKS.dawn, seed: 4, swing: 0.26, beat: 56, grade: 0.055, soft: 12, key: 0,
     phrases: [['rest', 130], ['glide', 150], ['ice', { tall: 2.8 }], ['glide', 110], ['ice', { tall: 2.8 }], ['rollers', 3], ['rest', 110], ['gap', 'S'], ['glide', 120], ['ice'], ['swell', 130], ['gap', 'S'], ['rollers', 3], ['rest', 100], ['gap', 'M'], ['glide', 90]],
   },
   {
-    id: 'diamond-dust', name: 'Diamond dust', sub: 'Still air full of ice crystals', look: LOOKS.halo, seed: 8, swing: 0.36, beat: 52, grade: 0.06, soft: 11, key: 5,
+    id: 'diamond-dust', sight: 'domes', name: 'Diamond dust', sub: 'Still air full of ice crystals', look: LOOKS.halo, seed: 8, swing: 0.36, beat: 52, grade: 0.06, soft: 11, key: 5,
     phrases: [['glide', 120], ['ice'], ['swell', 130], ['gap', 'S'], ['glaze', 100], ['ice'], ['rollers', 4], ['rest', 110], ['gap', 'M'], ['swell', 140], ['ice', { count: 2 }], ['glide', 100], ['glaze', 90], ['gap', 'M'], ['rollers', 3], ['rest', 90], ['gap', 'S'], ['glide', 80]],
   },
   {
-    id: 'green-road', name: 'The green road', sub: 'Northern lights from edge to edge', look: LOOKS.green, seed: 15, swing: 0.44, beat: 48, grade: 0.062, soft: 9.5, key: 2,
+    id: 'green-road', sight: 'ship', name: 'The green road', sub: 'Northern lights from edge to edge', look: LOOKS.green, seed: 15, swing: 0.44, beat: 48, grade: 0.062, soft: 9.5, key: 2,
     phrases: [['glide', 100], ['rollers', 3], ['gap', 'M'], ['swell', 140], ['ice'], ['ice'], ['gap', 'M'], ['rest', 120], ['glaze', 100], ['gap', 'L'], ['swell', 130], ['rollers', 4], ['ice', { count: 2 }], ['glide', 90], ['gap', 'S'], ['gap', 'M'], ['rest', 120], ['gap', 'L'], ['glide', 90]],
   },
   {
-    id: 'spindrift', name: 'Spindrift', sub: 'Snow running over the ground', look: LOOKS.steel, seed: 23, swing: 0.52, beat: 45, grade: 0.066, soft: 8, key: 7,
+    id: 'spindrift', sight: 'turbines', name: 'Spindrift', sub: 'Snow running over the ground', look: LOOKS.steel, seed: 23, swing: 0.52, beat: 45, grade: 0.066, soft: 8, key: 7,
     phrases: [['glide', 90], ['swell', 120], ['ice'], ['powder', 90], ['gap', 'M'], ['swell', 120], ['swell', 120], ['ice', { count: 2 }], ['rollers', 5], ['gap', 'L'], ['powder', 80], ['ice'], ['glide', 110, { gust: 0.2 }], ['gap', 'M'], ['glaze', 100], ['ice'], ['rest', 100], ['gap', 'L'], ['rollers', 3], ['glide', 80]],
   },
   {
-    id: 'sea-smoke', name: 'Sea smoke', sub: 'Fog in the low ground', look: LOOKS.smoke, seed: 37, swing: 0.5, beat: 46, grade: 0.06, soft: 8.5, key: 10,
+    id: 'sea-smoke', sight: 'lighthouse', name: 'Sea smoke', sub: 'Fog in the low ground', look: LOOKS.smoke, seed: 37, swing: 0.5, beat: 46, grade: 0.06, soft: 8.5, key: 10,
     phrases: [['rest', 100], ['gap', 'M'], ['glide', 110], ['gap', 'M'], ['ice'], ['swell', 140], ['gap', 'L'], ['powder', 80], ['rollers', 4], ['gap', 'M'], ['gap', 'L'], ['rest', 130], ['glaze', 110], ['ice', { count: 2 }], ['gap', 'L'], ['swell', 130], ['gap', 'M'], ['glide', 80]],
   },
   {
-    id: 'long-snow', name: 'Long snow', sub: 'Big slow flakes, deep drifts', look: LOOKS.snow, seed: 44, swing: 0.56, beat: 45, grade: 0.07, soft: 8, key: 3,
+    id: 'long-snow', sight: 'camp', name: 'Long snow', sub: 'Big slow flakes, deep drifts', look: LOOKS.snow, seed: 44, swing: 0.56, beat: 45, grade: 0.07, soft: 8, key: 3,
     phrases: [['glide', 90], ['powder', 100], ['rollers', 4], ['ice'], ['powder', 90], ['gap', 'L'], ['swell', 140], ['powder', 80], ['ice', { count: 2 }], ['rollers', 5], ['rest', 110], ['gap', 'L'], ['powder', 80], ['ice'], ['glaze', 110], ['gap', 'XL'], ['swell', 120], ['rollers', 3], ['glide', 90]],
   },
   {
-    id: 'whiteout', name: 'Whiteout', sub: 'A storm is coming up behind you', look: LOOKS.storm, seed: 52, swing: 0.58, beat: 43, grade: 0.068, soft: 7.5, key: 8, storm: { head: 110, speed: 25 },
-    phrases: [['glide', 110], ['ice'], ['gap', 'M'], ['swell', 120], ['rollers', 4], ['ice', { count: 2 }], ['gap', 'L'], ['glaze', 110], ['ice'], ['swell', 120], ['gap', 'M'], ['gap', 'M'], ['rollers', 4], ['ice'], ['gap', 'L'], ['powder', 70], ['glaze', 110], ['gap', 'XL'], ['glide', 100]],
+    id: 'whiteout', sight: 'mast', name: 'Whiteout', sub: 'A storm is coming up behind you', look: LOOKS.storm, seed: 52, swing: 0.58, beat: 43, grade: 0.068, soft: 7.5, key: 8, storm: { head: 110, speed: 25 },
+    phrases: [['glide', 110], ['ice'], ['gap', 'M'], ['swell', 120], ['rollers', 4], ['ice', { count: 2 }], ['gap', 'L'], ['glaze', 110], ['ice'], ['rest', 110], ['swell', 120], ['gap', 'M'], ['gap', 'M'], ['rollers', 4], ['ice'], ['gap', 'L'], ['powder', 70], ['glaze', 110], ['gap', 'XL'], ['glide', 100]],
   },
   {
-    id: 'solar-storm', name: 'Solar storm', sub: 'The whole sky is moving', look: LOOKS.solar, seed: 66, swing: 0.62, beat: 44, grade: 0.072, soft: 8, key: 1,
+    id: 'solar-storm', sight: 'observatory', name: 'Solar storm', sub: 'The whole sky is moving', look: LOOKS.solar, seed: 66, swing: 0.62, beat: 44, grade: 0.072, soft: 8, key: 1,
     phrases: [['rest', 110], ['swell', 140], ['gap', 'L'], ['rollers', 5], ['ice', { count: 2 }], ['gap', 'XL'], ['glaze', 120], ['ice'], ['ice'], ['swell', 130], ['gap', 'L'], ['gap', 'L'], ['rest', 130], ['rollers', 5], ['gap', 'XL'], ['powder', 70], ['swell', 130], ['glaze', 110], ['gap', 'XL'], ['rest', 130]],
   },
 ];
@@ -114,5 +114,5 @@ export function longNight(day) {
     else if (p === 'rollers') phrases.push([p, 3 + Math.floor(R() * 3)]);
     else phrases.push([p, 80 + Math.floor(R() * 60)]);
   }
-  return { id: 'long-night', name: 'The long night', sub: 'A new road every day, as far as you can go', look: { storm: LOOKS.storm.storm, ...look }, seed: 1000 + day, swing: 0.54, beat: 45, grade: 0.066, soft: 8, key: day % 12, storm: { head: 150, speed: 21, gain: 0.03 }, phrases, endless: true };
+  return { id: 'long-night', sight: pick(['ship', 'mast', 'camp', 'domes', 'observatory', 'lighthouse']), name: 'The long night', sub: 'A new road every day, as far as you can go', look: { storm: LOOKS.storm.storm, ...look }, seed: 1000 + day, swing: 0.54, beat: 45, grade: 0.066, soft: 8, key: day % 12, storm: { head: 150, speed: 21, gain: 0.03 }, phrases, endless: true };
 }

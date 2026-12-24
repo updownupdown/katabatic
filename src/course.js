@@ -208,6 +208,8 @@ function finish(def, c) {
     slope: x => (land(x + 0.6) - land(x - 0.6)) / 1.2,
     gapAt: x => c.gaps.find(g => x > g.lip && x < g.far),
     within: (list, x) => list.some(q => x > q[0] && x < q[1]),
+    // where the far-off sight comes into view: the quiet stretches, but not two close together
+    sightsAt: c.rests.filter((r, i) => i === 0 || r[0] - c.rests[i - 1][0] > 700).slice(0, 3),
     lights: [],
   };
   for (const x of c.kiteLights) {

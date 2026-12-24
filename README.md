@@ -24,7 +24,7 @@ Plain JavaScript modules and one 2D canvas. No framework, no build step for deve
 | `src/course.js` | Turns a list of phrases (glide, ice, gap, rollers…) into ground and wind that are written together |
 | `src/levels.js` | The crossings: colours, weather and phrases |
 | `src/sim.js` | The physics, with no drawing in it, plus the bots that test each crossing |
-| `src/view.js`, `sky.js`, `weather.js` | Drawing, and the camera that pulls back before a big jump |
+| `src/view.js`, `sky.js`, `weather.js`, `sights.js` | Drawing, and the camera that pulls back before a big jump |
 | `src/coach.js` | Lessons that wait for the moment they are needed |
 | `src/audio.js` | Wind, skis and music, made live with Web Audio |
 | `src/input.js`, `ui.js`, `main.js` | Thumbs, menus and the loop that ties it together |
@@ -37,6 +37,8 @@ npm test                 # bots ride every crossing
 npm run probe            # how bots of different skill get on
 npm install && npm run shots   # play the whole game in Node and save pictures
 ```
+
+Add `?stats` to the address to see frame times, `?auto` to watch a bot ride, and `?go=3` to start at the third crossing.
 
 Pushing to `main` runs the tests and publishes to GitHub Pages.
 

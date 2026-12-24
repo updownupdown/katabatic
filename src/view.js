@@ -3,9 +3,11 @@ import { clamp, lerp, ease, hash, smooth, mix, alpha, TAU } from './util.js';
 import { LINE } from './course.js';
 import { makeSky } from './sky.js';
 import { makeWeather } from './weather.js';
+import { drawSights } from './sights.js';
 
 export const CORAL = '#ff5a43', CREAM = '#ffe9cf', INK = '#04100f';
 const WIDE = 108;                 // metres across the screen on easy ground
+const LEVEL = 0.7;               // height of the ground line on screen, from the top
 const SKIER_AT = 0.25;           // where he stands, as a share of the width
 
 export const WINGS = {
@@ -26,7 +28,7 @@ export function makeView(sim, look, opt = {}) {
 
   v.wx = X => v.camX + (X - v.W * SKIER_AT) / v.k;
   v.px = x => v.W * SKIER_AT + (x - v.camX) * v.k;
-  v.py = y => v.H * 0.63 - (y - v.camY) * v.k;
+  v.py = y => v.H * LEVEL - (y - v.camY) * v.k;
 
   const say = (text, big) => { if (opt.quiet) return; words.length = 0; words.push({ text, t: 0, big }); };
   const puff = (n, vy, r = 1) => { for (let i = 0; i < n && dust.length < 110; i++) { const a = Math.random(), b = Math.random(); dust.push({ x: sim.x - 1 - a * 1.6, y: sim.y + 0.15, vx: sim.vx * (0.25 + 0.35 * b), vy: 0.8 + b * vy, l: 0.35 + a * 0.45, r }); } };
@@ -58,9 +60,9 @@ export function makeView(sim, look, opt = {}) {
     let want = WIDE + clamp((speed - 24) * 1.5, 0, 26), sure = 0;
     for (const g of course.gaps) {
       if (g.far + 30 < x) continue;
-      if (g.lip - x > 60 + speed * 3.4) break;
+      if (g.lip - x > 75 + speed * 4.4) break;
       // Have the whole jump on screen, landing included, well before the lip.
-      const need = (g.far + 26 - Math.min(x, g.lip)) / (1 - SKIER_AT) * 1.04, near = smooth(60 + speed * 3.4, 26 + speed * 1.5, g.lip - x);
+      const need = (g.far + 26 - Math.min(x, g.lip)) / (1 - SKIER_AT) * 1.04, near = smooth(75 + speed * 4.4, 30 + speed * 2.5, g.lip - x);
       const w = lerp(want, clamp(need, want, 206), near);
       if (w > want) { want = w; sure = near; }
     }
@@ -78,7 +80,7 @@ export function makeView(sim, look, opt = {}) {
     const pit = course.gapAt(sim.x) && high < -2 ? high * 0.55 : 0;
     const goal = lerp(ahead, course.even(sim.x), 0.5) + clamp(high, 0, 40) * 0.52 + pit;
     camY = lerp(camY, goal, ease(high > 0 ? 6 : 4, dt));
-    v.camX = sim.x; v.camY = camY + (v.H * 0.63 - v.H * 0.66) / v.k;
+    v.camX = sim.x; v.camY = camY + v.H * -0.02 / v.k;
     v.x0 = v.wx(-10); v.x1 = v.wx(v.W + 10);
   }
 
@@ -291,7 +293,8 @@ export function makeView(sim, look, opt = {}) {
       step(dt); camera(dt);
       const j = shake * shake * 7; v.camX += Math.sin(v.t * 57) * j / v.k; v.camY += Math.cos(v.t * 43) * j / v.k;
       sky.draw(c, dt, v.t, v.camX, sim.flow, opt.saver);
-      sky.ridges(c, v.camX, clamp((v.camY + course.def.fall * v.camX) * 1.4, -24, 40));
+      const lift = clamp((v.camY + course.def.fall * v.camX) * 1.4, -24, 40);
+      sky.ridges(c, v.camX, lift, () => drawSights(c, v, course, look, dt));
       weather.fog(c, v, 0); weather.streaks(c, v, dt, sim);
       ground(c); weather.ground(c, v, dt, sim); things(c); lights(c);
       wake(c);
