@@ -3,7 +3,7 @@ import { createCanvas } from './dom.mjs';
 import { writeFileSync, mkdirSync } from 'node:fs';
 export async function openGame({ w = 915, h = 412, dpr = 1.5, store = {}, search = '' } = {}) {
   const on = {}, listen = (n, f) => (on[n] ||= []).push(f), fire = (n, e) => (on[n] || []).forEach(f => f({ preventDefault() {}, timeStamp: clock, ...e }));
-  let clock = 0, raf = null;
+  let clock = 1, raf = null; performance.now = () => clock;
   const cv = createCanvas(10, 10); cv.style = {}; cv.addEventListener = listen; cv.setPointerCapture = () => {};
   globalThis.document = { createElement: () => createCanvas(1, 1), getElementById: id => (id === 'game' ? cv : {}), addEventListener: listen, body: { classList: { add() {} } }, documentElement: {}, hidden: false };
   Object.assign(globalThis, { location: { protocol: 'http:', search }, innerWidth: w, innerHeight: h, devicePixelRatio: dpr, addEventListener: listen, requestAnimationFrame: f => { raf = f; }, matchMedia: () => ({ matches: true }), history: { pushState() {} }, getComputedStyle: () => ({}), localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } } });

@@ -1,13 +1,13 @@
 // All sound is made here, live: wind, skis, and music that opens up with your flow.
 import { clamp, lerp } from './util.js';
+import { TUNES, VOICES } from './tunes.js';
 
 const hz = n => 440 * Math.pow(2, (n - 69) / 12);
-// Four soft chords, as steps from the key note, and the notes that sit well over all of them.
-const CHORDS = [[0, 7, 16, 23], [-3, 7, 12, 16], [-7, 9, 12, 16], [-5, 7, 14, 21]];
-const SCALE = [0, 2, 4, 7, 9];
 
 export function makeAudio() {
-  let c = null, out, beds = {}, pads = [], musicG, fxG, echo, noise, key = 45, bar = 0, beat = 0, next = 0, sound = true, music = true, level = 0, awake = false;
+  let c = null, out, beds = {}, pads = [], musicG, fxG, echo, noise, key = 45, bar = 0, beat = 0, next = 0, sound = true, music = true, level = 0, awake = false, tune = TUNES.dawn, meter = null, fear = 0, wet;
+  /** Sounds that pick notes from the scale: five safe ones over any chord. */
+  let SCALE = [0, 2, 4, 7, 9];
 
   const make = () => {
     const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (!AC) return;
@@ -17,7 +17,7 @@ export function makeAudio() {
       const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 3; out.connect(comp); comp.connect(c.destination);
       musicG = c.createGain(); musicG.gain.value = 0; musicG.connect(out); fxG = c.createGain(); fxG.gain.value = sound ? 1 : 0; fxG.connect(out);
       echo = c.createDelay(1); echo.delayTime.value = 0.36; const fb = c.createGain(), tone = c.createBiquadFilter(); fb.gain.value = 0.42; tone.type = 'lowpass'; tone.frequency.value = 1800;
-      echo.connect(tone); tone.connect(fb); fb.connect(echo); tone.connect(musicG);
+      wet = c.createGain(); wet.gain.value = 0.7; echo.connect(tone); tone.connect(fb); fb.connect(echo); tone.connect(wet); wet.connect(musicG);
       noise = c.createBuffer(1, c.sampleRate * 3, c.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       const bed = (type, f, q) => { const s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = noise; s.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; s.connect(b); b.connect(g); g.connect(fxG); s.start(0, Math.random() * 2); return { b, g }; };
       beds = { low: bed('lowpass', 300, 0.4), whistle: bed('bandpass', 700, 5), snow: bed('bandpass', 1900, 0.7) };
@@ -27,14 +27,20 @@ export function makeAudio() {
       chord(0, 0.05);
     } catch { c = null; }
   };
-  const chord = (i, glide) => { const t = c.currentTime; CHORDS[i % 4].forEach((n, j) => { const f = hz(key + n); for (const o of pads[j].o) o.frequency.setTargetAtTime(f, t, glide); }); };
+  const chord = (i, glide) => { const t = c.currentTime; tune.chords[i % 4].forEach((n, j) => { const f = hz(key + n); for (const o of pads[j].o) o.frequency.setTargetAtTime(f, t, glide); }); };
   const to = (p, v, s = 0.08) => p.setTargetAtTime(v, c.currentTime, s);
 
-  function pluck(note, v, when = 0, bright = 1) {
-    const t = Math.max(c.currentTime, when), o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), g2 = c.createGain(), f = hz(note);
-    o.type = 'sine'; o.frequency.value = f; o2.type = 'sine'; o2.frequency.value = f * 3.01; g2.gain.setValueAtTime(0.22 * bright, t); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.1);
-    o.connect(g); o2.connect(g2); g2.connect(g); g.connect(musicG); g.connect(echo); o.start(t); o2.start(t); o.stop(t + 1.15); o2.stop(t + 0.2);
+  /** One note of an instrument: a few pure tones that fade at their own pace. */
+  function pluck(note, v, when = 0, bright = 1, voice = 'glass') {
+    const V = VOICES[voice], t = Math.max(c.currentTime, when), f = hz(note), g = c.createGain(), long = V.parts[0][2]; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + V.start); g.gain.exponentialRampToValueAtTime(0.0001, t + V.start + long); g.connect(musicG); g.connect(echo);
+    let sway = null; if (V.wobble) { sway = c.createOscillator(); const d = c.createGain(); sway.frequency.value = V.wobble; d.gain.value = f * 0.006; sway.connect(d); sway.out = d; sway.start(t); sway.stop(t + long + 0.2); }
+    V.parts.forEach(([m, a, d], n) => { if (f * m > 7000) return; const o = c.createOscillator(), q = c.createGain(); o.frequency.value = f * m; q.gain.setValueAtTime(a * (n ? bright : 1), t); if (n) q.gain.exponentialRampToValueAtTime(0.0001, t + V.start + d); sway?.out.connect(o.frequency); o.connect(q); q.connect(g); o.start(t); o.stop(t + V.start + (n ? d : long) + 0.05); });
+  }
+  /** Soft drums, made of a falling tone and a breath of noise. */
+  function drum(kind, v, t) {
+    const g = c.createGain(); g.connect(musicG);
+    if (kind === 'low') { const o = c.createOscillator(); o.frequency.setValueAtTime(105, t); o.frequency.exponentialRampToValueAtTime(43, t + 0.11); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.26); o.connect(g); o.start(t); o.stop(t + 0.28); return; }
+    const s = c.createBufferSource(), b = c.createBiquadFilter(), d = kind === 'brush' ? 0.13 : 0.045; s.buffer = noise; b.type = 'bandpass'; b.frequency.value = kind === 'brush' ? 1900 : 7200; b.Q.value = 0.8; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); s.connect(b); b.connect(g); s.start(t, Math.random() * 2, d + 0.02);
   }
   function thud(f0, f1, dur, v) { const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g); g.connect(fxG); o.start(t); o.stop(t + dur + 0.02); }
   function hiss(f0, f1, dur, v, q = 1) { const t = c.currentTime, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = noise; b.type = 'bandpass'; b.Q.value = q; b.frequency.setValueAtTime(f0, t); b.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + dur * 0.25); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(b); b.connect(g); g.connect(fxG); s.start(t, Math.random() * 2, dur + 0.05); }
@@ -45,7 +51,10 @@ export function makeAudio() {
     wake() { if (!c) make(); if (c?.state === 'suspended') c.resume?.().catch?.(() => {}); awake = !!c; },
     sleep() { if (c?.state === 'running') c.suspend?.().catch?.(() => {}); },
     set(o) { sound = o.sound; music = o.music; if (c) { to(fxG.gain, sound ? 1 : 0); if (!music) to(musicG.gain, 0); } },
-    key(k) { key = 45 + (k % 12 > 6 ? k % 12 - 12 : k % 12); if (c) chord(bar, 0.4); },
+    /** Move to another place's music. */
+    key(k, name = 'dawn') { key = 45 + (k % 12 > 6 ? k % 12 - 12 : k % 12); tune = TUNES[name] || TUNES.dawn; SCALE = tune.scale.length > 5 ? [0, 1, 2, 4, 5].map(i => tune.scale[i]) : tune.scale; beat = 0; bar = -1; if (c) { chord(0, 0.6); pads.forEach((p, i) => p.o.forEach(o => { o.type = i ? tune.wave : 'triangle'; })); to(wet.gain, 0.35 + 0.8 * tune.air, 0.5); } },
+    /** For checks: how loud it is right now, in decibels. */
+    get loud() { if (!c) return ''; if (!meter) { meter = c.createAnalyser(); meter.fftSize = 2048; out.connect(meter); } const d = new Float32Array(2048); meter.getFloatTimeDomainData(d); let p = 0, s = 0; for (const x of d) { p = Math.max(p, Math.abs(x)); s += x * x; } return `${(10 * Math.log10(s / 2048 + 1e-9)).toFixed(0)} dB, peak ${(20 * Math.log10(p + 1e-5)).toFixed(0)}`; },
     /** Every frame: wind and ski noise follow the ride, the music follows the flow. */
     ride(sim, dt) {
       if (!awake || !c || c.state !== 'running') return;
@@ -57,22 +66,31 @@ export function makeAudio() {
       to(beds.whistle.g.gain, 0.004 + 0.05 * up * rush + 0.03 * clamp(sim.surge, 0, 1)); to(beds.whistle.b.frequency, 420 + 620 * up + 420 * pull, 0.1);
       const deep = on(sim.course.powder, sim.x), slick = on(sim.course.glaze, sim.x);
       to(beds.snow.g.gain, sim.ground ? 0.012 + v * 0.0042 * w + (deep ? 0.08 : 0) + sim.crouch * 0.03 + Math.max(0, -sim.lean) * 0.09 : 0, 0.03); to(beds.snow.b.frequency, (slick ? 3400 : deep ? 700 : 1300) + v * 32 * (0.5 + 0.5 * w));
-      this.score(1);
+      fear = lerp(fear, sim.chase && !sim.chase.out ? 1 : near > 0.4 ? 0.8 : 0, 1 - Math.exp(-dt * 1.5));
+      this.score(1, sim.boost || 0);
     },
     /** In menus: only a quiet pad. */
     idle(dt) { if (!awake || !c || c.state !== 'running') return; level = lerp(level, 0.12, 1 - Math.exp(-dt)); for (const b of ['low', 'whistle', 'snow']) to(beds[b].g.gain, b === 'low' ? 0.05 : 0, 0.3); this.score(0); },
-    score(playing) {
-      if (!music) return;
-      const L = level; to(musicG.gain, 0.55, 0.6);
-      pads.forEach((p, i) => to(p.g.gain, [0.075, 0.02, 0.016, 0.012][i] * clamp(0.5 + L * 2 - i * 0.38, i < 2 ? 0.35 : 0, 1.25), 0.7));
-      to(beds.pad.frequency, 320 + 1500 * L * L + 160 * L, 0.6);
-      // A slow pulse of eighth notes. It thickens as you settle into the ride.
-      const step = 60 / 80 / 2, now = c.currentTime; if (next < now - 0.3) next = now + 0.05;
+    /**
+     * Layers come in as you settle: the pad and its low note, then the broken chord, then a pulse, then the tune.
+     * Something coming down behind you brings the drums in at once and pulls the chords tight.
+     */
+    score(playing, boost = 0) {
+      if (!music) return; if (!playing) fear = 0;
+      const L = level, U = tune, tight = fear * playing; to(musicG.gain, 0.6, 0.6);
+      pads.forEach((p, i) => to(p.g.gain, [0.08, 0.02, 0.016, 0.012][i] * (U.wave === 'sine' ? [1, 4, 4, 4][i] : U.wave === 'triangle' ? [1, 2.6, 2.6, 2.6][i] : 1) * clamp(0.5 + L * 2 - i * 0.38, i < 2 ? 0.35 : 0, 1.25), 0.7));
+      to(beds.pad.frequency, (300 + 1500 * L * L * U.open + 160 * L) * (1 + 0.6 * tight), 0.6);
+      const step = 60 / U.bpm / 2 / (1 + 0.06 * tight), now = c.currentTime; if (next < now - 0.3) next = now + 0.05;
       while (next < now + 0.12) {
-        if (beat % 32 === 0) { bar++; chord(bar, 0.35); }
-        const ch = CHORDS[bar % 4], pat = [0, 2, 1, 3, 2, 1, 3, 2][beat % 8];
-        if (playing && L > 0.34 && (beat % 2 === 0 || L > 0.62)) pluck(key + 12 + ch[pat], 0.03 * clamp((L - 0.28) * 2, 0, 1) * (beat % 8 === 0 ? 1.4 : 1), next, 0.6);
-        if (playing && L > 0.8 && beat % 4 === 2) pluck(key + 36 + SCALE[(beat * 3 + bar) % 5], 0.012, next, 0.4);
+        const n = ((beat % 32) + 32) % 32; if (n % 16 === 0) { bar++; chord(bar, 0.35); }
+        const ch = U.chords[((bar % 4) + 4) % 4], a = U.arp[n % 8], swing = next + (n % 2 ? step * 0.04 : 0);
+        if (playing) {
+          if (a >= 0 && L > 0.3 && (n % 2 === 0 || L > 0.58)) pluck(key + 12 + ch[a], 0.034 * clamp((L - 0.24) * 2, 0, 1) * (n % 8 === 0 ? 1.4 : 1) * (0.85 + 0.3 * Math.random()), swing, 0.5 + 0.5 * L, U.voice);
+          const T = U.tune[(n >> 1) % 16]; if (n % 2 === 0 && T >= 0 && L > 0.72 && Math.floor(bar / 4) % 2 === 0) { const N = U.scale.length; pluck(key + 24 + U.scale[T % N] + 12 * Math.floor(T / N), 0.036 * clamp((L - 0.66) * 4, 0, 1), swing, 0.8, U.voice); }
+          if (n % 8 === 0 && L > 0.42) drum('low', (U.drum ? 0.15 : 0.07) * clamp((L - 0.36) * 3, 0, 1), next);
+          const kit = Math.max(U.drum * clamp((L - 0.55) * 3, 0, 1), tight * 2); if (kit > 0.05) { if (n % 8 === 4) drum('brush', 0.035 * Math.min(1, kit), swing); if (U.drum > 1 || tight > 0.3) drum('tick', 0.014 * Math.min(1, kit) * (n % 2 ? 0.6 : 1), swing); if (tight > 0.3 && n % 4 !== 2) drum('low', 0.17 * tight, next); }
+          if (boost > 0.5 && n % 4 === 2) pluck(key + 36 + SCALE[(n * 3 + bar + 40) % 5], 0.013 * boost, swing, 0.4);
+        }
         beat++; next += step;
       }
     },

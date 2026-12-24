@@ -13,7 +13,7 @@ import { MOVES, snowFor, showMove, makePractice } from './moves.js';
 import { makeRecorder, keepGhost, loadGhost } from './ghost.js';
 import { save, NIGHT_NEEDS, OPEN_ALL } from './save.js';
 
-export const VERSION = '0.9.0';
+export const VERSION = '0.10.0';
 const HELP = [0, 2.2, 5], STEP = 1 / 120;
 const FLOW_GOAL = 0.5;
 const FRESH = ['moves', 'ride', 'result'];   // screens whose landscape isn't the menu's
@@ -30,7 +30,7 @@ let W = 888, H = 400, css = 1, scale = 1, turned = false, inset = 0, resCap = 1.
 let screen = 'title', from = 'title', sim, view, bot, coach, def, result = null, resume = 1, paused = false, over = 0, forgot = false, best = '';
 let taped = null, trace = [], marks = [], hush = 0;   // the ride so far: for the ghost, and for the line on the result
 let move = 0, held = null;          // the guide's page, and the paused ride it was opened from
-let stale = false, last = 0, skip = false, frames = 0, seconds = 0;
+let stale = false, last = 0, touched = 0, frames = 0, seconds = 0;
 const day = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
 const cards = LEVELS.map(d => ({ def: d }));
 const night = { def: null };
@@ -45,7 +45,7 @@ function load(d, demo) {
   view.resize(W, H, scale); bot = demo ? makeBot(sim, { lag: 0.05, wob: 0.03, time: 0.02, miss: 0, blur: 1, flip: 1 }, 3) : null;
   coach = demo ? null : d.practice ? makePractice(MOVES.find(m => m.id === d.practice), sim, () => { save.d.moves[d.practice] = 1; save.put(); audio.react({ type: 'full' }); }) : makeCoach(sim, save.d.learned, () => save.put());
   if (!demo) { taped = d.id && !d.practice && !d.endless ? makeRecorder() : null; trace = []; marks = []; hush = 0; }
-  input.clear(); input.follow(() => sim.th); audio.key(d.key || 0);
+  input.clear(); input.follow(() => sim.th); audio.key(d.key || 0, d.look.name);
 }
 function start(d) { pilot = null; load(d, false); result = null; paused = false; resume = 0.25; over = 0; go('ride'); }
 /** The guide: the chosen move, ridden again and again. */
@@ -55,14 +55,14 @@ function show(i, cut) {
   if (cut && view.guide === course.def.look) view.recast(sim, o); else { view = makeView(sim, course.def.look, { ...o, kite: 'ember', saver: save.d.set.saver }); view.guide = course.def.look; view.resize(W, H, scale); }
 }
 function openMoves(i = move) { if (screen === 'ride' && paused && !def.practice) held = { def, sim, view, coach, over, taped, trace, marks }; go('moves'); show(i); ui.showRow(i, H); }
-function closeMoves() { if (held) { ({ def, sim, view, coach, over, taped, trace, marks } = held); held = null; bot = null; view.resize(W, H, scale); input.follow(() => sim.th); audio.key(def.key || 0); screen = 'ride'; paused = true; ui.enter(); } else { attract(); go('title'); } }
+function closeMoves() { if (held) { ({ def, sim, view, coach, over, taped, trace, marks } = held); held = null; bot = null; view.resize(W, H, scale); input.follow(() => sim.th); audio.key(def.key || 0, def.look.name); screen = 'ride'; paused = true; ui.enter(); } else { attract(); go('title'); } }
 function attract() { const open = LEVELS.filter((_, i) => isOpen(i)); load(open[Math.floor(Math.random() * open.length)], true); }
 const isOpen = i => OPEN_ALL || i === 0 || !!save.d.best[LEVELS[i - 1].id]?.flags[0];
 const done = () => LEVELS.filter(l => save.d.best[l.id]?.flags[0]).length;
 
 function go(to) {
   if (to !== 'ride' && screen === 'ride') { try { document.exitFullscreen?.().catch?.(() => {}); } catch { /* not full screen */ } }
-  if (to === 'crossings') refresh(); from = screen; screen = to; ui.enter(); forgot = false; swap();
+  if (to === 'crossings') refresh(); from = screen; screen = to; touched = performance.now(); ui.enter(); forgot = false; swap();
 }
 function refresh() {
   cards.forEach((c, i) => { const b = save.d.best[c.def.id]; c.open = isOpen(i); c.km ||= buildCourse(c.def).len; c.flags = b?.flags || []; c.finds = save.d.finds[c.def.id] || []; c.best = b?.t ? clockText(b.t) : ''; c.why = i ? `Finish ${LEVELS[i - 1].name} first` : ''; });
@@ -124,7 +124,7 @@ function act(id) {
   }
 }
 function ride(d) { full(); start(d); }
-function pause() { if (screen === 'ride' && !paused && !sim.done) { paused = true; input.clear(); ui.enter(); } }
+function pause() { if (screen === 'ride' && !paused && !sim.done) { paused = true; touched = performance.now(); input.clear(); ui.enter(); } }
 function apply() { const s = save.d.set; audio.set(s); input.set(s); fit(); }
 /** Full screen hides the browser's bars where the phone allows it. */
 function full() {
@@ -140,15 +140,17 @@ const BUZZ = { pop: 8, silk: 14, heavy: 35, loop: 22, smash: 30, crash: 65, clip
 function frame(now) {
   requestAnimationFrame(frame);
   if (document.hidden) { last = now; return; }
-  const menu = (screen !== 'ride' || paused) && screen !== 'moves';
-  if (save.d.set.saver || menu) { skip = !skip; if (skip) return; }
-  const el = clamp((now - last) / 1000, 0.001, 0.1); last = now;
+  const menu = (screen !== 'ride' || paused) && screen !== 'moves', still = now - touched > 2500;
+  // Draw only as often as it matters: a paused ride hardly at all, a page nobody is touching now and then, menus and the battery saver at thirty a second.
+  const rate = paused && still ? 6 : menu && now - touched > 25000 ? 12 : save.d.set.saver || menu ? 30 : 0;
+  if (rate && now > last && now - last < 1000 / rate - 5) return;
+  const el = clamp((now - last) / 1000, 0.001, rate && rate < 30 ? 0.2 : 0.1); last = now;
   if (!menu) { frames++; seconds += el; watchSpeed(el); }
   const t0 = performance.now(); tick(el); cost = lerp(cost, performance.now() - t0, 0.05);
   if (stats) showStats();
 }
 function showStats() {
-  const w = navigator.serviceWorker, line = `${VERSION}  ${(seconds ? frames / seconds : 0).toFixed(1)} fps  ${cost.toFixed(1)} ms work  ${cv.width}x${cv.height}  cap ${resCap}  offline copy ${w?.controller ? 'ready' : 'not yet'}  sound ${audio.state}  ${lastError}`;
+  const w = navigator.serviceWorker, line = `${VERSION}  ${(seconds ? frames / seconds : 0).toFixed(1)} fps  ${cost.toFixed(1)} ms work  ${cv.width}x${cv.height}  cap ${resCap}  offline copy ${w?.controller ? 'ready' : 'not yet'}  sound ${audio.state} ${audio.loud}  ${lastError}`;
   cx.fillStyle = '#000a'; cx.fillRect(0, H - 18, W, 18); cx.fillStyle = '#fff'; cx.font = '12px system-ui'; cx.textAlign = 'left'; cx.fillText(line, 34, H - 5);
 }
 /** If the phone can't keep up, draw fewer pixels. Judged over a second and a half at a time. */
@@ -179,7 +181,7 @@ function tick(el) {
   const s = { flags: save.flags(), set: save.d.set, kite: save.d.kite, version: `Katabatic ${VERSION}`, forgot, cards: [...cards, night], scale: Math.min(scale, 2), budget: 1, name: def?.name, next: LEVELS[nextUp()].name, move, held: !!held, known: save.d.moves, finds: save.d.finds, show: bot?.ctl, practice: !!def?.practice, now: now2(), left: !def || def.practice ? null : def.endless ? `${Math.floor(sim.x)} m so far` : `${Math.max(0, sim.course.len - sim.x) < 950 ? Math.round(Math.max(0, sim.course.len - sim.x) / 10) * 10 + ' m' : (Math.max(0, sim.course.len - sim.x) / 1000).toFixed(1) + ' km'} to go` };
   if (screen === 'ride') {
     if (paused) ui.pause(cx, W, H, el, s);
-    else { ui.touches(cx, input, view.look.hud); if (!sim.done) { ui.hud(cx, W, H, sim, { show: clamp(sim.t * 0.7, 0, 1), ghost: view.ghostAt(sim.t) }); if (coach) ui.coach(cx, W, H, coach, sim.t + now2(), save.d.set.swap); } }
+    else { ui.touches(cx, input, view.look.hud); if (coach && !def.practice && !save.d.learned.jump) ui.zones(cx, W, H, input, sim.t, save.d.set.swap, coach, view.look.hud); if (!sim.done) { ui.hud(cx, W, H, sim, { show: clamp(sim.t * 0.7, 0, 1), ghost: view.ghostAt(sim.t) }); if (coach) ui.coach(cx, W, H, coach, sim.t + now2(), save.d.set.swap); } }
   } else ui[screen](cx, W, H, el, screen === 'result' ? result : s);
 }
 let real = 0; const now2 = () => (real += 0.016);
@@ -213,15 +215,15 @@ const local = e => (turned ? [e.clientY / css, (innerWidth - e.clientX) / css] :
 // ---- touch, mouse and keys
 let moveAt = 0;
 cv.addEventListener('pointerdown', e => {
-  e.preventDefault(); audio.wake(); try { cv.setPointerCapture(e.pointerId); } catch { /* fine */ }
+  touched = performance.now(); e.preventDefault(); audio.wake(); try { cv.setPointerCapture(e.pointerId); } catch { /* fine */ }
   const [x, y] = local(e), hit = ui.down(x, y, e.pointerId); moveAt = e.timeStamp;
   if (screen === 'ride' && !paused && hit !== 'pause') { ui.up(e.pointerId); input.down(e.pointerId, x, y, W); }
 });
-cv.addEventListener('pointermove', e => { const [x, y] = local(e); if (screen === 'ride' && !paused) input.move(e.pointerId, x, y); else { ui.move(x, y, e.pointerId, (e.timeStamp - moveAt) / 1000); moveAt = e.timeStamp; } });
+cv.addEventListener('pointermove', e => { touched = performance.now(); const [x, y] = local(e); if (screen === 'ride' && !paused) input.move(e.pointerId, x, y); else { ui.move(x, y, e.pointerId, (e.timeStamp - moveAt) / 1000); moveAt = e.timeStamp; } });
 for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => { input.up(e.pointerId); const id = ui.up(e.pointerId); if (n === 'pointerup') act(id); });
 for (const n of ['contextmenu', 'selectstart', 'gesturestart', 'touchstart', 'touchmove']) document.addEventListener(n, e => e.preventDefault(), { passive: false });
 addEventListener('keydown', e => {
-  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; audio.wake();
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; touched = performance.now(); audio.wake();
   if (k === 'Escape') { if (screen === 'ride') paused ? act('resume') : pause(); else act('back'); return; }
   if (k === 'Enter') { act(screen === 'title' ? 'play' : screen === 'ride' && paused ? 'resume' : screen === 'result' ? (result.next ? 'next' : 'again') : ''); return; }
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'a', 'd', 's'].includes(k)) { e.preventDefault(); input.key(k, true); }

@@ -161,11 +161,11 @@ export function makeSky(look) {
     shower(sec) { showerT = sec; starIn = 0; },
     resize(w, h, scale) { paintStill(w, h, Math.min(scale, 2)); },
     /** flow lifts the lights from their resting level to their full strength. */
-    draw(c, dt, t, camX, flow, quiet) {
+    draw(c, dt, t, camX, flow, quiet, low = H) {
       aur.surge = Math.max(0, aur.surge - dt / 5);
       const goal = clamp(lerp(A.base, A.full, flow), 0, 1.1) + 0.35 * A.full * Math.min(1, aur.surge * 2);
       aur.level = lerp(aur.level, goal, 1 - Math.exp(-dt * 0.9));
-      c.drawImage(still, 0, 0, W, H);
+      { const f = clamp(low / H, 0.05, 1); c.drawImage(still, 0, 0, still.width, still.height * f, 0, 0, W, H * f); }   // no need to paint sky the ice will cover
       // Where there are no northern lights, flow warms the sun or the moon instead.
       glow = lerp(glow, clamp(flow * 0.9 - 0.12, 0, 0.8) + 0.4 * Math.min(1, aur.surge * 2), 1 - Math.exp(-dt * 0.9));
       if (halo && glow > 0.02) { const { x, y, r } = look.bloom, R = r * (0.8 + 0.35 * glow); c.globalAlpha = Math.min(1, glow); c.drawImage(halo, x * W - R * 1.4, y * H - R, R * 2.8, R * 2); c.globalAlpha = 1; }

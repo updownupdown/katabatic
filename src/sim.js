@@ -79,7 +79,7 @@ export function makeSim(course, opt = {}) {
     if (s.lost > 0) return fallen(dt);
     s.t += dt;
     if (s.streak && (s.linkT -= dt) < 0) { s.streak--; s.linkT = 3; }
-    s.boost = lerp(s.boost, Math.min(1, s.streak / 6), ease(1.6, dt)); K.pull = BASE.pull * (1 + 0.17 * s.boost); K.lift = BASE.lift * (1 + 0.1 * s.boost); { const b = Math.min(1, s.streak / 6); soon.pull = BASE.pull * (1 + 0.17 * b); soon.lift = BASE.lift * (1 + 0.1 * b); }
+    s.boost = lerp(s.boost, Math.min(1, s.streak / 6), ease(1.6, dt)); K.pull = BASE.pull * (1 + 0.17 * s.boost); K.lift = BASE.lift * (1 + 0.1 * s.boost); { const b = Math.min(1, s.streak / 6); soon.pull = BASE.pull * (1 + 0.17 * b) * (0.97 + 0.08 * s.flow); soon.lift = BASE.lift * (1 + 0.1 * b); }
     while (momentI < course.moments.length && s.x > course.moments[momentI].x) { const m = course.moments[momentI++]; if (m.title) say('moment', m); }
     chased(dt);
     // ---- kite: goes where the thumb puts it
@@ -191,7 +191,8 @@ export function makeSim(course, opt = {}) {
 
   function touch(D, m, g) {
     const a = Math.atan(m), ca = Math.cos(a), sa = Math.sin(a), hit = hitSpeed(s.vx, s.vy, m) * (was ? 0.86 : 1), off = Math.abs(wrapAngle(a - s.pitch)), far = s.x - s.jumpX, air = s.air;
-    let v = s.vx * ca + s.vy * sa; s.ground = true; s.deck = D; s.load = 0; s.aim = null; if (air > 0.5) { s.longest = Math.max(s.longest, far); s.topAir = Math.max(s.topAir, air); }
+    // A clean landing against a slope costs speed, but knees and edges save some of it.
+    let v = s.vx * ca + s.vy * sa; if (off < 0.68) v = Math.max(v, 0.62 * speed()); s.ground = true; s.deck = D; s.load = 0; s.aim = null; if (air > 0.5) { s.longest = Math.max(s.longest, far); s.topAir = Math.max(s.topAir, air); }
     const n = Math.floor((Math.abs(s.turned) + 0.9) / TAU), put = q => { v = Math.max(6, q); s.vx = v * ca; s.vy = v * sa; };
     if (air > 0.35 && (off > 1.2 || hit > 28)) { put(v); return crash(off > 1.2 ? 'tumble' : 'hard'); }
     if (g && ledge !== g) { ledge = g; s.ledges++; const deep = g.shelves.length - 1 - g.shelves.filter(q => q <= s.x + 0.1).length + 1; put(Math.max(9, v)); s.scrub = v * (0.3 + 0.13 * deep); gain(-0.12 - 0.08 * deep); stumble(); say('ledge', deep); return; }

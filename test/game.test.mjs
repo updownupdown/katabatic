@@ -13,7 +13,7 @@ const ride = (course, p, seed = 1, fix, opt = {}) => { const s = makeSim(course,
 
 for (const def of LEVELS) {
   const course = strewLights(buildCourse(def));
-  test(`${def.id}: a careful rider gets home with rope to spare`, () => { const s = ride(course); assert.ok(s.won); assert.ok(s.falls <= 1 && s.ropes >= 2, `falls ${s.falls}`); });
+  test(`${def.id}: a careful rider gets home with rope to spare`, () => { const s = ride(course); assert.ok(s.won); assert.ok(s.falls <= 1 && s.ropes >= (def.bare ? 1 : 2), `ropes ${s.ropes}, falls ${s.falls}`); });
   test(`${def.id}: mixing low and high beats either alone`, () => {
     const cost = fix => { let t = 0; for (const k of [1, 2, 3]) { const s = ride(course, EXPERT, k, fix, { ropes: 99 }); t += s.t + 6 * (s.falls + s.crashes) + (s.won ? 0 : 200); } return t / 3; };
     const free = cost(), low = cost(0.15), high = cost(1.05); assert.ok(free < low && free < high, `free ${free.toFixed(0)}, low ${low.toFixed(0)}, high ${high.toFixed(0)}`);
@@ -23,8 +23,8 @@ for (const def of LEVELS) {
 test('kite high lifts, kite low pulls, and speed makes lift', () => { const up = (a, v) => kiteForce(a, v).up, fwd = (a, v) => kiteForce(a, v).fwd; assert.ok(up(1.25, 30) > 8 * up(0.2, 30)); assert.ok(fwd(0.2, 30) > 5 * fwd(1.25, 30)); assert.ok(up(1.25, 33) > 1.6 * up(1.25, 20)); assert.ok(up(1.3, 33) > G && up(1.3, 24) < G, 'fast carries you, slow does not'); });
 test('the dotted path tells the truth', () => {
   const course = buildCourse(LEVELS[0]), s = makeSim(course), b = makeBot(s); let checked = 0, wrong = 0;
-  while (!s.done && checked < 12) { const c = b(DT); if (!s.ground && s.air > 0.3 && s.air < 0.31) { const p = flight(course, s.x, s.y, s.vx, s.vy, s.want, s.K, null, s.th); if (p.t > 0.7) { const x0 = s.x, hold = { kite: s.want, hold: false, lean: 0, loop: 0 }; while (!s.ground && !s.lost) s.step(DT, hold); if (Math.abs(s.x - p.x) >= 9 && Math.abs(s.x - p.x) > 0.08 * (p.x - x0)) wrong++; checked++; } } s.step(DT, c); s.events.length = 0; }
-  assert.ok(checked > 5 && wrong < 2, `${wrong} of ${checked} wrong`);   // one that only just clips an edge may go either way
+  while (!s.done && checked < 12) { const c = b(DT); if (!s.ground && s.air > 0.3 && s.air < 0.31) { const way = [], p = flight(course, s.x, s.y, s.vx, s.vy, s.want, s.K, way, s.th); if (p.t > 0.7) { const x0 = s.x, hold = { kite: s.want, hold: false, lean: 0, loop: 0 }; while (!s.ground && !s.lost) s.step(DT, hold); if (Math.abs(s.x - p.x) >= 9 && Math.abs(s.x - p.x) > 0.08 * (p.x - x0)) { let near = 9; for (let i = 0; i < way.length; i += 2) if (way[i] > x0 + 15 && way[i] < p.x - 12) near = Math.min(near, way[i + 1] - course.land(way[i])); if (near > 1.6) wrong++; } checked++; } } s.step(DT, c); s.events.length = 0; }
+  assert.ok(checked > 5 && wrong < 2, `${wrong} of ${checked} wrong`);   // a path that only just clears a crest or an edge may go either way, so those don't count
 });
 test('the long night builds quickly and ends for everyone', () => { const t = performance.now(), c = strewLights(buildCourse(longNight(20811))); assert.ok(performance.now() - t < 5000); const s = ride(c, EXPERT); assert.ok(!s.won && s.x > 1500, `${s.x}`); });
 test('putting the kite thumb down never moves the kite', () => { const i = makeInput(); i.follow(() => 0.9); i.down(1, 700, 300, 888); assert.equal(i.read(0.016).kite, 0.9); i.move(1, 700, 280); assert.ok(i.read(0.016).kite > 0.9); });

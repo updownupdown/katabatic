@@ -37,7 +37,7 @@ Plain JavaScript modules and one 2D canvas. No framework, no build step for deve
 | `src/ghost.js` | Your fastest ride, kept to race against |
 | `src/moves.js` | The guide: every move, shown by the real physics, with snow to practise it on |
 | `src/coach.js` | Lessons that wait for the moment they are needed |
-| `src/audio.js` | Wind, skis and music, made live with Web Audio |
+| `src/audio.js`, `tunes.js` | Wind, skis and the music of each place, made live with Web Audio |
 | `src/icons.js` | One set of line icons for the menus, the medals and the finds |
 | `src/input.js`, `ui.js`, `main.js` | Thumbs, menus and the loop that ties it together |
 

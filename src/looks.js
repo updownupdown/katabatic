@@ -67,3 +67,5 @@ export const LOOKS = {
     aurora: { base: 0.5, full: 1.12, height: 1.25, fringe: '#ffd0f0', colours: [['#ffd8c4', '#f0483c', '#a82470'], ['#d8ffd0', '#44d08c', '#c03a5a'], ['#ffc8e4', '#d83a98', '#5a3ae0'], ['#ffe4c0', '#ec7a48', '#b02a7a']] }, weather: { streaks: 0.5, motes: 0.4 },
   },
 };
+
+for (const k in LOOKS) LOOKS[k].name = k;

@@ -24,7 +24,7 @@ const relicHow = (d, j) => d.phrases.filter(p => p[0] === 'relic')[j]?.[1];
 
 export function makeUI() {
   let hits = [], pressed = null, owner = null, box0 = null, drag = null, moved = 0, fade = 0, edge = 0, inset = 30, tone = '#10242c', ink = '#040c10', deep = '#10242c', tallest = null, pale = false;
-  const slides = {};             // each scrolling list keeps its own place
+  const zoneA = {}, slides = {};             // each scrolling list keeps its own place
 
   const text = (c, s, x, y, font, col = CREAM, align = 'left') => { c.font = font; c.fillStyle = col; c.textAlign = align; c.textBaseline = 'alphabetic'; c.fillText(s, x, y); };
   const box = (c, x, y, w, h, r, col) => { c.fillStyle = col; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); };
@@ -244,6 +244,15 @@ export function makeUI() {
       if (k.left) spot(k.left, W * (swap ? 0.88 : 0.12)); if (k.right) spot(k.right, W * (swap ? 0.12 : 0.88));
     },
 
+    /** On the very first rides: where each thumb goes. Each side fades once that thumb is down. */
+    zones(c, W, H, input, t, swap, k, T = CREAM) {
+      const a = clamp(t * 1.2, 0, 1) * clamp(9 - t, 0, 1); if (a <= 0) return; const y = H * 0.68;
+      for (const [Q, x, name, up, busy] of [[input.R, W * (swap ? 0.12 : 0.88), 'Kite', true, k.right], [input.L, W * (swap ? 0.88 : 0.12), 'Skis', false, k.left]]) {
+        zoneA[name] = lerp(zoneA[name] ?? 1, Q.on ? 0 : 1, 0.12); const q = a * zoneA[name]; if (q < 0.02) continue; if (busy) { c.globalAlpha = q; const w = 58; box(c, x - w / 2, y - 104, w, 26, 13, alpha(ink, 0.55)); text(c, name, x, y - 86, BOLD, CREAM, 'center'); c.globalAlpha = 1; continue; }
+        c.globalAlpha = 0.5 * q; c.fillStyle = ink; c.beginPath(); c.arc(x, y, 58, 0, TAU); c.fill(); T = CREAM; c.globalAlpha = 0.6 * q; c.strokeStyle = T; c.lineWidth = 2; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.arc(x, y, 26, 0, TAU); c.stroke();
+        c.beginPath(); for (const s of [-1, 1]) { const o = 40 * s, h = 6 * s; if (up) { c.moveTo(x - 7, y + o); c.lineTo(x, y + o + h); c.lineTo(x + 7, y + o); } else { c.moveTo(x + o, y - 7); c.lineTo(x + o + h, y); c.lineTo(x + o, y + 7); } } c.stroke(); c.globalAlpha = 0.9 * q; text(c, name, x, y + 5, BOLD, T, 'center'); c.globalAlpha = 1;
+      }
+    },
     touches(c, input, T = CREAM) {
       for (const Q of [input.L, input.R]) if (Q.on) { c.fillStyle = T; c.strokeStyle = T; c.lineWidth = 1.4; c.globalAlpha = 0.1; c.beginPath(); c.arc(Q.x, Q.y, 32, 0, TAU); c.fill(); c.globalAlpha = 0.24; c.stroke(); c.globalAlpha = 1; }
     },

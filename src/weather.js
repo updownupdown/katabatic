@@ -82,7 +82,7 @@ export function makeWeather(look) {
           g.addColorStop(0, alpha(look.fog, 0.34)); g.addColorStop(0.55, alpha(look.fog, 0.2)); g.addColorStop(1, alpha(look.fog, 0)); x.fillStyle = g; x.fillRect(X - r, y - r, r * 2, r * 2);
         }
       }
-      const { W, H, k } = v, n = 4;
+      const { W, H, k } = v, n = depth ? 2 : 3;
       for (let i = 0; i < n; i++) {
         const par = depth ? 0.8 + i * 0.22 : 0.12 + i * 0.09, wd = W * (0.75 + hash(i + depth * 5) * 0.5), tot = W + wd;
         const x = (((hash(i * 9 + depth) * tot + v.t * 9 * (i + 1) - v.camX * k * par) % tot) + tot) % tot - wd;

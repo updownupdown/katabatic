@@ -394,7 +394,7 @@ export function makeView(sim, look, opt = {}) {
     draw(c, dt) {
       step(dt); camera(dt);
       const j = shake * shake * 7; v.camX += Math.sin(v.t * 57) * j / v.k; v.camY += Math.cos(v.t * 43) * j / v.k;
-      sky.draw(c, dt, v.t, v.camX, sim.flow, opt.saver);
+      let low = 0; for (let i = 0; i <= 12; i++) { const x = lerp(v.x0, v.x1, i / 12), g = course.gapAt(x); low = Math.max(low, v.py(g ? Math.min(g.top, g.y) : land(x))); } sky.draw(c, dt, v.t, v.camX, sim.flow, opt.saver, drama.lost(sim) > v.x0 ? v.H : low + 40);
       const lift = clamp((v.camY + course.def.fall * v.camX) * 1.4, -24, 40);
       sky.ridges(c, v.camX, lift, () => drawSights(c, v, course, look, dt));
       weather.fog(c, v, 0); weather.streaks(c, v, dt, sim);
