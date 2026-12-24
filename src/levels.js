@@ -76,27 +76,27 @@ export const LEVELS = [
     phrases: [['glide', 80], ['gap', 'S'], ['thinice', 56], ['hills', 2], ['arch'], ['gap', 'M'], ['rest', 90], ['glaze', 90], ['ice', { count: 2 }], ['bridge', 80], ['thinice', 64], ['gap', 'M'], ['rest', 90], ['drop', 16], ['gap', 'S'], ['ice', { flat: true }], ['gap', 'L'], ['glide', 70]],
   },
   {
-    id: 'green-road', sight: 'ship', name: 'The green road', sub: 'Northern lights from edge to edge', look: LOOKS.green, seed: 15, grade: 0.06, key: 2,
-    phrases: [['glide', 70], ['hills', 2], ['gap', 'M'], ['gap', 'M'], ['bridge', 90], ['ice'], ['rest', 100], ['slots', 3], ['drop', 18], ['arch'], ['gap', 'L'], ['rest', 90], ['hills', 3], ['thinice', 60], ['ice', { count: 2 }], ['gap', 'M'], ['glaze', 90], ['gap', 'L'], ['rest', 90]],
+    id: 'green-road', wide: 2, sight: 'ship', name: 'The green road', sub: 'Northern lights from edge to edge', look: LOOKS.green, seed: 15, grade: 0.06, key: 2,
+    phrases: [['glide', 70], ['hills', 2], ['gap', 'M'], ['gap', 'M'], ['bridge', 90], ['ice'], ['rest', 100], ['slots', 3], ['drop', 18], ['arch'], ['gap', 'L'], ['rest', 90], ['hills', 3], ['thinice', 60], ['ice', { count: 2 }], ['gap', 'M'], ['glaze', 90], ['gap', 'L'], ['slots', 3], ['bridge', 80], ['gap', 'M'], ['rest', 90]],
   },
   {
-    id: 'spindrift', sight: 'turbines', name: 'Spindrift', sub: 'Snow running over the ground, big hills', look: LOOKS.steel, seed: 23, grade: 0.062, key: 7,
-    phrases: [['glide', 70], ['hills', 3, { size: 12 }], ['powder', 80], ['gap', 'M'], ['ice', { flat: true }], ['bridge', 80], ['drop', 18], ['rest', 90], ['hills', 2, { size: 13, wide: 104 }], ['slots', 3], ['arch'], ['gap', 'L'], ['powder', 70], ['rest', 80], ['gap', 'M'], ['ice', { count: 2 }], ['gap', 'L'], ['drop', 20], ['glide', 60]],
+    id: 'spindrift', wide: 4, sight: 'turbines', name: 'Spindrift', sub: 'Snow running over the ground, big hills', look: LOOKS.steel, seed: 23, grade: 0.062, key: 7,
+    phrases: [['glide', 70], ['hills', 3, { size: 13 }], ['gap', 'M'], ['powder', 80], ['gap', 'M'], ['ice', { flat: true }], ['bridge', 80], ['drop', 18], ['rest', 90], ['hills', 2, { size: 13, wide: 104 }], ['slots', 3], ['arch'], ['gap', 'L'], ['powder', 70], ['rest', 80], ['gap', 'M'], ['ice', { count: 2 }], ['gap', 'L'], ['drop', 20], ['glide', 60]],
   },
   {
-    id: 'sea-smoke', sight: 'lighthouse', name: 'Sea smoke', sub: 'Broken ice in the fog', look: LOOKS.smoke, seed: 37, grade: 0.058, key: 10,
-    phrases: [['rest', 90], ['gap', 'M'], ['thinice', 64], ['slots', 3], ['glide', 60], ['arch'], ['bridge', 90], ['gap', 'L'], ['rest', 90], ['thinice', 72], ['hills', 2], ['gap', 'M'], ['gap', 'M'], ['rest', 90], ['slots', 4], ['arch'], ['thinice', 64], ['gap', 'L'], ['glide', 60]],
+    id: 'sea-smoke', wide: 5, sight: 'lighthouse', name: 'Sea smoke', sub: 'Broken ice in the fog', look: LOOKS.smoke, seed: 37, grade: 0.058, key: 10,
+    phrases: [['rest', 90], ['gap', 'M'], ['thinice', 64], ['slots', 4], ['gap', 'M'], ['arch'], ['bridge', 90], ['gap', 'L'], ['rest', 90], ['thinice', 72], ['hills', 2], ['gap', 'M'], ['gap', 'L'], ['rest', 90], ['slots', 4], ['arch'], ['thinice', 64], ['gap', 'L'], ['glide', 60]],
   },
   {
     id: 'long-snow', hard: true, sight: 'camp', name: 'Long snow', sub: 'Big slow flakes, deep drifts', look: LOOKS.snow, seed: 44, grade: 0.066, key: 3,
     phrases: [['glide', 70], ['powder', 90], ['hills', 2, { size: 13 }], ['ice'], ['drop', 20], ['powder', 70], ['gap', 'L'], ['bridge', 90], ['rest', 90], ['powder', 80], ['ice', { flat: true, count: 2 }], ['hills', 3, { size: 12 }], ['arch'], ['gap', 'L'], ['rest', 90], ['glaze', 100], ['gap', 'XL'], ['drop', 18], ['gap', 'M'], ['glide', 60]],
   },
   {
-    id: 'whiteout', hard: true, sight: 'mast', name: 'Whiteout', sub: 'A storm is coming up behind you', look: LOOKS.storm, seed: 52, grade: 0.064, key: 8, storm: { head: 120, speed: 22 },
+    id: 'whiteout', wide: 1, hard: true, sight: 'mast', name: 'Whiteout', sub: 'A storm is coming up behind you', look: LOOKS.storm, seed: 52, grade: 0.064, key: 8, storm: { head: 130, speed: 25 },
     phrases: [['glide', 90], ['gap', 'M'], ['arch'], ['hills', 2], ['ice', { count: 2 }], ['bridge', 80], ['gap', 'L'], ['rest', 90], ['slots', 3], ['glaze', 90], ['ice', { flat: true }], ['drop', 18], ['gap', 'M'], ['arch'], ['gap', 'L'], ['rest', 80], ['hills', 3], ['thinice', 64], ['bridge', 80], ['gap', 'XL'], ['glide', 70]],
   },
   {
-    id: 'solar-storm', hard: true, sight: 'observatory', name: 'Solar storm', sub: 'The whole sky is moving', look: LOOKS.solar, seed: 66, grade: 0.068, key: 1,
+    id: 'solar-storm', wide: 2, hard: true, sight: 'observatory', name: 'Solar storm', sub: 'The whole sky is moving', look: LOOKS.solar, seed: 66, grade: 0.068, key: 1,
     phrases: [['rest', 90], ['hills', 2, { size: 13 }], ['gap', 'L'], ['bridge', 90], ['slots', 4], ['drop', 22], ['gap', 'XL'], ['rest', 90], ['arch'], ['thinice', 72], ['ice', { flat: true, count: 2 }], ['gap', 'L'], ['hills', 3, { size: 14, wide: 104 }], ['rest', 90], ['glaze', 100], ['gap', 'XL'], ['arch'], ['bridge', 80], ['gap', 'L'], ['drop', 22], ['gap', 'XL'], ['rest', 100]],
   },
 ];
@@ -114,5 +114,5 @@ export function longNight(day) {
     else if (p === 'hills' || p === 'rollers' || p === 'slots') phrases.push([p, 2 + Math.floor(R() * 2) + (p === 'hills' ? 0 : 1)]);
     else if (p === 'drop') phrases.push([p, 13 + R() * 9]); else if (p === 'arch') phrases.push([p]); else phrases.push([p, 60 + Math.floor(R() * 40)]);
   }
-  return { id: 'long-night', sight: pick(['ship', 'mast', 'camp', 'domes', 'observatory', 'lighthouse']), name: 'The long night', sub: 'A new road every day, as far as you can go', look: { storm: LOOKS.storm.storm, ...look }, seed: 1000 + day, grade: 0.062, key: day % 12, storm: { head: 150, speed: 19, gain: 0.025 }, phrases, endless: true };
+  return { id: 'long-night', sight: pick(['ship', 'mast', 'camp', 'domes', 'observatory', 'lighthouse']), name: 'The long night', sub: 'A new road every day, as far as you can go', look: { storm: LOOKS.storm.storm, ...look }, seed: 1000 + day, grade: 0.062, key: day % 12, storm: { head: 160, speed: 20, gain: 0.06 }, phrases, endless: true };
 }

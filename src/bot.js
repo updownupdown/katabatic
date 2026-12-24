@@ -20,14 +20,14 @@ export function makeBot(sim, p = PERFECT, seed = 1) {
       const big = lip && (lip.kind === 'deck' ? over : lip.kind === 'hill' || lip.size === 'M' || lip.size === 'L' || lip.size === 'XL' || lip.flat);
       if (course.within(course.powder, x + 2)) out.th = 0.85;
       for (const q of course.thin) if (x > q.x0 - 6 && x < q.x1) out.th = v > 28 - q.crack * 8 ? 0.15 : 1.15;
-      if (lip && !skip && d < v * start + 2 && !(lip.kind === 'deck' && !over) && !(lip.kind === 'drop')) { out.hold = d > v * rel + 0.4; out.lean = lip.size === 'L' || lip.size === 'XL' || lip.flat ? (d < v * 0.45 ? -0.8 : 0) : 0; if (d < v * 0.2 && big) out.th = lip.size === 'M' ? 0.7 : 0.95; }
+      if (lip && !skip && d < v * start + 2 && !(lip.kind === 'deck' && !over) && !(lip.kind === 'drop')) { out.hold = d > v * rel + 0.4; out.lean = lip.size === 'L' || lip.size === 'XL' ? (d < v * 0.3 ? -0.7 : 0) : 0; if (d < v * 0.22 && big) out.th = lip.size === 'M' ? 0.95 : 1.25; }
       else { if (!tuck && s < -0.13 && course.slope(x + v * 0.8) < -0.1 && d > v * 2) tuck = true; if (tuck && (course.slope(x + v * 0.12) > -0.07 || d < v)) tuck = false; if (tuck && !course.within(course.powder, x + 10)) { out.hold = true; out.lean = 0.9; } }
       if (below && deck.x0 - x < 50) out.th = 0.15;
     } else {
       let best = -1e9, plan = null;
       for (const a of TH) {
         if (below && deck.x0 - x < 44 && a > 0.4) continue;
-        const f = flight(course, x, sim.y, sim.vx, sim.vy, a, sim.K, null, 6, p.slow ? 1 / 15 : 1 / 24);
+        const f = flight(course, x, sim.y, sim.vx, sim.vy, a, sim.K, null, sim.th, 6, p.slow ? 1 / 15 : 1 / 24);
         let q = f.lost ? -120 : f.ledge ? -35 : 0; q += f.deck ? 10 : 0; q -= Math.max(0, f.hit - 14) * 1.6; q += f.slope < -0.08 ? 6 : f.slope > 0.05 ? -5 : 0; q += (f.x - x) * 0.05 + f.vx * 0.35;
         for (const b of course.ice) if (!b.broken && Math.abs(b.x - f.x) < 6) q -= 25; q += (a === wantTh ? 2.5 : 0) + g() * p.blur;
         if (q > best) { best = q; wantTh = a; plan = f; }

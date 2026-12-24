@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LEVELS, longNight } from '../src/levels.js';
 import { buildCourse } from '../src/course.js';
-import { makeSim, flight, liftAt, thrustAt, DT } from '../src/sim.js';
+import { makeSim, flight, kiteForce, G, DT } from '../src/sim.js';
 import { makeBot, strewLights } from '../src/bot.js';
 import { makeInput } from '../src/input.js';
 
@@ -18,12 +18,20 @@ for (const def of LEVELS) {
   });
   if (def.id !== 'first-light') test(`${def.id}: doing nothing at all ends badly`, () => { const s = makeSim(course), c = { kite: null, hold: false, lean: 0, loop: 0 }; while (!s.done && s.t < 400) { s.step(DT, c); s.events.length = 0; } assert.ok(!s.won, 'no input still got home'); assert.ok(s.done, 'stuck'); });
 }
-test('kite high lifts, kite low pulls, and speed makes lift', () => { assert.ok(liftAt(1.2, 30) > 5 * liftAt(0.2, 30)); assert.ok(thrustAt(0.2, 30) > 2 * thrustAt(1.2, 30)); assert.ok(liftAt(1, 32) > 1.5 * liftAt(1, 20)); });
+test('kite high lifts, kite low pulls, and speed makes lift', () => { const up = (a, v) => kiteForce(a, v).up, fwd = (a, v) => kiteForce(a, v).fwd; assert.ok(up(1.25, 30) > 8 * up(0.2, 30)); assert.ok(fwd(0.2, 30) > 5 * fwd(1.25, 30)); assert.ok(up(1.25, 33) > 1.6 * up(1.25, 20)); assert.ok(up(1.3, 33) > G && up(1.3, 24) < G, 'fast carries you, slow does not'); });
 test('the dotted path tells the truth', () => {
   const course = buildCourse(LEVELS[0]), s = makeSim(course), b = makeBot(s); let checked = 0;
-  while (!s.done && checked < 6) { const c = b(DT); if (!s.ground && s.air > 0.3 && s.air < 0.31) { const p = flight(course, s.x, s.y, s.vx, s.vy, s.th, s.K); if (p.t > 0.7) { const hold = { kite: s.th, hold: false, lean: 0, loop: 0 }; while (!s.ground && !s.lost) s.step(DT, hold); assert.ok(Math.abs(s.x - p.x) < 9, `said ${p.x.toFixed(0)}, landed ${s.x.toFixed(0)}`); checked++; } } s.step(DT, c); s.events.length = 0; }
+  while (!s.done && checked < 6) { const c = b(DT); if (!s.ground && s.air > 0.3 && s.air < 0.31) { const p = flight(course, s.x, s.y, s.vx, s.vy, s.want, s.K, null, s.th); if (p.t > 0.7) { const hold = { kite: s.want, hold: false, lean: 0, loop: 0 }; while (!s.ground && !s.lost) s.step(DT, hold); assert.ok(Math.abs(s.x - p.x) < 9, `said ${p.x.toFixed(0)}, landed ${s.x.toFixed(0)}`); checked++; } } s.step(DT, c); s.events.length = 0; }
   assert.ok(checked > 2);
 });
 test('the long night builds quickly and ends for everyone', () => { const t = performance.now(), c = strewLights(buildCourse(longNight(20811))); assert.ok(performance.now() - t < 5000); const s = ride(c, EXPERT); assert.ok(!s.won && s.x > 1500, `${s.x}`); });
 test('putting the kite thumb down never moves the kite', () => { const i = makeInput(); i.follow(() => 0.9); i.down(1, 700, 300, 888); assert.equal(i.read(0.016).kite, 0.9); i.move(1, 700, 280); assert.ok(i.read(0.016).kite > 0.9); });
 test('sliding the left thumb leans, and turning back bites at once', () => { const i = makeInput(); i.down(1, 200, 300, 888); assert.equal(i.read(0.016).lean, 0); i.move(1, 320, 300); assert.equal(i.read(0.016).lean, 1); i.move(1, 290, 300); assert.ok(i.read(0.016).lean < 0.75); i.up(1); assert.equal(i.read(0.016).hold, false); });
+/** The same stretch of hills with the kite held low, or swung up at the first crest. */
+const overHill = th => { const c = buildCourse({ seed: 4, grade: 0.05, phrases: [['rest', 120], ['hills', 3], ['rest', 100]] }), s = makeSim(c), x = c.lips[0].x + 5; s.x = x - 13; s.y = c.land(s.x); s.vx = 32; s.th = 0.12; let from = 0, far = 0, peak = 0; while (s.t < 8) { s.step(DT, { kite: th, hold: false, lean: 0, loop: 0 }); if (!s.ground) { from ||= s.x; far = s.x - from; peak = Math.max(peak, s.y - c.land(s.x)); } else if (far > 5) break; } return { far, peak, v: Math.hypot(s.vx, s.vy) }; };
+test('high floats over a hill, low hugs it and comes out far faster', () => { const lo = overHill(0.12), hi = overHill(1.32); assert.ok(hi.far > 1.7 * lo.far && hi.peak > 3 * lo.peak, `far ${hi.far} ${lo.far}, peak ${hi.peak} ${lo.peak}`); assert.ok(lo.v > 1.5 * hi.v, `speed ${lo.v} ${hi.v}`); });
+test('speed never jumps, except in a crash', () => {
+  const c = strewLights(buildCourse(LEVELS[2])), s = makeSim(c), b = makeBot(s, EXPERT, 2); let v = 15, worst = 0;
+  while (!s.done && s.t < 200) { const was = s.ground; s.step(DT, b(DT)); const n = s.vx, odd = s.events.some(e => ['crash', 'fall', 'water', 'back', 'snag', 'clip'].includes(e.type)); s.events.length = 0; if (!odd && !s.lost && was === s.ground) worst = Math.max(worst, Math.abs(n - v)); v = n; }
+  assert.ok(worst < 0.9, `${worst.toFixed(2)} m/s in one step`);
+});

@@ -12,10 +12,10 @@ const ABYSS = 70;                // how far down a void goes
 
 // Each size of chasm: open water or air, ledges on the far side, and the lip you leave from.
 const CHASMS = {
-  S: { open: 18, ledges: 1, lip: 0.2, run: 34, drop: 1 },
-  M: { open: 33, ledges: 2, lip: 0.24, run: 42, drop: 2 },
-  L: { open: 50, ledges: 2, lip: 0.28, run: 56, drop: 3.5 },
-  XL: { open: 66, ledges: 2, lip: 0.33, run: 76, drop: 6 },
+  S: { open: 24, ledges: 1, lip: 0.2, run: 34, drop: 1 },
+  M: { open: 44, ledges: 2, lip: 0.24, run: 42, drop: 2 },
+  L: { open: 62, ledges: 2, lip: 0.28, run: 56, drop: 3.5 },
+  XL: { open: 78, ledges: 2, lip: 0.33, run: 76, drop: 6 },
 };
 
 export function buildCourse(def) {
@@ -55,12 +55,12 @@ export function buildCourse(def) {
       const n = o.count ?? 1, tall = o.tall ?? 3; mark(); at(14, -1, -0.05);
       if (o.flat) { at(16, -0.8, -0.04); lips.push({ x: X, kind: 'ice', flat: true }); at(6, -0.3, -0.05); } else { at(9, -0.1, 0.05); at(12, 1.5, 0.17); lips.push({ x: X, kind: 'ice' }); at(3.2, -1.3, -0.08); }
       const lip = lips[lips.length - 1].x;
-      for (let i = 0; i < n; i++) ice.push({ x: lip + 8.5 + i * 3.6, h: tall * (i % 2 ? 0.8 : 1), broken: 0, seed: ice.length + 1 });
+      for (let i = 0; i < n; i++) ice.push({ x: lip + (o.flat ? 12.5 : 9) + i * 3.6, h: tall * (i % 2 ? 0.8 : 1), broken: 0, seed: ice.length + 1 });
       at(6 + n * 3.6, -0.9, -0.1); at(42, -9.6, -0.23); at(20, -2.2, -0.04); arcs.push([lip - 2, lip + 34]);
     },
     /** A chasm. Its last few metres are ledges that cost you; short of those there is nothing. */
     gap(size = 'M') {
-      const g = def.hard && size !== 'S' ? { ...CHASMS[size], ledges: 1, open: CHASMS[size].open + 5 } : CHASMS[size]; mark();
+      const wide = size === 'S' ? 0 : (def.wide || 0) + (def.hard ? 4 : 0), g = { ...CHASMS[size], open: CHASMS[size].open + wide, ledges: def.hard ? 1 : CHASMS[size].ledges }; mark();
       at(10, -0.4, -0.05); at(g.run * 0.62, -g.run * 0.62 * 0.17, -0.17); at(g.run * 0.38, -1.4, 0); at(15, 1.9, g.lip);
       const lip = X, top = Y, far = top - g.drop, rise = 4.4, shelves = [];
       lips.push({ x: lip, kind: 'gap', size });
@@ -131,8 +131,13 @@ function finish(def, c) {
   for (const g of c.gaps) for (let i = Math.floor((g.lip - x0) / STEP); i * STEP + x0 < g.far + 0.5; i++) e[i] = lerp(g.top, g.y, clamp((i * STEP + x0 - g.lip) / (g.far - g.lip), 0, 1));
   for (let k = 0; k < 2; k++) blur(e, Math.round(11 / STEP));
   const even = sample(e);
+  // Slope of the snow. Right at a cut edge it is the slope of the snow beside it, not of the cliff.
+  const sl = new Float32Array(n + 2); for (let i = 1; i < n + 1; i++) sl[i] = (h[i + 1] - h[i - 1]) / (2 * STEP);
+  const idx = x => clamp(Math.round((x - x0) / STEP), 0, n), same = (a, b, from) => { const m = sl[idx(from)]; for (let i = idx(a); i <= idx(b); i++) sl[i] = m; };
+  for (const g of c.gaps) { same(g.lip - 1, g.lip + 0.5, g.lip - 1.5); same(g.wall - 0.5, g.wall + 1, g.wall + 1.5); }
+  for (const d of c.drops) same(d.x - 1, d.x + 0.5, d.x - 1.5);
   def.fall = (land(0) - land(c.len)) / c.len;
-  const slope = x => (land(x + 0.6) - land(x - 0.6)) / 1.2;
+  const slope = sample(sl);
   return {
     ...c, def, x0, end: x0 + n * STEP, land, even, slope,
     gapAt: x => c.gaps.find(g => x > g.lip && x < g.far),

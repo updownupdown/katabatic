@@ -1,7 +1,7 @@
 // Draws the ice, the skier and the kite, and decides how far back the camera stands.
 import { clamp, lerp, ease, hash, smooth, mix, alpha, TAU } from './util.js';
 import { LINE, HAND } from './course.js';
-import { flight } from './sim.js';
+import { flight, springOf } from './sim.js';
 import { makeSky } from './sky.js';
 import { makeWeather } from './weather.js';
 import { drawSights } from './sights.js';
@@ -237,8 +237,8 @@ export function makeView(sim, look, opt = {}) {
     if (sim.lost || sim.done) { path.length = 0; land1 = null; return; }
     if ((pathT -= dt) <= 0) {
       pathT = 0.06; path.length = 0; land1 = null; const lip = course.lips.find(l => l.x > sim.x - 0.5), near = sim.ground && !sim.deck && sim.load > 0.1 && lip && lip.kind !== 'roll' && lip.x - sim.x < sim.vx * 0.9;
-      if (!sim.ground && sim.air > 0.12) land1 = flight(course, sim.x, sim.y, sim.vx, sim.vy, sim.th, sim.K, path);
-      else if (near) { const m = course.slope(lip.x - 1), vx = sim.vx, L = Math.min(1, sim.load + 0.3); land1 = flight(course, lip.x, land(lip.x - 0.4), vx, vx * m + (3.6 + 5.4 * L) * (1 - 0.4 * Math.max(0, sim.lean)), sim.th, sim.K, path); }
+      if (!sim.ground && sim.air > 0.12) land1 = flight(course, sim.x, sim.y, sim.vx, sim.vy, sim.want, sim.K, path, sim.th);
+      else if (near) { const m = course.slope(lip.x - 1), vx = sim.vx, L = Math.min(1, sim.load + 0.3); land1 = flight(course, lip.x, land(lip.x - 0.4), vx, vx * m + 1 + springOf(L, sim.lean, sim.line), sim.want, sim.K, path, sim.th); }
     }
     if (!land1 || land1.t < 0.35) return;
     const { px, py, k } = v, bad = land1.lost || land1.ledge; c.fillStyle = bad ? CORAL : streakCol;
