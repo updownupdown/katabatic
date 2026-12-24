@@ -40,6 +40,7 @@ export function makeAudio() {
   function hiss(f0, f1, dur, v, q = 1) { const t = c.currentTime, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = noise; b.type = 'bandpass'; b.Q.value = q; b.frequency.setValueAtTime(f0, t); b.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + dur * 0.25); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(b); b.connect(g); g.connect(fxG); s.start(t, Math.random() * 2, dur + 0.05); }
 
   return {
+    get state() { return c?.state || 'off'; },
     /** Browsers only allow sound after a touch. */
     wake() { if (!c) make(); if (c?.state === 'suspended') c.resume?.().catch?.(() => {}); awake = !!c; },
     sleep() { if (c?.state === 'running') c.suspend?.().catch?.(() => {}); },
@@ -89,6 +90,7 @@ export function makeAudio() {
         case 'clip': hiss(4200, 1500, 0.2, 0.2, 0.8); break;
         case 'tumble': thud(130, 34, 0.35, 0.5); hiss(800, 260, 0.5, 0.3); break;
         case 'ledge': thud(120, 40, 0.22, 0.22 + e.v * 0.06); hiss(1000, 300, 0.4, 0.16); break;
+        case 'full': [0, 7, 12, 16, 19, 24].forEach((n, i) => pluck(key + 24 + n, 0.035, c.currentTime + i * 0.09, 0.5)); break;
         case 'home': [0, 4, 7, 12, 16].forEach((n, i) => pluck(key + 24 + n, 0.06, c.currentTime + i * 0.13)); break;
         case 'caught': hiss(300, 900, 1.6, 0.4, 0.6); break;
       }

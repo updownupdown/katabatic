@@ -38,10 +38,11 @@ export function makeView(sim, look, opt = {}) {
       case 'loop': kick = 1; shake = Math.max(shake, 0.25); break;
       case 'silk': puff(12, 4); kick = Math.max(kick, 0.7); say('Clean'); break;
       case 'land': puff(clamp(e.v * 0.7, 3, 14), 6); shake = Math.max(shake, clamp(e.v * 0.012, 0, 0.3)); break;
-      case 'heavy': puff(22, 10, 1.3); shake = Math.max(shake, 0.6); say('Heavy landing'); break;
+      case 'heavy': puff(22, 10, 1.3); shake = Math.max(shake, 0.6); break;
       case 'flipped': say(e.v > 1 ? e.v + ' flips' : 'Flip'); kick = 1; break;
       case 'tumble': puff(24, 9, 1.3); shake = 1; say('Tumbled'); break;
       case 'ledge': puff(14, 7); shake = Math.max(shake, 0.25 + e.v * 0.12); say(['Just short', 'Upper ledge', 'Second ledge', 'Third ledge', 'Lower ledge', 'The bottom'][Math.min(e.v, 5)]); break;
+      case 'full': sky.surge(); break;
       case 'light': for (let i = 0; i < 5; i++) sparks.push({ x: e.x, y: e.y, vx: sim.vx * 0.6 + (Math.random() - 0.5) * 14, vy: (Math.random() - 0.3) * 12, l: 0.5 }); break;
       case 'smash': case 'clip': case 'crash': {
         const b = e.v, y = land(b.x), n = e.type === 'clip' ? 8 : 18;
@@ -109,7 +110,7 @@ export function makeView(sim, look, opt = {}) {
     const crest = mix(S[0], sky.look.aurora.colours[0][0], glow * 0.3);
     const depth = [0, 0.6, 2.4, 5.6, 10], wob = [0, 0, 0.3, 0.7, 1.1];
     for (let b = 0; b < 5; b++) {
-      c.fillStyle = b ? S[b] : crest; c.beginPath(); c.moveTo(px(i0 * st), H + 20);
+      c.fillStyle = b === 0 ? crest : b === 1 ? mix(S[1], sky.look.aurora.colours[0][1], glow * 0.26) : S[b]; c.beginPath(); c.moveTo(px(i0 * st), H + 20);
       for (let i = 0; i < n; i++) { const x = (i0 + i) * st; c.lineTo(px(x), py(hs[i] - depth[b] - (wob[b] ? wob[b] * Math.sin(x / 9 + b * 2) : 0))); }
       c.lineTo(px((i0 + n - 1) * st), H + 20); c.fill();
     }

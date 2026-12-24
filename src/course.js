@@ -15,8 +15,8 @@ export const WIND_HI = 1.28;
 const CHASMS = {
   S: { floor: 7, ledges: 1, depth: 8.5, drop: 1.5, lip: 0.24, run: 34 },
   M: { floor: 9, ledges: 2, depth: 12.5, drop: 2.4, lip: 0.27, run: 44 },
-  L: { floor: 13, ledges: 3, depth: 17, drop: 3.6, lip: 0.29, run: 56 },
-  XL: { floor: 21, ledges: 4, depth: 22, drop: 5, lip: 0.31, run: 74 },
+  L: { floor: 13, ledges: 3, depth: 17, drop: 3.6, lip: 0.32, run: 56 },
+  XL: { floor: 18, ledges: 4, depth: 22, drop: 5, lip: 0.38, run: 78 },
 };
 
 export function buildCourse(def) {
@@ -44,16 +44,16 @@ export function buildCourse(def) {
         at(d, -grade * d + (up ? a : -a), -grade * 0.5);
         up = !up;
       }
-      for (let x = x0 + 20; x < end - 12; x += rnd(42, 60)) {
+      for (let x = x0 + 20; x < end - 12; x += rnd(0.86, 1.18) * (def.beat ?? 50)) {
         // Step to the other side of the middle each time, so the wind keeps moving.
-        meander = clamp(meander < 0.55 ? 0.55 + rnd(0.4, 1) * swing : 0.55 - rnd(0.4, 1) * swing, 0.16, 1.05);
+        meander = clamp(meander < 0.58 ? 0.58 + rnd(0.5, 1) * swing : 0.58 - rnd(0.5, 1) * swing, 0.12, 1.15);
         blow(x, meander, rnd(0.95, 1.15) + (o.gust ?? 0));
       }
       if (o.lights !== 0) for (let x = x0 + 30; x < end - 34; x += 74) lights(x, x + 30, o.lights ?? 6);
     },
     /** Even rollers: press down the back, let go up the face. */
     rollers(n = 3, o = {}) {
-      const size = o.size ?? 4.4, gapX = o.space ?? 37;
+      const size = o.size ?? 3.7, gapX = o.space ?? 31;
       at(16, -1, -0.02);
       const s0 = X;
       for (let i = 0; i < n; i++) {
@@ -74,7 +74,7 @@ export function buildCourse(def) {
       at(12, -0.9, -0.05);
       blow(X - 6, 0.34, 1);
       at(9, -0.1, 0.05);
-      at(13, 1.9, 0.23);
+      at(13, 1.6, 0.17);
       const lip = X;
       lips.push({ x: lip, kind: 'ice' });
       blow(lip + 2, 0.82, 1.1);
@@ -82,9 +82,9 @@ export function buildCourse(def) {
       const n = o.count ?? 1;
       for (let i = 0; i < n; i++) ice.push({ x: lip + 6 + i * 3.4, h: tall * (i % 2 ? 0.8 : 1), broken: 0, seed: ice.length + 1 });
       at(6 + n * 3.4, -0.9, -0.1);
-      at(40, -8.4, -0.2);
+      at(44, -10.4, -0.24);
       blow(X - 14, 0.42, 1);
-      at(18, -1.9, -0.04);
+      at(20, -2.3, -0.04);
       arcs.push([lip - 2, lip + 30]);
     },
     /** A chasm. Its far side is cut into ledges, so falling short costs time and never the run. */
@@ -114,9 +114,9 @@ export function buildCourse(def) {
       blow(lerp(lip, far, 0.55), 1.06, 1.45);
       const run = 30 + g.ledges * 9;
       at(6, -0.9, -0.2);
-      at(run, -run * 0.27, -0.24);
+      at(run, -run * 0.31, -0.28);
       blow(far + run * 0.55, 0.62, 1.15);
-      at(18, -1.9, -0.03);
+      at(24, -2.9, -0.03);
       blow(X + 6, 0.36, 1);
       arcs.push([lip - 2, far + run * 0.7]);
     },

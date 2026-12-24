@@ -17,7 +17,7 @@ for (const def of LEVELS) {
   });
   test(`${def.id}: the wind only ever turns gently`, () => {
     let most = 0; for (let x = 0; x < course.len; x++) most = Math.max(most, Math.abs(course.windA(x + 1) - course.windA(x)));
-    assert.ok(most * 27 < 0.8, `${(most * 27).toFixed(2)} radians a second at 27 m/s`);
+    assert.ok(most * 27 < 1, `${(most * 27).toFixed(2)} radians a second at 27 m/s`);
   });
 }
 test('the long night builds quickly and is a real challenge', () => {

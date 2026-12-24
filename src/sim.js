@@ -4,6 +4,7 @@ import { LINE } from './course.js';
 
 export const DT = 1 / 120;
 const G = 25;
+export const IN_FLOW = 0.55;
 
 // Kites. pull: thrust, lift: hang time, quick: how fast it answers, room: how wide the good wind feels.
 export const KITES = {
@@ -26,7 +27,7 @@ export function makeSim(course, opt = {}) {
   };
   const st = course.def.storm;
   if (st) s.storm = -st.head;
-  let wasHeld = false, late = 0, carried = false, ledgeFor = null, lightI = 0;
+  let brim = false, wasHeld = false, late = 0, carried = false, ledgeFor = null, lightI = 0;
   const lights = course.lights;
   for (const l of lights) l.got = 0;
   for (const b of course.ice) b.broken = 0;
@@ -43,12 +44,13 @@ export function makeSim(course, opt = {}) {
     want = clamp(want, -0.05, 1.45);
     const q = c.kite == null ? 5 : K.quick;
     s.om += ((want - s.th) * q * q - s.om * 1.9 * q) * dt; s.th += s.om * dt;
-    const off = Math.max(0, Math.abs(s.th - s.wind) - 0.08 * K.room);
-    s.match = (c.kite == null ? 0.7 : 1) * (0.12 + 0.88 * Math.exp(-((off / (0.27 * K.room)) ** 2)));
+    const off = Math.max(0, Math.abs(s.th - s.wind) - 0.06 * K.room);
+    s.match = (c.kite == null ? 0.7 : 1) * (0.12 + 0.88 * Math.exp(-((off / (0.215 * K.room)) ** 2)));
     // ---- flow: grows in the wind, slips away slowly out of it
-    if (s.match > 0.7) { gain(dt * 0.045 * (1.25 - s.flow * 0.6)); s.windTime += dt; s.pips = Math.min(3, s.pips + dt / 7); }
-    else gain(-dt * 0.16 * (1 - s.match));
-    if (s.flow > 0.5) s.flowTime += dt;
+    if (s.match > 0.7) { gain(dt * (s.flow < 0.62 ? 0.034 * (1.3 - s.flow) : -0.05 * (s.flow - 0.62))); s.windTime += dt; s.pips = Math.min(3, s.pips + dt / 7); }
+    else gain(-dt * 0.17 * (1 - s.match));
+    if (s.flow > IN_FLOW) s.flowTime += dt;
+    if (s.flow > 0.88 && !brim) { brim = true; say('full'); } else if (s.flow < 0.6) brim = false;
     s.peak = Math.max(s.peak, s.flow);
     s.chainT -= dt; if (s.chainT < 0) s.chain = 0;
     // ---- loop: a burst of pull
@@ -56,7 +58,7 @@ export function makeSim(course, opt = {}) {
       if (s.pips >= 1) { s.pips -= 1; s.loop = 0.55; s.loopDir = c.loop; s.burst = 0.42; say('loop'); } else say('noloop');
     }
     s.loop = Math.max(0, s.loop - dt); s.burst = Math.max(0, s.burst - dt);
-    const F = 17.5 * K.pull * (1 + 0.75 * clamp(1 - s.vx / 24, 0, 1)) * s.match * s.amp * (1 + 0.22 * s.flow) * (s.down > 0 ? 0.4 : 1);
+    const F = 17.5 * K.pull * (1 + 0.75 * clamp(1 - s.vx / 24, 0, 1)) * s.match * s.amp * (0.96 + 0.32 * s.flow) * (s.down > 0 ? 0.4 : 1);
     const B = s.burst > 0 ? 34 : 0;
     s.pull = lerp(s.pull, F + B * 0.6, ease(14, dt));
     const fx = (F + B) * Math.cos(s.th), fy = (F + B) * Math.sin(s.th);
@@ -71,7 +73,7 @@ export function makeSim(course, opt = {}) {
     // ---- whatever is behind you
     if (st && !s.done) {
       const gapTo = s.x - s.storm;
-      s.storm += (st.speed + s.t * (st.gain || 0) + clamp((gapTo - st.head) * 0.2, -2.5, 16)) * dt;
+      s.storm += (st.speed + s.t * (st.gain || 0) * (1 + s.t / 380) + clamp((gapTo - st.head) * 0.2, -2.5, 16)) * dt;
       s.taken = s.storm > s.x - 2 ? s.taken + dt : Math.max(0, s.taken - dt * 2);
       if (s.taken > 1.2) { s.done = true; say('caught'); }
     }
@@ -109,7 +111,7 @@ export function makeSim(course, opt = {}) {
 
   function pop(vy, fy) {
     const lip = course.lips.find(l => Math.abs(l.x - s.x + 2) < (l.kind === 'roll' ? 9 : 7)), good = !!lip && s.load > 0.35;
-    const v = Math.max(vy, vy * 0.5) + 3.6 + 3.4 * s.load + (good ? 1.2 : 0) + Math.min(1.4, fy * 0.06);
+    const v = Math.max(vy, vy * 0.5) + 3.4 + 3.2 * s.load + (good ? 1.2 : 0) + Math.min(1.2, fy * 0.05);
     if (good) { gain(0.05); say('pop', 2); } else say('pop', s.load > 0.4 ? 1 : 0);
     s.load = 0; late = 0;
     return v;
@@ -122,7 +124,7 @@ export function makeSim(course, opt = {}) {
     if (!wasHeld && hold) carried = false;
     const diving = hold && (!carried || s.air > 0.45);
     s.dive = lerp(s.dive, diving ? 1 : 0, ease(12, dt));
-    const lift = Math.min(fy * 0.72 * K.lift, (s.burst > 0 ? 1.5 : 0.44) * G * K.lift) * (1 - 0.8 * s.dive);
+    const lift = Math.min(fy * 0.72 * K.lift, (s.burst > 0 ? 1.5 : 0.32) * G * K.lift) * (1 - 0.8 * s.dive);
     s.vx += (fx * 0.55 - 0.0135 * s.vx * s.vx) * dt;
     s.vy += (lift - G * (1 + 0.8 * s.dive)) * dt;
     s.x += s.vx * dt; s.y += s.vy * dt;
@@ -152,7 +154,7 @@ export function makeSim(course, opt = {}) {
     } else {
       if (s.flipsNow || s.flip >= 0.8) { const n = s.flipsNow + (s.flip >= 0.8 ? 1 : 0); s.flips += n; gain(0.05 * n); s.pips = Math.min(3, s.pips + n * 0.7); v += 1.5 * n; say('flipped', n); }
       if (hit > 23) { v *= 0.84; gain(-0.07); say('heavy', hit); }
-      else if (hit < 8 && s.air > 0.45) { s.silk++; gain(0.06); v += 1.6; say('silk', hit); }
+      else if (s.air > 0.45 && (hit < 8 || (hit < 15.5 && course.slope(s.x) < -0.1))) { s.silk++; gain(0.07); v += 1.8; say('silk', hit); }
       else say('land', hit);
     }
     s.flip = 0; s.flipsNow = 0; s.dive = 0;
@@ -165,7 +167,7 @@ export function makeSim(course, opt = {}) {
     for (let i = lightI; i < lights.length && lights[i].x < s.x + LINE + 6; i++) {
       const l = lights[i]; if (l.got) continue;
       const dx = l.x - (l.kite ? kx : s.x), dy = l.y - (l.kite ? ky : s.y + 1.2);
-      if (dx * dx + dy * dy < (l.kite ? 9.5 : 12)) { l.got = s.t; s.lights++; s.chain++; s.chainT = 1.6; gain(0.008); s.events.push({ type: 'light', x: l.x, y: l.y, v: s.chain }); }
+      if (dx * dx + dy * dy < (l.kite ? 9.5 : 12)) { l.got = s.t; s.lights++; s.chain++; s.chainT = 1.6; gain(0.009); s.events.push({ type: 'light', x: l.x, y: l.y, v: s.chain }); }
     }
   }
 

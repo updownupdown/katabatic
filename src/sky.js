@@ -10,7 +10,7 @@ const canvas = (w, h) => {
 export function makeSky(look) {
   let W = 0, H = 0, still = null;
   const A = look.aurora;
-  const aur = { cv: null, cx: null, w: 0, h: 0, next: 0, level: A.base, burst: 0 };
+  const aur = { cv: null, cx: null, w: 0, h: 0, next: 0, level: A.base, surge: 0 };
   // One bright-edged column per colour set. Curtains are hundreds of these, side by side.
   const columns = A.colours.map(cols => {
     const c = canvas(4, 128), x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 128);
@@ -101,10 +101,13 @@ export function makeSky(look) {
   return {
     look,
     get aurora() { return aur.level; },
+    /** The sky opens for a few seconds when flow brims over. */
+    surge() { aur.surge = 1; },
     resize(w, h, scale) { paintStill(w, h, Math.min(scale, 2)); },
     /** flow lifts the lights from their resting level to their full strength. */
     draw(c, dt, t, camX, flow, quiet) {
-      const goal = clamp(lerp(A.base, A.full, flow), 0, 1.15);
+      aur.surge = Math.max(0, aur.surge - dt / 5);
+      const goal = clamp(lerp(A.base, A.full, flow), 0, 1.15) + 0.35 * A.full * Math.min(1, aur.surge * 2);
       aur.level = lerp(aur.level, goal, 1 - Math.exp(-dt * 0.9));
       c.drawImage(still, 0, 0, W, H);
       aur.next -= dt;

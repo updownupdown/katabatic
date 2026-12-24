@@ -10,9 +10,14 @@ import { makeCoach } from './coach.js';
 import { makeUI, clockText } from './ui.js';
 import { save, NIGHT_NEEDS } from './save.js';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 const HELP = [0, 0.42, 0.72], STEP = 1 / 120;
-const FLOW_GOAL = 0.6, LIGHT_GOAL = 0.75;
+const FLOW_GOAL = 0.7, LIGHT_GOAL = 0.75;
+
+// For checking a release: ?stats shows frame times, ?auto lets a bot ride, ?go=3 starts at a crossing.
+const ask = new URLSearchParams(location.search), stats = ask.has('stats'), auto = ask.has('auto');
+let cost = 0, lastError = '', pilot = null;
+if (stats) for (const n of ['error', 'unhandledrejection']) addEventListener(n, e => { lastError = String(e.message || e.reason).slice(0, 90); });
 
 const cv = document.getElementById('game'), cx = cv.getContext('2d', { alpha: false });
 const ui = makeUI(), input = makeInput(), audio = makeAudio();
@@ -33,7 +38,7 @@ function load(d, demo) {
   coach = demo ? null : makeCoach(sim, save.d.learned, () => save.put());
   input.clear(); input.follow(() => sim.th); audio.key(d.key || 0);
 }
-function start(d) { load(d, false); result = null; paused = false; resume = 0.25; over = 0; go('ride'); }
+function start(d) { pilot = null; load(d, false); result = null; paused = false; resume = 0.25; over = 0; go('ride'); }
 function attract() { const open = LEVELS.filter((_, i) => isOpen(i)); load(open[Math.floor(Math.random() * open.length)], true); }
 const isOpen = i => i === 0 || !!save.d.best[LEVELS[i - 1].id]?.flags[0];
 const done = () => LEVELS.filter(l => save.d.best[l.id]?.flags[0]).length;
@@ -62,7 +67,7 @@ function finish() {
     const flags = [sim.won, sim.won && flow >= FLOW_GOAL, sim.won && share >= LIGHT_GOAL], r = save.record(def.id, { won: sim.won, t: sim.t, flow, lights: share, flags }), i = LEVELS.indexOf(def);
     result = {
       title: sim.won ? 'You reached the hut' : 'The storm caught you', line: !sim.won ? `${Math.round(sim.course.len - sim.x)} m short. Time in the wind is what keeps you ahead.` : r.faster && !r.first ? `${clockText(sim.t)}, your fastest yet` : clockText(sim.t),
-      goals: [['Reach the hut', sim.won ? 'Yes' : 'Not yet', flags[0]], ['In flow for 60% of the way', Math.round(flow * 100) + '%', flags[1]], ['Gather 75% of the lights', Math.round(share * 100) + '%', flags[2]]],
+      goals: [['Reach the hut', sim.won ? 'Yes' : 'Not yet', flags[0]], ['In flow for 70% of the way', Math.round(flow * 100) + '%', flags[1]], ['Gather 75% of the lights', Math.round(share * 100) + '%', flags[2]]],
       facts, next: sim.won && i < LEVELS.length - 1,
     };
   }
@@ -108,7 +113,12 @@ function frame(now) {
   if (save.d.set.saver || menu) { skip = !skip; if (skip) return; }
   const el = clamp((now - last) / 1000, 0.001, 0.1); last = now;
   if (!menu) { frames++; seconds += el; watchSpeed(el); }
-  tick(el);
+  const t0 = performance.now(); tick(el); cost = lerp(cost, performance.now() - t0, 0.05);
+  if (stats) showStats();
+}
+function showStats() {
+  const w = navigator.serviceWorker, line = `${VERSION}  ${(seconds ? frames / seconds : 0).toFixed(1)} fps  ${cost.toFixed(1)} ms work  ${cv.width}x${cv.height}  cap ${resCap}  offline copy ${w?.controller ? 'ready' : 'not yet'}  sound ${audio.state}  ${lastError}`;
+  cx.fillStyle = '#000a'; cx.fillRect(0, H - 18, W, 18); cx.fillStyle = '#fff'; cx.font = '12px system-ui'; cx.textAlign = 'left'; cx.fillText(line, 34, H - 5);
 }
 /** If the phone can't keep up, draw fewer pixels. */
 function watchSpeed(el) { if (el > (save.d.set.saver ? 0.045 : 0.024)) slowFrames++; else slowFrames = Math.max(0, slowFrames - 0.5); if (slowFrames > 45 && resCap > 1.2) { resCap = resCap > 1.6 ? 1.5 : 1.2; slowFrames = 0; fit(); } }
@@ -118,7 +128,8 @@ function tick(el) {
   let dt = el;
   if (riding) {
     resume = Math.min(1, resume + el * 0.9);
-    const c = input.read(el, !sim.ground); coach?.update(el, c); dt = el * (coach ? coach.slow : 1) * (resume < 1 ? 0.25 + 0.75 * resume * resume : 1);
+    if (auto) pilot ||= makeBot(sim, 0.9);
+    const c = auto ? pilot(el) : input.read(el, !sim.ground); coach?.update(el, c); dt = el * (coach ? coach.slow : 1) * (resume < 1 ? 0.25 + 0.75 * resume * resume : 1);
     advance(dt, sim.done ? { kite: 1.25, hold: false } : c);
     if (sim.done && (over += el) > (sim.won ? 1.5 : 1)) finish();
   } else if (moving) {
@@ -183,7 +194,7 @@ addEventListener('popstate', () => { if (screen === 'ride' && !paused) pause(); 
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); audio.sleep(); } else { last = performance.now(); audio.wake(); } });
 
 fit(); audio.set(save.d.set); input.set(save.d.set); refresh(); attract();
-(document.fonts?.load ? Promise.all(['400 16px Archivo', '600 16px Archivo', '700 16px Archivo'].map(f => document.fonts.load(f))) : Promise.resolve()).catch(() => {}).then(() => { document.body.classList.add('ready'); last = performance.now(); requestAnimationFrame(frame); });
+(document.fonts?.load ? Promise.all(['400 16px Archivo', '600 16px Archivo', '700 16px Archivo'].map(f => document.fonts.load(f))) : Promise.resolve()).catch(() => {}).then(() => { document.body.classList.add('ready'); last = performance.now(); if (ask.has('go')) start(LEVELS[clamp(+ask.get('go') || 1, 1, LEVELS.length) - 1]); requestAnimationFrame(frame); });
 
 // ---- offline copy, and picking up new versions
 

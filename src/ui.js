@@ -59,7 +59,7 @@ export function makeUI() {
     title(c, W, H, dt, st) {
       fade = Math.min(1, fade + dt * 1.6);
       const g = c.createLinearGradient(W * 0.36, 0, W * 0.78, 0); g.addColorStop(0, DARK + '0)'); g.addColorStop(1, DARK + '.55)'); c.fillStyle = g; c.fillRect(W * 0.36, 0, W * 0.64, H);
-      const x = W * 0.58; c.save(); c.globalAlpha = fade; text(c, 'Katabatic', x, 142, F(700, 66));
+      const x = Math.max(inset, Math.min(W * 0.58, W - inset - 344)); c.save(); c.globalAlpha = fade; text(c, 'Katabatic', x - 3, 142, F(700, 66));
       text(c, 'The wind that runs down off the ice', x + 3, 170, F(400, 16)); c.restore();
       button(c, 'play', st.started ? 'Ride on' : 'Ride', x, 208, 176, { main: true, h: 54 });
       button(c, 'crossings', 'Crossings', x, 276, 128); button(c, 'kites', 'Kites', x + 138, 276, 88); button(c, 'settings', 'Settings', x + 236, 276, 106);
@@ -105,7 +105,7 @@ export function makeUI() {
       shade(c, W, H, 0.74); back(c); text(c, 'Settings', inset + 62, 53, F(700, 28));
       const rows = [
         ['music', 'Music', s => s.music ? 'On' : 'Off'], ['sound', 'Wind and skis', s => s.sound ? 'On' : 'Off'], ['buzz', 'Vibration', s => s.buzz ? 'On' : 'Off'], ['help', 'Kite help', s => ['Off', 'Light', 'Strong'][s.help]],
-        ['gain', 'Kite thumb', s => ({ 0.8: 'Calm', 1: 'Normal', 1.3: 'Quick' })[s.gain]], ['swap', 'Kite side', s => s.swap ? 'Left' : 'Right'], ['saver', 'Save battery', s => s.saver ? 'On' : 'Off'], ['forget', 'Show the lessons again', () => st.forgot ? 'Done' : 'Reset'],
+        ['gain', 'Kite thumb', s => ({ 0.8: 'Calm', 1: 'Normal', 1.3: 'Quick' })[s.gain]], ['swap', 'Kite side', s => s.swap ? 'Left' : 'Right'], ['saver', 'Save battery', s => s.saver ? 'On' : 'Off'], ['forget', 'Lessons', () => st.forgot ? 'Will show again' : 'Show again'],
       ], cw = Math.min(390, (W - inset * 2 - 20) / 2), x0 = (W - cw * 2 - 20) / 2;
       rows.forEach(([id, name, val], i) => {
         const x = x0 + (i % 2) * (cw + 20), y = 94 + Math.floor(i / 2) * 66; box(c, x, y, cw, 54, 14, pressed === 'set:' + id ? '#1d3a44' : '#10242c');
