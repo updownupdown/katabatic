@@ -1,0 +1,5 @@
+// node tools/skies.mjs [out] [flow] : every sky and its land, side by side
+import { createCanvas } from './dom.mjs'; import { writeFileSync } from 'node:fs'; import { LOOKS } from '../src/looks.js'; import { makeSky } from '../src/sky.js';
+const [out = 'shots/skies.png', flow = 0.5] = process.argv.slice(2), w = 888, h = 400, list = Object.values(LOOKS), cv = createCanvas(w * 2, h * list.length / 2), c = cv.getContext('2d');
+list.forEach((look, i) => { const sky = makeSky(look), t = performance.now(); sky.resize(w, h, 1); const ms = performance.now() - t; c.save(); c.translate((i % 2) * w, Math.floor(i / 2) * h); c.beginPath(); c.rect(0, 0, w - 3, h - 3); c.clip(); for (let k = 0; k < 40; k++) sky.draw(c, 0.2, 30 + k * 0.05, 300, +flow); sky.ridges(c, 300, 0); c.fillStyle = look.snow[0]; c.fillRect(0, 318, w, 5); look.snow.slice(1).forEach((s, k) => { c.fillStyle = s; c.fillRect(0, 323 + k * 18, w, 40); }); c.restore(); console.log(Object.keys(LOOKS)[i], ms.toFixed(0), 'ms to paint'); });
+writeFileSync(out, cv.toBuffer('image/png'));

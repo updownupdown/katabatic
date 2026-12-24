@@ -5,12 +5,13 @@ const line = (c, pts) => { c.beginPath(); for (const p of pts) c.lineTo(p[0], p[
 const glow = (c, x, y, r, col, a) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, alpha(col, a)); g.addColorStop(1, alpha(col, 0)); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); };
 
 const SIGHTS = {
-  /** A weather balloon on its way up. */
-  balloon(c, t, col, lit) {
-    const y = -118 + Math.sin(t * 0.5) * 4, x = Math.sin(t * 0.32) * 5; c.fillStyle = lit; c.beginPath(); c.ellipse(x, y, 15, 18, 0, 0, TAU); c.fill();
-    c.fillStyle = col; c.globalAlpha = 0.25; c.beginPath(); c.ellipse(x + 4, y + 2, 11, 15, 0, 0, TAU); c.fill(); c.globalAlpha = 1;
-    c.strokeStyle = lit; c.lineWidth = 1; line(c, [[x, y + 18], [x - 3, y + 44]]); c.stroke(); c.fillRect(x - 6, y + 44, 6, 7);
-    c.fillRect(-26, -13, 30, 14); c.fillRect(-12, -22, 3, 10);
+  /** A whale, blowing and rolling a long way out. */
+  whale(c, t, col, lit) {
+    const u = (t * 0.09) % 1, up = Math.sin(Math.PI * clamp(u * 2.2, 0, 1)), tail = clamp((u - 0.42) * 7, 0, 1) * clamp((0.7 - u) * 7, 0, 1); c.save(); c.beginPath(); c.rect(-200, -200, 400, 202); c.clip(); c.fillStyle = col;
+    c.beginPath(); c.ellipse(-20 + u * 40, 22 - up * 20, 62, 20, -0.05, 0, TAU); c.fill(); line(c, [[26 + u * 40, 6 - up * 20], [36 + u * 40, -8 - up * 20], [44 + u * 40, 8 - up * 20]]); c.fill();
+    if (up > 0.6) { c.strokeStyle = alpha(lit, 0.6 * (up - 0.6) * 2.5); c.lineCap = 'round'; c.lineWidth = 3; for (const q of [-10, -4, 3]) { c.beginPath(); c.moveTo(-62 + u * 40, -2); c.quadraticCurveTo(-62 + u * 40 + q * 0.4, -22, -62 + u * 40 + q * 1.6, -34 - Math.abs(q)); c.stroke(); } }
+    if (tail > 0) { const y = 10 - tail * 40; c.beginPath(); c.moveTo(76, 6); c.quadraticCurveTo(84, y + 26, 82, y + 8); c.quadraticCurveTo(62, y - 8, 52, y + 2); c.quadraticCurveTo(66, y - 18, 86, y - 2); c.quadraticCurveTo(108, y - 18, 120, y + 2); c.quadraticCurveTo(108, y - 8, 91, y + 8); c.quadraticCurveTo(94, y + 26, 100, 6); c.fill(); }
+    c.restore();
   },
   /** Radar domes. */
   domes(c, t, col, lit) { c.fillStyle = col; for (const [x, r] of [[-24, 19], [18, 26], [54, 13]]) { c.beginPath(); c.arc(x, -r * 0.75, r, 0, TAU); c.fill(); } c.strokeStyle = alpha(lit, 0.35); c.lineWidth = 1; for (const [x, r] of [[-24, 19], [18, 26], [54, 13]]) { c.beginPath(); c.arc(x, -r * 0.75, r - 0.5, -2.7, -0.6); c.stroke(); } c.fillStyle = lit; for (const x of [-44, -4, 40]) c.fillRect(x, -6, 3, 3); },
@@ -46,7 +47,7 @@ export function drawSights(c, v, course, look, dt) {
     // Stand it just behind the ground line, moving gently so it never bobs with every roller.
     const at = v.py(course.even(v.wx(clamp(X, 0, v.W)))) - 7; v.sightY = v.sightY == null ? at : lerp(v.sightY, at, 1 - Math.exp(-dt * 1.4));
     const Y = v.sightY;
-    c.fillStyle = look.ridges[1]; c.beginPath(); c.ellipse(X, Y + 27, 150, 32, 0, 0, TAU); c.fill();
+    if (s !== 'whale') { c.fillStyle = look.ridges[1]; c.beginPath(); c.ellipse(X, Y + 27, 150, 32, 0, 0, TAU); c.fill(); }
     c.save(); c.translate(X, Y - 2); c.scale(0.92, 0.92); SIGHTS[s](c, v.t, look.ridges[2], look.snow[0]); c.restore();
   }
 }

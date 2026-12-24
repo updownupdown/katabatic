@@ -138,8 +138,15 @@ function finish(def, c) {
   for (const d of c.drops) same(d.x - 1, d.x + 0.5, d.x - 1.5);
   def.fall = (land(0) - land(c.len)) / c.len;
   const slope = sample(sl);
+  // Where to lean. One rule for the whole game: lean the way the ground goes, forward downhill and back uphill.
+  const mean = Float32Array.from(sl); blur(mean, Math.round(3 / STEP)); const lean = [];
+  for (let i = 0, from = 0, dir = 0; i <= n; i++) {
+    const x = x0 + i * STEP, hole = c.gaps.some(g => x > g.lip && x < g.wall), d = hole || x < 0 ? 0 : mean[i] < -0.105 ? 1 : mean[i] > 0.055 ? -1 : 0;
+    if (d !== dir) { if (dir && x - from > (dir > 0 ? 13 : 7)) lean.push({ x0: from, x1: x, dir }); from = x; dir = d; }
+  }
   return {
-    ...c, def, x0, end: x0 + n * STEP, land, even, slope,
+    ...c, def, x0, end: x0 + n * STEP, land, even, slope, lean,
+    leanAt: x => lean.find(q => x >= q.x0 && x < q.x1)?.dir || 0,
     gapAt: x => c.gaps.find(g => x > g.lip && x < g.far),
     deckAt: (x, more = 0) => c.decks.find(d => x > d.x0 - more && x < d.x1 + more),
     within: (list, x) => list.some(q => x > q[0] && x < q[1]),

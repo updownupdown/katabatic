@@ -62,7 +62,7 @@ export function makeSim(course, opt = {}) {
     ropes: opt.ropes ?? ROPES, lost: 0, storm: -1e9, taken: 0, done: false, won: false, events: [], aim: null,
   };
   const st = course.def.storm; if (st) s.storm = -st.head;
-  let was = false, late = 0, off = 0, brim = false, tuckT = 0, lightI = 0, ledge = null, aimT = 0, restI = 0;
+  let was = false, late = 0, off = 0, fitT = 0, brim = false, tuckT = 0, lightI = 0, ledge = null, aimT = 0, restI = 0;
   const lights = course.lights, edges = course.lips.filter(l => l.kind !== 'roll' && l.kind !== 'hill' && !l.flat).map(l => l.x);
   for (const l of lights) l.got = 0; for (const b of course.ice) { b.broken = 0; b.clear = 0; } for (const q of course.thin) { q.crack = 0; q.broke = 0; } for (const d of course.decks) d.passed = 0;
   const say = (type, v) => s.events.push({ type, x: s.x, y: s.y, v }), woe = k => { s.woes[k] = (s.woes[k] || 0) + 1; }, gain = d => { s.flow = clamp(s.flow + d, 0, 1); };
@@ -109,12 +109,15 @@ export function makeSim(course, opt = {}) {
     s.weight = lerp(s.weight, N / G, ease(16, dt));
     let mu = SNOW * N, k = 0.0098 * (0.4 + 0.6 * clamp(N / G, 0, 1.4));
     const deep = !D && course.within(course.powder, s.x), slick = !D && course.within(course.glaze, s.x);
-    // Forward is a tuck: you make yourself small. Back digs the edges in: it slows you and winds the lines up for the jump.
-    k += BODY * (1 - 0.85 * fwd); k -= 0.002 * fwd; mu += back * (slick ? 1.5 : 7) * clamp((v - 13) / 9, 0, 1);
+    // Lean the way the ground goes. Forward downhill is a tuck: small and slippery. Back up a ramp winds the lines up for
+    // the jump and costs almost nothing. The other way round, your tips plough or your edges brake.
+    const down = clamp(-m / 0.11, 0, 1), up = clamp(m / 0.08, 0, 1), tuck = fwd * (0.2 + 0.8 * down);
+    k += BODY * (1 - 0.85 * tuck); k -= 0.0022 * tuck; mu += (back * (slick ? 1.5 : 7) * (1 - 0.85 * up) + fwd * up * 5) * clamp((v - 13) / 9, 0, 1);
+    const fit = fwd * down + back * up; if (fit > 0.35) { gain(dt * 0.03); fitT += dt; if (fitT > 0.45) { fitT = -1.2; say('fit', fwd > back ? 1 : -1); } } else if (fitT > 0) fitT = 0; else fitT = Math.min(0, fitT + dt);
     if (deep) { mu += 0.3 * N * (1 - 0.6 * back); tuckT = fwd > 0.4 ? tuckT + dt : 0; if (tuckT > 0.45) { tuckT = 0; crash('tips'); return; } } else tuckT = 0;
     if (slick) { mu *= 0.15; k *= 0.95; }
     if (s.down > 0) mu += 8;
-    s.load = hold ? Math.min(1 + 0.5 * back, s.load + dt * (2 + 1.6 * back)) : s.load;
+    s.load = hold ? Math.min(1 + 0.5 * back, s.load + dt * (2 + 2.2 * back * (0.4 + 0.6 * up))) : s.load;
     v += (pull * ca + (Math.min(lift, G * 0.9) - G) * sa - drag - mu - k * v * Math.abs(v)) * dt; if (s.done) v -= 9 * dt;
     v = Math.max(v, s.done ? 0 : pit ? 9 : 4); if (!pit) ledge = null;
     const vx = v * ca; let vy = v * sa; const nx = s.x + vx * dt; let h, m2;

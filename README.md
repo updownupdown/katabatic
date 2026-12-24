@@ -30,7 +30,8 @@ Plain JavaScript modules and one 2D canvas. No framework, no build step for deve
 | `src/levels.js` | The crossings: colours, weather and phrases |
 | `src/sim.js` | The physics, with no drawing in it |
 | `src/bot.js` | Riders that lay out the lights, play the title screen and test each crossing |
-| `src/view.js`, `sky.js`, `weather.js`, `sights.js` | Drawing, and the camera that pulls back before a big jump |
+| `src/looks.js` | The light, weather and land of each place |
+| `src/view.js`, `sky.js`, `scenery.js`, `weather.js`, `sights.js` | Drawing, and the camera that pulls back before a big jump |
 | `src/moves.js` | The guide: every move, shown by the real physics, with snow to practise it on |
 | `src/coach.js` | Lessons that wait for the moment they are needed |
 | `src/audio.js` | Wind, skis and music, made live with Web Audio |

@@ -18,7 +18,7 @@ export const clockText = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)
 const km = m => `${(m / 1000).toFixed(1)} km`;
 
 export function makeUI() {
-  let hits = [], pressed = null, drag = null, moved = 0, fade = 0, edge = 0, inset = 30, tone = '#10242c', ink = '#040c10', deep = '#10242c', tallest = null;
+  let hits = [], pressed = null, drag = null, moved = 0, fade = 0, edge = 0, inset = 30, tone = '#10242c', ink = '#040c10', deep = '#10242c', tallest = null, pale = false;
   const thumbs = new Map(), slides = {};             // each scrolling list keeps its own place
 
   const text = (c, s, x, y, font, col = CREAM, align = 'left') => { c.font = font; c.fillStyle = col; c.textAlign = align; c.textBaseline = 'alphabetic'; c.fillText(s, x, y); };
@@ -88,13 +88,13 @@ export function makeUI() {
 
   const self = {
     get hits() { return hits; },
-    begin(ins, look) { hits = []; for (const k in slides) slides[k].seen = false; edge = ins || 0; inset = Math.max(26, edge); if (look) { ink = look.ink || '#04100f'; deep = look.snow[4]; tone = mix(ink, deep, 0.5); } },
+    begin(ins, look) { hits = []; for (const k in slides) slides[k].seen = false; edge = ins || 0; inset = Math.max(26, edge); if (look) { ink = look.ink || '#04100f'; pale = !!look.hud; deep = look.snow[4]; tone = mix(ink, deep, 0.5); } },
     enter() { fade = 0; pressed = null; drag = null; for (const k in slides) slides[k].v = 0; },
     get fade() { return fade; },
 
     title(c, W, H, dt, st) {
       fade = Math.min(1, fade + dt * 1.6);
-      const g = c.createLinearGradient(W * 0.36, 0, W * 0.8, 0); g.addColorStop(0, alpha(ink, 0)); g.addColorStop(1, alpha(ink, 0.5)); c.fillStyle = g; c.fillRect(W * 0.36, 0, W * 0.64, H);
+      const g = c.createLinearGradient(W * 0.36, 0, W * 0.8, 0); g.addColorStop(0, alpha(ink, 0)); g.addColorStop(1, alpha(ink, pale ? 0.8 : 0.5)); if (pale) g.addColorStop(0.45, alpha(ink, 0.62)); c.fillStyle = g; c.fillRect(W * 0.36, 0, W * 0.64, H);
       const q = c.createLinearGradient(0, H - 120, 0, H); q.addColorStop(0, alpha(ink, 0)); q.addColorStop(0.45, alpha(ink, 0.62)); q.addColorStop(1, alpha(ink, 0.85)); c.fillStyle = q; c.fillRect(0, H - 120, W, 120);
       const size = Math.min(68, W * 0.094), w = size * 4.62, x = W - inset - w - Math.max(0, W - 760) * 0.12; c.save(); c.globalAlpha = fade; text(c, 'Katabatic', x - 3, 118, F(700, size));
       text(c, 'The wind that runs down off the ice', x + 1, 146, F(400, Math.min(16, w / 17.5)), CREAM); c.restore();
@@ -204,15 +204,16 @@ export function makeUI() {
     },
 
     hud(c, W, H, sim, st) {
+      const T = sim.course.def.look.hud || CREAM;
       const w = Math.min(330, W * 0.38), x = W / 2 - w / 2, u = clamp(sim.x / sim.course.len, 0, 1), day = sim.course.def.endless;
       c.globalAlpha = 0.9 * st.show;
-      if (!day) { box(c, x, 19, w, 3, 1.5, alpha(CREAM, 0.28)); box(c, x, 19, w * u, 3, 1.5, alpha(CREAM, 0.85)); if (sim.course.def.storm) box(c, x, 17, w * clamp(sim.storm / sim.course.len, 0, 1), 7, 3.5, '#93b1ab'); c.fillStyle = CORAL; c.beginPath(); c.arc(x + w * u, 20.5, 5, 0, TAU); c.fill(); }
-      else text(c, `${Math.floor(sim.x)} m`, W / 2, 27, F(700, 20), CREAM, 'center');
-      text(c, `${Math.round(Math.hypot(sim.vx, sim.vy) * 3.6)} km/h`, x - 16, 26, F(600, 14), CREAM, 'right');
-      c.fillStyle = sim.course.def.look.aurora.colours[0][0]; c.beginPath(); c.arc(x + w + 20, 21, 3.6, 0, TAU); c.fill(); text(c, String(sim.lights), x + w + 30, 26, F(600, 14));
+      if (!day) { box(c, x, 19, w, 3, 1.5, alpha(T, 0.28)); box(c, x, 19, w * u, 3, 1.5, alpha(T, 0.85)); if (sim.course.def.storm) box(c, x, 17, w * clamp(sim.storm / sim.course.len, 0, 1), 7, 3.5, '#93b1ab'); c.fillStyle = CORAL; c.beginPath(); c.arc(x + w * u, 20.5, 5, 0, TAU); c.fill(); }
+      else text(c, `${Math.floor(sim.x)} m`, W / 2, 27, F(700, 20), T, 'center');
+      text(c, `${Math.round(Math.hypot(sim.vx, sim.vy) * 3.6)} km/h`, x - 16, 26, F(600, 14), T, 'right');
+      c.fillStyle = sim.course.def.look.light; c.beginPath(); c.arc(x + w + 20, 21, 3.6, 0, TAU); c.fill(); text(c, String(sim.lights), x + w + 30, 26, F(600, 14), T);
       // ropes left: one for every fall you can still afford
-      if (!sim.course.def.practice) for (let i = 0; i < 3; i++) { const on = i < sim.ropes, X = W / 2 - 16 + i * 16; c.globalAlpha = (on ? 0.95 : 0.5) * st.show; c.beginPath(); c.arc(X, 39, on ? 4.6 : 4, 0, TAU); if (on) { c.fillStyle = CORAL; c.fill(); } else { c.strokeStyle = CREAM; c.lineWidth = 1.2; c.stroke(); } }
-      c.globalAlpha = 0.65 * st.show; c.fillStyle = CREAM; c.fillRect(W - inset - 19, 17, 4, 15); c.fillRect(W - inset - 11, 17, 4, 15); c.globalAlpha = 1;
+      if (!sim.course.def.practice) for (let i = 0; i < 3; i++) { const on = i < sim.ropes, X = W / 2 - 16 + i * 16; c.globalAlpha = (on ? 0.95 : 0.5) * st.show; c.beginPath(); c.arc(X, 39, on ? 4.6 : 4, 0, TAU); if (on) { c.fillStyle = CORAL; c.fill(); } else { c.strokeStyle = T; c.lineWidth = 1.2; c.stroke(); } }
+      c.globalAlpha = 0.65 * st.show; c.fillStyle = T; c.fillRect(W - inset - 19, 17, 4, 15); c.fillRect(W - inset - 11, 17, 4, 15); c.globalAlpha = 1;
       hits.push({ id: 'pause', x: W - inset - 44, y: 0, w: 62 + inset, h: 58 });
     },
 
@@ -233,8 +234,8 @@ export function makeUI() {
       if (k.left) spot(k.left, W * (swap ? 0.88 : 0.12)); if (k.right) spot(k.right, W * (swap ? 0.12 : 0.88));
     },
 
-    touches(c, input) {
-      for (const T of [input.L, input.R]) if (T.on) { c.fillStyle = CREAM; c.strokeStyle = CREAM; c.lineWidth = 1.4; c.globalAlpha = 0.1; c.beginPath(); c.arc(T.x, T.y, 32, 0, TAU); c.fill(); c.globalAlpha = 0.24; c.stroke(); c.globalAlpha = 1; }
+    touches(c, input, T = CREAM) {
+      for (const Q of [input.L, input.R]) if (Q.on) { c.fillStyle = T; c.strokeStyle = T; c.lineWidth = 1.4; c.globalAlpha = 0.1; c.beginPath(); c.arc(Q.x, Q.y, 32, 0, TAU); c.fill(); c.globalAlpha = 0.24; c.stroke(); c.globalAlpha = 1; }
     },
 
     // ---- presses

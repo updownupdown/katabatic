@@ -12,7 +12,7 @@ import { makeUI, clockText } from './ui.js';
 import { MOVES, snowFor, showMove, makePractice } from './moves.js';
 import { save, NIGHT_NEEDS, OPEN_ALL } from './save.js';
 
-export const VERSION = '0.5.1';
+export const VERSION = '0.6.0';
 const HELP = [0, 2.2, 5], STEP = 1 / 120;
 const FLOW_GOAL = 0.5;
 const FRESH = ['moves', 'ride', 'result'];   // screens whose landscape isn't the menu's
@@ -39,7 +39,7 @@ function load(d, demo) {
   def = d; const s = save.d.set;
   const course = d.practice ? snowFor(MOVES.find(m => m.id === d.practice), true) : built.get(d) || strewLights(buildCourse(d)); if (!d.practice) built.set(d, course);
   sim = makeSim(course, { ropes: d.practice ? 99 : 3, kite: demo ? 'ember' : save.d.kite, help: demo ? 2.2 : HELP[s.help] });
-  view = makeView(sim, d.look, { kite: demo ? 'ember' : save.d.kite, saver: s.saver, quiet: demo });
+  view = makeView(sim, d.look, { kite: demo ? 'ember' : save.d.kite, saver: s.saver, quiet: demo, cue: clamp(1.15 - (save.d.lean || 0) / 45, 0, 1) });
   view.resize(W, H, scale); bot = demo ? makeBot(sim, { lag: 0.05, wob: 0.03, time: 0.02, miss: 0, blur: 1, flip: 1 }, 3) : null;
   coach = demo ? null : d.practice ? makePractice(MOVES.find(m => m.id === d.practice), sim, () => { save.d.moves[d.practice] = 1; save.put(); audio.react({ type: 'full' }); }) : makeCoach(sim, save.d.learned, () => save.put());
   input.clear(); input.follow(() => sim.th); audio.key(d.key || 0);
@@ -173,7 +173,7 @@ function tick(el) {
   const s = { flags: save.flags(), set: save.d.set, kite: save.d.kite, version: `Katabatic ${VERSION}`, forgot, cards: [...cards, night], scale: Math.min(scale, 2), budget: 1, name: def?.name, next: LEVELS[nextUp()].name, move, held: !!held, known: save.d.moves, show: bot?.ctl, practice: !!def?.practice, now: now2(), left: !def || def.practice ? null : def.endless ? `${Math.floor(sim.x)} m so far` : `${Math.max(0, sim.course.len - sim.x) < 950 ? Math.round(Math.max(0, sim.course.len - sim.x) / 10) * 10 + ' m' : (Math.max(0, sim.course.len - sim.x) / 1000).toFixed(1) + ' km'} to go` };
   if (screen === 'ride') {
     if (paused) ui.pause(cx, W, H, el, s);
-    else { ui.touches(cx, input); if (!sim.done) { ui.hud(cx, W, H, sim, { show: clamp(sim.t * 0.7, 0, 1) }); if (coach) ui.coach(cx, W, H, coach, sim.t + now2(), save.d.set.swap); } }
+    else { ui.touches(cx, input, view.look.hud); if (!sim.done) { ui.hud(cx, W, H, sim, { show: clamp(sim.t * 0.7, 0, 1) }); if (coach) ui.coach(cx, W, H, coach, sim.t + now2(), save.d.set.swap); } }
   } else ui[screen](cx, W, H, el, screen === 'result' ? result : s);
 }
 let real = 0; const now2 = () => (real += 0.016);
@@ -183,7 +183,7 @@ function advance(dt, ctl) {
   const n = Math.max(1, Math.ceil(dt / STEP - 0.01)), h = dt / n;
   for (let i = 0; i < n; i++) {
     sim.step(h, ctl || bot(h)); if (ctl) ctl.loop = 0;
-    for (const e of sim.events) { view.react(e); if (bot) continue; coach?.react(e); if (screen === 'ride') { audio.react(e); if (BUZZ[e.type] && !(e.type === 'pop' && e.v < 2)) buzz(BUZZ[e.type]); } }
+    for (const e of sim.events) { view.react(e); if (e.type === 'fit' && !bot && !auto) save.d.lean = (save.d.lean || 0) + 1; if (bot) continue; coach?.react(e); if (screen === 'ride') { audio.react(e); if (BUZZ[e.type] && !(e.type === 'pop' && e.v < 2)) buzz(BUZZ[e.type]); } }
     sim.events.length = 0;
   }
 }

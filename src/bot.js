@@ -20,7 +20,7 @@ export function makeBot(sim, p = PERFECT, seed = 1) {
       const big = lip && (lip.kind === 'deck' ? over : lip.kind === 'hill' || lip.size === 'M' || lip.size === 'L' || lip.size === 'XL' || lip.flat);
       if (course.within(course.powder, x + 2)) out.th = 0.85;
       for (const q of course.thin) if (x > q.x0 - 6 && x < q.x1) out.th = v > 28 - q.crack * 8 ? 0.15 : 1.15;
-      if (lip && !skip && d < v * start + 2 && !(lip.kind === 'deck' && !over) && !(lip.kind === 'drop')) { out.hold = d > v * rel + 0.4; out.lean = lip.size === 'L' || lip.size === 'XL' ? (d < v * 0.3 ? -0.7 : 0) : 0; if (d < v * 0.22 && big) out.th = lip.size === 'M' ? 0.95 : 1.25; }
+      if (lip && !skip && d < v * start + 2 && !(lip.kind === 'deck' && !over) && !(lip.kind === 'drop')) { out.hold = d > v * rel + 0.4; out.lean = !p.stiff && d < 26 && course.leanAt(x + 2) < 0 ? -0.8 : 0; if (d < v * 0.22 && big) out.th = lip.size === 'M' ? 0.95 : 1.25; }
       else { if (!tuck && s < -0.13 && course.slope(x + v * 0.8) < -0.1 && d > v * 2) tuck = true; if (tuck && (course.slope(x + v * 0.12) > -0.07 || d < v)) tuck = false; if (tuck && !course.within(course.powder, x + 10)) { out.hold = true; out.lean = 0.9; } }
       if (below && deck.x0 - x < 50) out.th = 0.15;
     } else {
