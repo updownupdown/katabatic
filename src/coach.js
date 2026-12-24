@@ -18,7 +18,7 @@ export function makeCoach(sim, learned, done) {
       else if (!learned.high && !sim.ground && sim.y - course.land(x) > 3) { say('High, you float and slow down. Low, you drop and speed up', null, { mode: 'to', to: 1 }, 0.6); good = sim.th > 0.75 ? good + dt : good; if (good > 0.4 || shown > 5) know('high'); }
       else if (!learned.jump && lip && sim.ground && d < v * 1.7 && lip.kind !== 'deck' && lip.kind !== 'hill') {
         const go = d < v * 0.2 + 1.5;
-        if (!ctl.hold && !go) say(`${lip.kind === 'ice' ? 'Ice' : 'A chasm'} ahead. Hold your left thumb down`, { mode: 'hold' }, null, 0.4); else if (go && ctl.hold) say('Now let go', { mode: 'release' }, null, 0.2); else if (ctl.hold) say('Keep holding until the red edge', { mode: 'held' }, null, 0.65);
+        if (!ctl.hold && !go) say(`${lip.kind === 'ice' ? 'Ice' : 'A chasm'} ahead. Hold your left thumb down`, { mode: 'hold' }, null, 0.4); else if (go && ctl.hold) say('Now let go', { mode: 'release' }, null, 0.2); else if (ctl.hold) say('Keep holding until the arrow sign', { mode: 'held' }, null, 0.65);
       } else if (learned.jump && !learned.turn && air) {
         const off = wrapAngle(sim.pitch - Math.atan(plan.slope));
         if (Math.abs(off) > 0.28) say(off > 0 ? 'Hold and slide forward to point your skis down the slope' : 'Hold and slide back to bring your tips up', { mode: off > 0 ? 'forward' : 'back' }, null, 0.4);

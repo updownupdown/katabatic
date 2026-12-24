@@ -1,10 +1,7 @@
 // The big moments: what comes down behind you, the cave, the columns of warm air, and the Vesper party's things.
 import { clamp, lerp, hash, mix, alpha, smooth, TAU } from './util.js';
 import { RELICS } from './relics.js';
-
-const paths = new Map(), shape = d => { let p = paths.get(d); if (!p) paths.set(d, p = new Path2D(d)); return p; };
-/** One of the finds, as a line drawing `s` across, centred on (x, y). */
-export function drawFind(c, icon, x, y, s, col, width = 1.7) { c.save(); c.translate(x, y); c.scale(s / 24, s / 24); c.translate(-12, -12); c.strokeStyle = col; c.lineWidth = width; c.lineCap = c.lineJoin = 'round'; c.stroke(shape(icon)); c.restore(); }
+import { drawIcon } from './icons.js';
 
 export function makeDrama(course, look) {
   const { land, even } = course, S = look.snow, mine = RELICS[course.def.id] || [];
@@ -100,7 +97,7 @@ export function makeDrama(course, look) {
           c.fillStyle = '#ff5a43'; c.beginPath(); c.moveTo(bx - R * 0.98, by + R * 0.1); c.quadraticCurveTo(bx, by + R * 0.42, bx + R * 0.98, by + R * 0.1); c.lineTo(bx + R * 0.8, by + R * 0.5); c.quadraticCurveTo(bx, by + R * 0.78, bx - R * 0.8, by + R * 0.5); c.fill();
         }
         if (gone) { c.globalAlpha = 1; return; }
-        const pulse = 1 + 0.07 * Math.sin(t * 3 + i); c.globalAlpha = 0.28 * a; c.fillStyle = '#ffd98c'; c.beginPath(); c.arc(X, Y, s * 1.05 * pulse, 0, TAU); c.fill(); c.globalAlpha = 0.92 * a; c.fillStyle = '#10181f'; c.beginPath(); c.arc(X, Y, s * 0.78, 0, TAU); c.fill(); c.strokeStyle = '#ffd98c'; c.lineWidth = 1.6; c.stroke(); drawFind(c, mine[i].icon, X, Y, s, '#ffe9cf', 1.9); c.globalAlpha = 1;
+        const pulse = 1 + 0.07 * Math.sin(t * 3 + i); c.globalAlpha = 0.28 * a; c.fillStyle = '#ffd98c'; c.beginPath(); c.arc(X, Y, s * 1.05 * pulse, 0, TAU); c.fill(); c.globalAlpha = 0.92 * a; c.fillStyle = '#10181f'; c.beginPath(); c.arc(X, Y, s * 0.78, 0, TAU); c.fill(); c.strokeStyle = '#ffd98c'; c.lineWidth = 1.6; c.stroke(); drawIcon(c, mine[i].icon, X, Y, s, '#ffe9cf', 1.9); c.globalAlpha = 1;
       });
     },
     name: i => mine[i]?.name,

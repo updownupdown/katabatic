@@ -57,7 +57,7 @@ export function makeView(sim, look, opt = {}) {
       case 'skipped': say(e.v > 1 ? 'Over ' + e.v + ' hills' : 'Over the hill'); break; case 'float': puff(4, 2); break;
       case 'snag': shake = 0.6; say('Kite caught'); break; case 'under': say('Under'); break; case 'near': kick = Math.max(kick, 0.4); break;
       case 'water': shake = 0.8; for (let i = 0; i < 26; i++) chips.push({ x: e.x + Math.random() * 6 - 2, y: e.y + 0.4, vx: Math.random() * 14 - 4, vy: 5 + Math.random() * 11, l: 0.9 + Math.random() * 0.5, r: 2 + Math.random() * 5, a: Math.random() * 6 }); break;
-      case 'rope': say('Rope back'); break; case 'back': dust.length = chips.length = trail.length = 0; camY = course.even(sim.x); veil = 1; break;
+      case 'rope': say('+1 heart'); break; case 'back': dust.length = chips.length = trail.length = 0; camY = course.even(sim.x); veil = 1; break;
       case 'full': sky.surge(); break;
       case 'light': for (let i = 0; i < 5; i++) sparks.push({ x: e.x, y: e.y, vx: sim.vx * 0.6 + (Math.random() - 0.5) * 14, vy: (Math.random() - 0.3) * 12, l: 0.5 }); break;
       case 'smash': case 'clip': case 'ice': {
@@ -217,10 +217,12 @@ export function makeView(sim, look, opt = {}) {
       for (let i = 0; i < n; i++) { const q = Math.min(z.x0 + 4 + i * 17, z.x1 - 1), X = px(q), Y = py(land(q)); c.moveTo(X, Y); c.lineTo(X + sx, Y - sy); } c.stroke();
       c.fillStyle = CORAL; c.beginPath(); for (let i = 0; i < n; i++) { const q = Math.min(z.x0 + 4 + i * 17, z.x1 - 1), X = px(q) + sx, Y = py(land(q)) - sy; c.moveTo(X + 1.9, Y); c.arc(X, Y, 1.9, 0, TAU); } c.fill();
     }
-    for (const l of course.lips) if (l.kind !== 'roll' && l.kind !== 'hill' && !l.flat && l.x > x0 - 5 && l.x - 9 < x1) for (const o of l.kind === 'gap' && l.size !== 'slot' ? [-26, -13, 0] : [0]) {
-      const X = px(l.x + o - 0.3), Y = py(land(l.x + o - 0.3)), f = Math.max(17, 2.7 * k);
-      c.strokeStyle = look.ink || INK; c.lineWidth = Math.max(1.4, 0.2 * k); c.beginPath(); c.moveTo(X, Y); c.lineTo(X, Y - f); c.stroke();
-      c.fillStyle = CORAL; c.beginPath(); c.moveTo(X, Y - f); c.quadraticCurveTo(X + f * 0.3, Y - f * 1.04 + Math.sin(t * 9 + o) * 2, X + f * 0.66, Y - f * 0.8 + Math.sin(t * 9 + 1 + o) * 2); c.lineTo(X, Y - f * 0.56); c.fill();
+    // An edge to jump from: chevrons painted up the ramp, brighter as it nears, and an arrow sign where you let go.
+    for (const l of course.lips) if (l.kind !== 'roll' && l.kind !== 'hill' && !l.flat && l.x > x0 - 5 && l.x - 26 < x1) {
+      const big = l.kind === 'gap' && l.size !== 'slot'; c.strokeStyle = CORAL; c.lineCap = c.lineJoin = 'round'; c.lineWidth = Math.max(2, 0.34 * k);
+      for (let i = 0; i < (big ? 5 : 2); i++) { const q = l.x - 3.4 - i * 3.6, a = Math.atan(course.slope(q)), X = px(q), Y = py(land(q) - 1.35), s = 0.72 * k, C = Math.cos(a) * s, N = Math.sin(a) * s, beat = 0.75 + 0.25 * Math.sin(t * 5 + i * 1.1); c.globalAlpha = (1 - i * 0.15) * beat; c.beginPath(); c.moveTo(X - 0.55 * C - 0.8 * N, Y + 0.55 * N - 0.8 * C); c.lineTo(X + 0.45 * C, Y - 0.45 * N); c.lineTo(X - 0.55 * C + 0.8 * N, Y + 0.55 * N + 0.8 * C); c.stroke(); }
+      c.globalAlpha = 1; const X = px(l.x - 0.3), Y = py(land(l.x - 0.3)), f = Math.max(17, 2.6 * k), r = f * 0.33, sy = Y - f - r * 0.6; c.strokeStyle = look.ink || INK; c.lineWidth = Math.max(1.4, 0.2 * k); c.beginPath(); c.moveTo(X, Y); c.lineTo(X, sy); c.stroke();
+      c.fillStyle = CORAL; c.beginPath(); c.moveTo(X, sy - r * 1.3); c.lineTo(X + r * 1.3, sy); c.lineTo(X, sy + r * 1.3); c.lineTo(X - r * 1.3, sy); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = Math.max(1.5, r * 0.24); c.beginPath(); c.moveTo(X, sy + r * 0.55); c.lineTo(X, sy - r * 0.55); c.moveTo(X - r * 0.42, sy - r * 0.1); c.lineTo(X, sy - r * 0.58); c.lineTo(X + r * 0.42, sy - r * 0.1); c.stroke();
     }
     for (const b of course.ice) {
       if (b.broken || b.x < x0 - 3 || b.x > x1 + 3) continue;

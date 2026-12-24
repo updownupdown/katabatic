@@ -1,7 +1,8 @@
-// Menus and the little that is shown while riding. All of it is drawn on the same canvas as the game.
+// Menus and the little that is shown while riding, all drawn on the same canvas as the game.
 //
-// The landscape is the backdrop everywhere. A rail on the left goes straight from
-// one page to another, and panels take their colour from whatever sky is behind.
+// One system: the landscape is the backdrop, a rail of icons goes straight from page to page,
+// panels take their colour from the sky behind. Four sizes of type (26, 19, 15, 13), steps of 8,
+// corners of 16. Coral is the one thing to press next, gold is what you have won.
 // Nothing you can press is smaller than 46 units on a screen 400 units high.
 import { clamp, lerp, ease, hash, mix, alpha, TAU } from './util.js';
 import { CORAL, CREAM, WINGS } from './view.js';
@@ -10,15 +11,15 @@ import { KITE_LIST, NIGHT_NEEDS, OPEN_ALL } from './save.js';
 import { LEVELS } from './levels.js';
 import { KITES } from './sim.js';
 import { MOVES } from './moves.js';
-import { RELICS, HOW, relicCount } from './relics.js';
-import { drawFind } from './drama.js';
+import { RELICS, HOW } from './relics.js';
+import { drawIcon } from './icons.js';
 
 const F = (w, s) => `${w} ${s}px Archivo, system-ui, sans-serif`;
-const DARK = 'rgba(4,12,16,', SOFT = alpha(CREAM, 0.8), PEACH = '#ffb39a';
+const BIG = F(700, 26), HEAD = F(700, 19), BODY = F(400, 15), BOLD = F(600, 15), TINY = F(600, 13);
+const DARK = 'rgba(4,12,16,', SOFT = alpha(CREAM, 0.78), DIM = alpha(CREAM, 0.45), PEACH = '#ffb39a', GOLD = '#ffd98c', ONCORAL = '#1a0a0c', PAD = 16, RAIL = 72;
 const PAGES = [['crossings', 'Crossings'], ['moves', 'Moves'], ['kites', 'Kites'], ['finds', 'Finds'], ['settings', 'Settings']];
+export const MEDALS = [['hut', 'Reach the hut'], ['flow', 'Half the way in flow'], ['whole', 'No falls or crashes']];
 export const clockText = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-const km = m => `${(m / 1000).toFixed(1)} km`;
-
 const relicHow = (d, j) => d.phrases.filter(p => p[0] === 'relic')[j]?.[1];
 
 export function makeUI() {
@@ -27,6 +28,7 @@ export function makeUI() {
 
   const text = (c, s, x, y, font, col = CREAM, align = 'left') => { c.font = font; c.fillStyle = col; c.textAlign = align; c.textBaseline = 'alphabetic'; c.fillText(s, x, y); };
   const box = (c, x, y, w, h, r, col) => { c.fillStyle = col; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); };
+  const ring = (c, x, y, w, h, r, col, lw) => { c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); c.roundRect(x + lw / 2, y + lw / 2, w - lw, h - lw, r - lw / 2); c.stroke(); };
   // A press area is cut to the window it is drawn in, so nothing that has slid out of sight can be pressed.
   let port = null; const hit = (id, x, y, w, h) => { let X = x + w, Y = y + h; if (port) { x = Math.max(x, port[0]); y = Math.max(y, port[1]); X = Math.min(X, port[2]); Y = Math.min(Y, port[3]); } if (X - x > 4 && Y - y > 4) hits.push({ id, x, y, w: X - x, h: Y - y }); };
   /** Draw and press only inside this rectangle, until shut(). */
@@ -34,44 +36,37 @@ export function makeUI() {
   /** Break a line of text to fit a width. */
   const wrap = (c, s, font, w) => { c.font = font; const out = []; let line = ''; for (const word of s.split(' ')) { const next = line ? line + ' ' + word : word; if (c.measureText(next).width > w && line) { out.push(line); line = word; } else line = next; } if (line) out.push(line); return out; };
   const para = (c, s, x, y, font, w, gap, col, align) => { const l = wrap(c, s, font, w); l.forEach((q, i) => text(c, q, x, y + i * gap, font, col, align)); return y + l.length * gap; };
+  /** While pressed, a thing sinks a little. Everything you can press does the same. */
+  const sink = (c, id, x, y, w, h, fn) => { if (pressed !== id) return fn(false); c.save(); c.translate(x + w / 2, y + h / 2); c.scale(0.965, 0.965); c.translate(-x - w / 2, -y - h / 2); fn(true); c.restore(); };
 
+  /** main: coral. stack: the icon sits over a small label. */
   function button(c, id, label, x, y, w, o = {}) {
-    const h = o.h || 48, down = pressed === id, main = o.main;
-    if (main) box(c, x, y, w, h, h / 2, down ? '#ff8a74' : CORAL);
-    else { box(c, x, y, w, h, h / 2, down ? alpha(CREAM, 0.3) : alpha(ink, 0.5)); c.strokeStyle = alpha(CREAM, 0.42); c.lineWidth = 1.4; c.beginPath(); c.roundRect(x + 0.7, y + 0.7, w - 1.4, h - 1.4, h / 2); c.stroke(); }
-    if (o.sub) { text(c, label, x + w / 2, y + h / 2 - 1, F(700, 19), main ? '#1a0a0c' : CREAM, 'center'); text(c, o.sub, x + w / 2, y + h / 2 + 17, F(400, 14), main ? '#3d1512' : SOFT, 'center'); }
-    else text(c, label, x + w / 2, y + h / 2 + 6, F(600, 17), main ? '#1a0a0c' : CREAM, 'center');
-    hit(id, x - 3, y - 3, w + 6, h + 6);
+    const h = o.h || 48, r = o.stack ? 16 : h / 2, col = o.main ? ONCORAL : CREAM;
+    sink(c, id, x, y, w, h, down => {
+      box(c, x, y, w, h, r, o.main ? (down ? '#ff8a74' : CORAL) : alpha(CREAM, down ? 0.26 : 0.13));
+      if (o.stack) { drawIcon(c, o.icon, x + w / 2, y + h / 2 - 9, 25, o.off ? DIM : col); if (o.off) { c.strokeStyle = CREAM; c.lineWidth = 2; c.beginPath(); c.moveTo(x + w / 2 - 13, y + h / 2 + 3); c.lineTo(x + w / 2 + 13, y + h / 2 - 21); c.stroke(); } text(c, label, x + w / 2, y + h - 10, TINY, o.off ? DIM : col, 'center'); return; }
+      c.font = o.sub ? HEAD : F(700, 17); const tw = Math.max(c.measureText(label).width, o.sub ? (c.font = TINY, c.measureText(o.sub).width) : 0), iw = o.icon ? (o.big || 22) + 9 : 0, X = x + (w - tw - iw) / 2;
+      if (o.icon) drawIcon(c, o.icon, X + iw / 2 - 4, y + h / 2, o.big || 22, col, 2.2, o.icon === 'play');
+      if (o.sub) { text(c, label, X + iw, y + h / 2 - 1, HEAD, col); text(c, o.sub, X + iw, y + h / 2 + 16, TINY, o.main ? '#4a1812' : SOFT); } else text(c, label, X + iw, y + h / 2 + 6, F(700, 17), col);
+    });
+    hit(id, x - 4, y - 4, w + 8, h + 8);
   }
-  const flag = (c, x, y, s, on) => {
-    c.strokeStyle = CREAM; c.globalAlpha *= on ? 1 : 0.5; c.lineWidth = 1.6; c.lineCap = 'round'; c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - s); c.stroke();
-    c.beginPath(); c.moveTo(x, y - s); c.quadraticCurveTo(x + s * 0.35, y - s * 1.05, x + s * 0.72, y - s * 0.76); c.lineTo(x, y - s * 0.5); c.closePath();
-    if (on) { c.fillStyle = CORAL; c.fill(); } else { c.lineWidth = 1.2; c.stroke(); } if (!on) c.globalAlpha *= 2;
-  };
-  const tick = (c, x, y, col = CORAL) => { c.strokeStyle = col; c.lineWidth = 2.6; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(x - 5, y); c.lineTo(x - 1.5, y + 4); c.lineTo(x + 6, y - 5); c.stroke(); };
+  /** A medal is a coin with its own sign: the hut, the wave of flow, the shield of an unbroken ride. */
+  function medal(c, x, y, r, icon, on) { c.fillStyle = on ? GOLD : alpha(CREAM, 0.1); c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); if (!on) { c.strokeStyle = alpha(CREAM, 0.35); c.lineWidth = 1.3; c.stroke(); } drawIcon(c, icon, x, y, r * 1.25, on ? '#3a2408' : alpha(CREAM, 0.55), 2.3); }
+  const toggle = (c, r, y, on) => { box(c, r - 46, y - 13, 46, 26, 13, on ? CORAL : alpha(CREAM, 0.22)); c.fillStyle = CREAM; c.beginPath(); c.arc(on ? r - 13 : r - 33, y, 9.5, 0, TAU); c.fill(); };
   const canopy = (c, r, top, main) => { for (const [o, q, col] of [[0.95, -0.02, main], [0.95, 0.52, top]]) { c.fillStyle = col; c.beginPath(); c.moveTo(-r, r * 0.4); c.bezierCurveTo(-r * 0.95, -r * o, r * 0.95, -r * o, r, r * 0.4); c.bezierCurveTo(r * 0.72, -r * q, -r * 0.72, -r * q, -r, r * 0.4); c.fill(); } };
+  /** One to four small peaks: how hard a crossing is. */
+  const peaks = (c, x, y, n) => { for (let i = 0; i < 4; i++) { c.fillStyle = i < n ? CREAM : alpha(CREAM, 0.3); c.beginPath(); c.moveTo(x + i * 13, y); c.lineTo(x + 5.5 + i * 13, y - 10); c.lineTo(x + 11 + i * 13, y); c.fill(); } };
 
-  /** One small drawing for each page. */
-  function icon(c, id, x, y, on) {
-    c.save(); c.translate(x, y); c.strokeStyle = on ? CORAL : CREAM; c.lineWidth = 2; c.lineCap = c.lineJoin = 'round'; c.beginPath();
-    if (id === 'crossings') { c.moveTo(-12, 8); c.lineTo(-4, -5); c.lineTo(1, 2); c.lineTo(5, -3); c.lineTo(12, 8); c.closePath(); }
-    else if (id === 'moves') { c.moveTo(-12, 8); c.quadraticCurveTo(-1, -17, 10, 2); c.moveTo(10, 2); c.lineTo(10.5, -5); c.moveTo(10, 2); c.lineTo(3.5, 0); }
-    else if (id === 'kites') { c.moveTo(-11, -1); c.bezierCurveTo(-9, -12, 9, -12, 11, -1); c.bezierCurveTo(6, -5, -6, -5, -11, -1); c.moveTo(-11, -1); c.lineTo(0, 10); c.lineTo(11, -1); }
-    else if (id === 'finds') { c.arc(0, -4, 7.5, 0.75 * Math.PI, 2.25 * Math.PI); c.lineTo(0, 7); c.closePath(); c.moveTo(-2.5, 11); c.lineTo(2.5, 11); }
-    else if (id === 'settings') { for (const [Y, k] of [[-6, 4], [1, -4], [8, 6]]) { c.moveTo(-11, Y); c.lineTo(k - 3.5, Y); c.moveTo(k + 3.5, Y); c.lineTo(11, Y); c.moveTo(k + 3, Y); c.arc(k, Y, 3, 0, TAU); } }
-    else { c.moveTo(4, -8); c.lineTo(-5, 0); c.lineTo(4, 8); }
-    c.stroke(); c.restore();
-  }
-  const railW = () => edge + 86, calm = q => mix(ink, deep, q);   // plain panels, for words that sit beside a moving scene
-  /** The dimmed landscape, the rail, and a heading. Gives back where the page begins. */
-  function page(c, W, H, dt, at, title, o = {}) {
+  const railW = () => edge + RAIL, calm = q => mix(ink, deep, q);   // plain panels, for words that sit beside a moving scene
+  /** The dimmed landscape and the rail. Gives back where the page begins. */
+  function page(c, W, H, dt, at, o = {}) {
     fade = Math.min(1, fade + dt * 4); if (!o.clear) { c.fillStyle = alpha(ink, 0.62); c.fillRect(0, 0, W, H); }
-    const w = railW(), mid = edge + 43; c.fillStyle = o.clear ? calm(0.1) : alpha(ink, 0.55); c.fillRect(0, 0, w, H);
-    if (pressed === 'back') box(c, mid - 26, 8, 52, 48, 14, alpha(CREAM, 0.16)); icon(c, 'back', mid, 32); hit('back', 0, 0, w, 62);
-    if (!o.held) PAGES.forEach(([id, name], i) => { const y = 62 + i * 67, on = id === at; if (on || pressed === id) box(c, mid - 37, y, 74, 62, 14, alpha(CREAM, on ? 0.13 : 0.2)); icon(c, id, mid, y + 22, on); text(c, name, mid, y + 51, F(600, 13.5), on ? CREAM : SOFT, 'center'); if (!on) hit(id, 0, y - 2, w, 66); });
-    if (title) text(c, title, w + 24, 47, F(700, 28)); return w + 24;
+    const w = railW(), mid = edge + RAIL / 2; c.fillStyle = o.clear ? calm(0.1) : alpha(ink, 0.5); c.fillRect(0, 0, w, H);
+    sink(c, 'back', mid - 24, 8, 48, 44, down => { if (down) box(c, mid - 26, 8, 52, 44, PAD, alpha(CREAM, 0.16)); drawIcon(c, 'back', mid, 30, 26, CREAM, 2.2); }); hit('back', 0, 0, w, 57);
+    if (!o.held) PAGES.forEach(([id, name], i) => { const y = 58 + i * 68, on = id === at; sink(c, id, mid - 32, y, 64, 62, down => { if (on || down) box(c, mid - 32, y, 64, 62, PAD, alpha(CREAM, on ? 0.14 : 0.2)); drawIcon(c, id, mid, y + 23, 27, on ? CORAL : CREAM); text(c, name, mid, y + 52, F(600, 12.5), on ? CREAM : SOFT, 'center'); }); if (!on) hit(id, 0, y - 1, w, 68); });
+    return w + PAD;
   }
-  const tally = (c, W, st) => { const s = `${st.flags} of ${LEVELS.length * 3}`; c.font = F(600, 15); const w = c.measureText(s).width; text(c, s, W - inset, 45, F(600, 15), CREAM, 'right'); flag(c, W - inset - w - 24, 48, 20, true); };
   /** Glide a list along with the finger, and let it settle softly at the ends. */
   function slide(id, max, dt, x, y, w, h, vert) {
     const s = slides[id] ||= { at: 0, v: 0 }; s.max = Math.max(0, max); s.vert = vert; s.box = [x, y, w, h]; s.seen = true;
@@ -104,57 +99,54 @@ export function makeUI() {
 
   const self = {
     get hits() { return hits; },
-    begin(ins, look) { hits = []; for (const k in slides) slides[k].seen = false; edge = ins || 0; inset = Math.max(26, edge); if (look) { ink = look.ink || '#04100f'; pale = !!look.hud; deep = look.snow[4]; tone = mix(ink, deep, 0.5); } },
+    begin(ins, look) { hits = []; for (const k in slides) slides[k].seen = false; edge = ins || 0; inset = Math.max(20, edge); if (look) { ink = look.ink || '#04100f'; pale = !!look.hud; deep = look.snow[4]; tone = mix(ink, deep, 0.5); } },
     enter() { fade = 0; pressed = null; owner = null; drag = null; hits = []; for (const k in slides) slides[k].v = 0; },
     get fade() { return fade; },
+    /** How much of the guide the rail and the list of moves take up. */
+    guideW: W => RAIL + (W < 640 ? 148 : 172),
 
     title(c, W, H, dt, st) {
       fade = Math.min(1, fade + dt * 1.6);
       const g = c.createLinearGradient(W * 0.36, 0, W * 0.8, 0); g.addColorStop(0, alpha(ink, 0)); g.addColorStop(1, alpha(ink, pale ? 0.8 : 0.5)); if (pale) g.addColorStop(0.45, alpha(ink, 0.62)); c.fillStyle = g; c.fillRect(W * 0.36, 0, W * 0.64, H);
-      const q = c.createLinearGradient(0, H - 120, 0, H); q.addColorStop(0, alpha(ink, 0)); q.addColorStop(0.45, alpha(ink, 0.62)); q.addColorStop(1, alpha(ink, 0.85)); c.fillStyle = q; c.fillRect(0, H - 120, W, 120);
-      const size = Math.min(68, W * 0.094), w = size * 4.62, x = W - inset - w - Math.max(0, W - 760) * 0.12; c.save(); c.globalAlpha = fade; text(c, 'Katabatic', x - 3, 118, F(700, size));
-      text(c, 'The wind that runs down off the ice', x + 1, 146, F(400, Math.min(16, w / 17.5)), CREAM); c.restore();
-      button(c, 'play', 'Ride', x, 176, Math.min(236, w), { main: true, h: 66, sub: st.next });
-      const tw = Math.min(142, (W - inset * 2) / PAGES.length), x0 = W / 2 - tw * PAGES.length / 2;
-      PAGES.forEach(([id, name], i) => { const X = x0 + i * tw; if (pressed === id) box(c, X + 6, H - 76, tw - 12, 68, 14, alpha(CREAM, 0.18)); icon(c, id, X + tw / 2, H - 50); text(c, name, X + tw / 2, H - 20, F(600, 15), CREAM, 'center'); hit(id, X, H - 84, tw, 84); });
+      const q = c.createLinearGradient(0, H - 116, 0, H); q.addColorStop(0, alpha(ink, 0)); q.addColorStop(0.45, alpha(ink, 0.62)); q.addColorStop(1, alpha(ink, 0.85)); c.fillStyle = q; c.fillRect(0, H - 116, W, 116);
+      const size = Math.min(68, W * 0.094), w = size * 4.62, x = W - inset - w - 8 - Math.max(0, W - 760) * 0.12; c.save(); c.globalAlpha = fade; text(c, 'Katabatic', x - 3, 124, F(700, size)); text(c, 'The wind that runs down off the ice', x + 1, 151, F(400, Math.min(15, w / 18))); c.restore();
+      button(c, 'play', 'Ride', x, 178, Math.min(236, w), { main: true, h: 66, icon: 'play', big: 30, sub: st.next });
+      const tw = Math.min(136, (W - inset * 2) / PAGES.length), x0 = W / 2 - tw * PAGES.length / 2;
+      PAGES.forEach(([id, name], i) => { const X = x0 + i * tw; sink(c, id, X, H - 74, tw, 66, down => { if (down) box(c, X + 8, H - 74, tw - 16, 66, PAD, alpha(CREAM, 0.18)); drawIcon(c, id, X + tw / 2, H - 49, 29, CREAM); text(c, name, X + tw / 2, H - 18, TINY, CREAM, 'center'); }); hit(id, X, H - 82, tw, 82); });
     },
 
     crossings(c, W, H, dt, st) {
-      const cw = 218, ch = 278, gap = 14, y = 70, list = st.cards, x0 = page(c, W, H, dt, 'crossings', 'Crossings'), at = slide('crossings', list.length * (cw + gap) - gap - (W - x0 - inset), dt, x0 - 24, 60, W, 300); tally(c, W, st);
+      const cw = 196, gap = 12, y = PAD, ch = H - PAD * 2, list = st.cards, x0 = page(c, W, H, dt, 'crossings'), at = slide('crossings', list.length * (cw + gap) - gap - (W - x0 - inset), dt, x0 - PAD, 0, W, H);
       open(c, railW(), 0, W, H);
       list.forEach((d, i) => {
-        const x = x0 + i * (cw + gap) - at + (1 - ease(3, fade * 1.6)) * (30 + i * 12); if (x > W || x + cw < railW()) return;
-        const img = d.img ||= (st.budget-- > 0 ? poster(d.def, cw, ch, st.scale) : null), down = pressed === 'go:' + i;
-        c.save(); if (down) { c.translate(x + cw / 2, y + ch / 2); c.scale(0.97, 0.97); c.translate(-x - cw / 2, -y - ch / 2); }
-        c.beginPath(); c.roundRect(x, y, cw, ch, 18); c.fillStyle = d.def.look.snow[4]; c.fill(); c.clip(); if (img) c.drawImage(img, x, y, cw, ch);
-        const g = c.createLinearGradient(0, y + ch - 142, 0, y + ch), dk = d.def.look.ink || '#04100f'; g.addColorStop(0, alpha(dk, 0)); g.addColorStop(0.42, alpha(dk, 0.72)); g.addColorStop(1, alpha(dk, 0.92)); c.fillStyle = g; c.fillRect(x, y + ch - 142, cw, 142);
-        if (!d.open) { c.fillStyle = alpha(dk, 0.55); c.fillRect(x, y, cw, ch); }
-        const own = RELICS[d.def.id]; if (own) { box(c, x + cw - 104, y + 10, 94, 32, 16, alpha(dk, 0.6)); own.forEach((r, j) => { const X = x + cw - 86 + j * 29, Y = y + 26; if (d.finds?.[j]) drawFind(c, r.icon, X, Y, 22, '#ffd98c', 1.9); else { c.fillStyle = alpha(CREAM, 0.4); c.beginPath(); c.arc(X, Y, 2.6, 0, TAU); c.fill(); } }); }
-        text(c, d.def.name, x + 16, y + ch - 82, F(700, 20)); para(c, d.open ? d.def.sub : d.why, x + 16, y + ch - 62, F(400, 14.5), cw - 30, 17, alpha(CREAM, 0.88));
-        if (d.open && !d.def.endless) { for (let j = 0; j < 3; j++) flag(c, x + 18 + j * 24, y + ch - 13, 18, d.flags[j]); }
-        text(c, d.best || (d.km && !d.def.endless ? km(d.km) : ''), x + cw - 16, y + ch - 15, F(600, 14.5), CREAM, 'right');
-        c.restore(); if (d.open) hit('go:' + i, x, y, cw, ch);
+        const x = x0 + i * (cw + gap) - at + (1 - ease(3, fade * 1.6)) * (30 + i * 12), id = 'go:' + i; if (x > W || x + cw < railW()) return;
+        const img = d.img ||= (st.budget-- > 0 ? poster(d.def, cw, ch, st.scale) : null), dk = d.def.look.ink || '#04100f', got = d.finds ? d.finds.filter(Boolean).length : 0;
+        sink(c, id, x, y, cw, ch, () => {
+          c.save(); c.beginPath(); c.roundRect(x, y, cw, ch, PAD); c.fillStyle = d.def.look.snow[4]; c.fill(); c.clip(); if (img) c.drawImage(img, x, y, cw, ch);
+          const g = c.createLinearGradient(0, y + ch - 150, 0, y + ch); g.addColorStop(0, alpha(dk, 0)); g.addColorStop(0.5, alpha(dk, 0.7)); g.addColorStop(1, alpha(dk, 0.9)); c.fillStyle = g; c.fillRect(x, y + ch - 150, cw, 150); if (!d.open) { c.fillStyle = alpha(dk, 0.55); c.fillRect(x, y, cw, ch); drawIcon(c, 'lock', x + cw / 2, y + 130, 40, CREAM); }
+          if (!d.def.endless) { box(c, x + 10, y + 10, 70, 26, 13, alpha(dk, 0.5)); peaks(c, x + 20, y + 28, Math.ceil((i + 1) / 2)); box(c, x + cw - 72, y + 10, 62, 26, 13, alpha(dk, 0.5)); drawIcon(c, 'finds', x + cw - 58, y + 23, 17, got ? GOLD : CREAM); text(c, `${got}/3`, x + cw - 20, y + 28, TINY, got ? GOLD : CREAM, 'right'); }
+          text(c, d.def.name, x + 14, y + ch - 54, HEAD);
+          if (!d.open) para(c, d.why, x + 14, y + ch - 34, TINY, cw - 28, 16, SOFT); else if (d.def.endless) text(c, d.best ? `Best ${d.best}` : 'A new road every day', x + 14, y + ch - 24, TINY, SOFT); else MEDALS.forEach(([icon], j) => medal(c, x + 27 + j * 31, y + ch - 26, 13, icon, d.flags[j]));
+          if (d.best && !d.def.endless) { text(c, d.best, x + cw - 14, y + ch - 21, BOLD, CREAM, 'right'); c.font = BOLD; drawIcon(c, 'clock', x + cw - 25 - c.measureText(d.best).width, y + ch - 26, 15, SOFT, 2.2); }
+          c.restore();
+        }); if (d.open) hit(id, x, y, cw, ch);
       });
       shut(c);
-      const key = [['Reach the hut'], ['In flow half the way'], ['No falls or crashes']]; let X = x0; c.font = F(400, 14);
-      for (const [s] of key) { flag(c, X, 385, 14, true); text(c, s, X + 15, 384, F(400, 14), SOFT); X += c.measureText(s).width + 36; if (X > W - 130) break; }
     },
-    reveal(i, W) { const s = slides.crossings ||= { at: 0, v: 0 }; s.at = clamp(i * 232 - (W - railW() - 24 - inset - 218) / 2, 0, Math.max(0, (LEVELS.length + 1) * 232 - 14 - (W - railW() - 24 - inset))); s.v = 0; s.to = null; },
+    reveal(i, W) { const s = slides.crossings ||= { at: 0, v: 0 }, room = W - railW() - PAD - inset; s.at = clamp(i * 208 - (room - 196) / 2, 0, Math.max(0, (LEVELS.length + 1) * 208 - 12 - room)); s.v = 0; s.to = null; },
 
     /** The guide: a list on the left, and on the right the move itself, ridden for real. */
     moves(c, W, H, dt, st) {
-      const x0 = page(c, W, H, dt, 'moves', '', { clear: true, held: st.held }) - 24, lw = W < 640 ? 142 : 166, row = 50, m = MOVES[st.move], show = st.show;
+      const x0 = page(c, W, H, dt, 'moves', { clear: true, held: st.held }) - PAD, lw = self.guideW(W) - RAIL, row = 48, m = MOVES[st.move], show = st.show;
       c.fillStyle = calm(0.32); c.fillRect(x0, 0, lw, H);
       const at = slide('moves', MOVES.length * row + 16 - H, dt, x0, 0, lw, H, true); open(c, x0, 0, lw, H);
-      MOVES.forEach((q, i) => { const y = 8 + i * row - at; if (y > H || y + row < 0) return; const on = i === st.move; if (on || pressed === 'move:' + i) box(c, x0 + 6, y + 1, lw - 12, row - 2, 12, on ? CORAL : alpha(CREAM, 0.18)); text(c, q.name, x0 + 18, y + row / 2 + 6, F(600, 16), on ? '#1a0a0c' : CREAM); if (st.known[q.id]) tick(c, x0 + lw - 24, y + row / 2, on ? '#1a0a0c' : PEACH); hit('move:' + i, x0, y, lw, row); });
+      MOVES.forEach((q, i) => { const y = 8 + i * row - at, id = 'move:' + i, on = i === st.move, col = on ? ONCORAL : CREAM; if (y > H || y + row < 0) return; sink(c, id, x0 + 6, y, lw - 12, row, down => { if (on || down) box(c, x0 + 6, y + 1, lw - 12, row - 2, 14, on ? CORAL : alpha(CREAM, 0.18)); drawIcon(c, q.id, x0 + 25, y + row / 2, 21, col, 2.1); text(c, q.name, x0 + 43, y + row / 2 + 5, BOLD, col); if (st.known[q.id]) drawIcon(c, 'check', x0 + lw - 18, y + 14, 13, on ? ONCORAL : GOLD, 3.4); }); hit(id, x0, y, lw, row); });
       shut(c);
-      const px = x0 + lw, pw = W - px, tx = px + 22, bw = 104, tw = pw - 22 - Math.max(16, edge); c.font = F(600, 16.5); const lay = q => { const how = wrap(c, q.how, F(600, 16.5), tw), when = wrap(c, q.when, F(400, 15), tw - (pw > 440 ? bw + 20 : 0)); return { how, when, h: (pw > 440 ? 52 : 60) + how.length * 21 + (pw > 440 ? Math.max(66, when.length * 19 + 16) : when.length * 19 + 14) }; };
+      const px = x0 + lw, right = W - Math.max(PAD, edge), tx = px + PAD, wide = W - px > 440, bw = 106, tw = right - tx - (wide ? bw + PAD : 0), lay = q => { const how = wrap(c, q.how, BOLD, tw), when = wrap(c, q.when, BODY, tw); return { how, when, h: (wide ? 0 : 50) + 38 + (how.length + when.length) * 19 + 14 }; };
       // One height for every move, so the page doesn't jump as you go down the list.
-      if (tallest?.pw !== pw) tallest = { pw, h: Math.max(...MOVES.map(q => lay(q).h)) }; const { how, when } = lay(m), y = H - tallest.h;
-      c.fillStyle = calm(0.18); c.fillRect(px, y, pw, tallest.h);
-      text(c, m.name, tx, y + 33, F(700, 24)); how.forEach((l, i) => text(c, l, tx, y + (pw > 440 ? 58 : 68) + i * 21, F(600, 16.5))); when.forEach((l, i) => text(c, l, tx, y + (pw > 440 ? 62 : 72) + how.length * 21 + i * 19, F(400, 15), alpha(CREAM, 0.86)));
-      const wideText = pw > 440; button(c, 'try', 'Try it', W - Math.max(16, edge) - bw, wideText ? H - 58 : y + 8, bw, { main: true, h: wideText ? 48 : 40 });
-      if (show) self.pads(c, px + 22, 20, pw - 22 - Math.max(16, edge), show, st.set.swap);
+      if (tallest?.tw !== tw) tallest = { tw, h: Math.max(...MOVES.map(q => lay(q).h)) }; const { how, when } = lay(m), y = H - tallest.h;
+      c.fillStyle = calm(0.18); c.fillRect(px, y, W - px, tallest.h); text(c, m.name, tx, y + 28, HEAD); how.forEach((l, i) => text(c, l, tx, y + 50 + i * 19, BOLD)); when.forEach((l, i) => text(c, l, tx, y + 50 + (how.length + i) * 19, BODY, SOFT));
+      button(c, 'try', 'Try it', right - bw, wide ? y + (tallest.h - 48) / 2 : H - 56, bw, { main: true, h: 48, icon: 'play' }); if (show) self.pads(c, tx, 16, right - tx, show, st.set.swap);
     },
     /** Two small thumbs, doing what the rider's thumbs do. */
     pads(c, x, y, w, k, swap) {
@@ -167,85 +159,72 @@ export function makeUI() {
     },
 
     kites(c, W, H, dt, st) {
-      const n = KITE_LIST.length, x0 = page(c, W, H, dt, 'kites', 'Kites'), gap = 14, room = W - x0 - inset, w = clamp((room - gap * (n - 1)) / n, 150, 210), at = slide('kites', n * (w + gap) - gap - room, dt, x0 - 24, 60, W, 320), y = 76, h = 286; tally(c, W, st);
-      open(c, railW(), 0, W, H);
+      const n = KITE_LIST.length, x0 = page(c, W, H, dt, 'kites'), gap = 12, room = W - x0 - inset, w = clamp((room - gap * (n - 1)) / n, 150, 210), at = slide('kites', n * (w + gap) - gap - room, dt, x0 - PAD, 0, W, H), y = PAD, h = H - PAD * 2; open(c, railW(), 0, W, H);
       KITE_LIST.forEach((k, i) => {
-        const x = x0 + i * (w + gap) - at, open = OPEN_ALL || st.flags >= k.need, on = st.kite === k.id, col = WINGS[k.id], q = KITES[k.id];
-        box(c, x, y, w, h, 18, pressed === 'kite:' + k.id ? mix(tone, CREAM, 0.2) : alpha(tone, 0.88)); if (on) { c.strokeStyle = CORAL; c.lineWidth = 3; c.beginPath(); c.roundRect(x + 1.5, y + 1.5, w - 3, h - 3, 17); c.stroke(); }
-        const r = [40, 33, 50, 43][i]; c.save(); c.globalAlpha = open ? 1 : 0.35; c.translate(x + w / 2, y + 54); c.rotate(-0.25 + 0.05 * Math.sin((st.now || 0) * 1.4 + i)); c.strokeStyle = CREAM; c.lineWidth = 1.2; c.beginPath(); c.moveTo(-r, r * 0.4); c.lineTo(0, 60); c.lineTo(r, r * 0.4); c.stroke(); canopy(c, r, col.top, col.main); c.restore();
-        text(c, k.name, x + 16, y + 137, F(700, 20)); if (on) tick(c, x + w - 24, y + 130); if (open) para(c, k.text, x + 16, y + 156, F(400, 14), w - 26, 16.5, alpha(CREAM, 0.86));
-        if (!open) para(c, `Win ${k.need} flags to fly it`, x + 16, y + 178, F(400, 14.5), w - 28, 18, SOFT);
-        else [['Speed', (q.pull - 0.84) / 0.33], ['Float', (q.lift - 0.92) / 0.38], ['Turning', (q.quick - 5) / 16]].forEach(([s, v], j) => { const Y = y + 212 + j * 20; text(c, s, x + 16, Y, F(400, 14.5), SOFT); const bx = x + 78, bw = w - 94; box(c, bx, Y - 8, bw, 6, 3, alpha(CREAM, 0.2)); box(c, bx, Y - 8, bw * clamp(v, 0.12, 1), 6, 3, col.main); });
-        if (open) { text(c, on ? 'You fly this one' : 'Tap to fly', x + 16, y + h - 10, F(600, 14), on ? PEACH : SOFT); hit('kite:' + k.id, x, y, w, h); }
+        const x = x0 + i * (w + gap) - at, id = 'kite:' + k.id, free = OPEN_ALL || st.flags >= k.need, on = st.kite === k.id, col = WINGS[k.id], q = KITES[k.id];
+        sink(c, id, x, y, w, h, down => {
+          box(c, x, y, w, h, PAD, down ? mix(tone, CREAM, 0.2) : alpha(tone, 0.9)); if (on) { ring(c, x, y, w, h, PAD, CORAL, 3); c.fillStyle = CORAL; c.beginPath(); c.arc(x + w - 22, y + 22, 12, 0, TAU); c.fill(); drawIcon(c, 'check', x + w - 22, y + 22, 17, ONCORAL, 3); }
+          const r = [48, 39, 60, 51][i] * Math.min(1, w / 176); c.save(); c.globalAlpha = free ? 1 : 0.35; c.translate(x + w / 2, y + 88); c.rotate(-0.25 + 0.05 * Math.sin((st.now || 0) * 1.4 + i)); c.strokeStyle = CREAM; c.lineWidth = 1.2; c.beginPath(); c.moveTo(-r, r * 0.4); c.lineTo(0, 74); c.lineTo(r, r * 0.4); c.stroke(); canopy(c, r, col.top, col.main); c.restore();
+          text(c, k.name, x + 14, y + 203, HEAD); para(c, free ? k.text : `Win ${k.need} medals`, x + 14, y + 224, BODY, w - 24, 18, SOFT);
+          if (free) [['speed', (q.pull - 0.84) / 0.33], ['float', (q.lift - 0.92) / 0.38], ['turn', (q.quick - 5) / 16]].forEach(([s, v], j) => { const Y = y + h - 86 + j * 29, bx = x + 86, bw = w - 100; drawIcon(c, s, x + 24, Y, 18, SOFT, 2.1); text(c, ['Speed', 'Float', 'Turn'][j], x + 40, Y + 5, TINY, SOFT); box(c, bx, Y - 3, bw, 6, 3, alpha(CREAM, 0.2)); box(c, bx, Y - 3, bw * clamp(v, 0.12, 1), 6, 3, col.main); });
+        }); if (free) hit(id, x, y, w, h);
       });
       shut(c);
     },
 
     /** The shelf at home: what the Vesper party left on each crossing, or a hint where to look. */
     finds(c, W, H, dt, st) {
-      const cw = 296, ch = 300, gap = 14, y = 72, x0 = page(c, W, H, dt, 'finds', 'Finds'), room = W - x0 - inset, at = slide('finds', LEVELS.length * (cw + gap) - gap - room, dt, x0 - 24, 60, W, 330), got = Object.values(st.finds).reduce((n, q) => n + q.filter(Boolean).length, 0);
-      text(c, `${got} of ${relicCount}`, W - inset, 45, F(600, 15), CREAM, 'right'); if (W > 720) text(c, 'The Vesper party crossed here a long time ago', x0 + 92, 45, F(400, 15), SOFT);
-      open(c, railW(), 0, W, H);
+      const cw = 272, gap = 12, y = PAD, ch = H - PAD * 2, x0 = page(c, W, H, dt, 'finds'), room = W - x0 - inset, at = slide('finds', LEVELS.length * (cw + gap) - gap - room, dt, x0 - PAD, 0, W, H); open(c, railW(), 0, W, H);
       LEVELS.forEach((d, i) => {
-        const x = x0 + i * (cw + gap) - at; if (x > W || x + cw < railW()) return; box(c, x, y, cw, ch, 18, alpha(tone, 0.9)); text(c, d.name, x + 18, y + 31, F(700, 18));
-        RELICS[d.id].forEach((r, j) => { const Y = y + 46 + j * 84, on = st.finds[d.id]?.[j]; box(c, x + 16, Y, 50, 50, 14, alpha(CREAM, on ? 0.14 : 0.06)); if (on) drawFind(c, r.icon, x + 41, Y + 25, 34, '#ffd98c', 1.6); else text(c, '?', x + 41, Y + 32, F(600, 20), alpha(CREAM, 0.45), 'center'); text(c, on ? r.name : 'Not found yet', x + 78, Y + 14, F(600, 15.5), on ? CREAM : SOFT); para(c, on ? r.note : HOW[relicHow(d, j)] || '', x + 78, Y + 32, F(400, 14), cw - 94, 16.5, alpha(CREAM, on ? 0.88 : 0.72)); });
+        const x = x0 + i * (cw + gap) - at, own = st.finds[d.id] || [], n = own.filter(Boolean).length; if (x > W || x + cw < railW()) return; box(c, x, y, cw, ch, PAD, alpha(tone, 0.9)); text(c, d.name, x + 14, y + 29, HEAD); drawIcon(c, 'finds', x + cw - 52, y + 23, 18, n ? GOLD : SOFT); text(c, `${n}/3`, x + cw - 14, y + 28, TINY, n ? GOLD : SOFT, 'right');
+        RELICS[d.id].forEach((r, j) => { const Y = y + 46 + j * 108, on = own[j]; box(c, x + 12, Y, 58, 58, PAD, alpha(CREAM, on ? 0.15 : 0.06)); if (on) drawIcon(c, r.icon, x + 41, Y + 29, 38, GOLD, 1.6); else drawIcon(c, 'finds', x + 41, Y + 29, 28, alpha(CREAM, 0.3), 1.6); if (on) text(c, r.name, x + 82, Y + 15, BOLD); para(c, on ? r.note : HOW[relicHow(d, j)] || '', x + 82, Y + (on ? 34 : 24), F(400, 14), cw - 94, 17, SOFT); });
       });
       shut(c);
     },
 
     settings(c, W, H, dt, st) {
-      const x0 = page(c, W, H, dt, 'settings', 'Settings'), s = st.set, gap = 12, cw = Math.min(400, (W - x0 - inset - gap) / 2), one = cw < 205, w = one ? W - x0 - inset : cw;
-      const one0 = one, rows = [
-        ['music', 'Music', s.music], ['help', 'Landing help', ['Off', 'Light', 'Strong'], s.help], ['sound', 'Wind and skis', s.sound], ['gain', 'Kite thumb', ['Calm', 'Normal', 'Quick'], [0.8, 1, 1.3].indexOf(s.gain)],
-        ['buzz', 'Vibration', s.buzz], ['ghost', 'Race your best ride', s.ghost], ['swap', 'Kite side', ['Left', 'Right'], s.swap ? 0 : 1], ['saver', 'Save battery', s.saver], ['forget', 'Lessons', st.forgot ? 'Will show again' : 'Show again'],
-      ], rh = one0 ? 58 : 52, step = one0 ? 70 : 61, at = one ? slide('settings', rows.length * step - 12 - (H - 72), dt, x0, 60, w, H) : 0;
-      if (one) slides.settings.vert = true; open(c, railW(), 62, W, H);
+      const x0 = page(c, W, H, dt, 'settings'), s = st.set, gap = 12, room = W - x0 - inset, one = room < 440, w = one ? room : (room - gap) / 2;
+      const rows = [['music', 'Music', s.music], ['sound', 'Wind and skis', s.sound], ['buzz', 'Vibration', s.buzz], ['ghost', 'Race a ghost', s.ghost], ['saver', 'Save battery', s.saver], ['swap', 'Kite side', ['Left', 'Right'], s.swap ? 0 : 1], ['gain', 'Kite thumb', ['Calm', 'Normal', 'Quick'], [0.8, 1, 1.3].indexOf(s.gain)], ['help', 'Landing help', ['Off', 'Light', 'Strong'], s.help], ['forget', 'Show lessons again', st.forgot ? 'check' : 'restart']];
+      const rh = 58, step = 68, at = slide('settings', one ? rows.length * step + PAD - 10 + 24 - H : 0, dt, x0, 0, W, H, true); open(c, railW(), 0, W, H);
       rows.forEach(([id, name, v, i], n) => {
-        const x = one ? x0 : x0 + (n % 2) * (cw + gap), y = 72 + (one ? n : Math.floor(n / 2)) * step - at, r = x + w - 16; if (y > H || y < 0) return;
-        box(c, x, y, w, rh, 16, pressed === 'set:' + id ? mix(tone, CREAM, 0.2) : alpha(tone, 0.88)); text(c, name, x + 16, y + rh / 2 + 6, F(600, 16));
-        if (typeof v === 'boolean') { box(c, r - 46, y + rh / 2 - 13, 46, 26, 13, v ? CORAL : alpha(CREAM, 0.22)); c.fillStyle = CREAM; c.beginPath(); c.arc(v ? r - 13 : r - 33, y + rh / 2, 9.5, 0, TAU); c.fill(); }
-        else if (Array.isArray(v)) { text(c, v[i], r, y + rh / 2 + 1, F(600, 16), PEACH, 'right'); v.forEach((_, j) => box(c, r - (v.length - j) * 15 + 4, y + rh / 2 + 10, 11, 4, 2, j === i ? CORAL : alpha(CREAM, 0.28))); }
-        else text(c, v, r, y + rh / 2 + 6, F(600, 16), PEACH, 'right');
-        hit('set:' + id, x, y - 5, w, rh + 10);
+        const x = one ? x0 : x0 + (n > 4 ? 1 : 0) * (w + gap), y = PAD + (one ? n : n % 5) * step - at, r = x + w - 14, mid = y + rh / 2, key = 'set:' + id; if (y > H || y + rh < 0) return;
+        sink(c, key, x, y, w, rh, down => { box(c, x, y, w, rh, PAD, down ? mix(tone, CREAM, 0.2) : alpha(tone, 0.9)); drawIcon(c, id, x + 27, mid, 23, SOFT); text(c, name, x + 50, mid + 5, BOLD);
+          if (typeof v === 'boolean') toggle(c, r, mid, v); else if (Array.isArray(v)) { text(c, v[i], r, mid + 1, BOLD, PEACH, 'right'); v.forEach((_, j) => box(c, r - (v.length - j) * 15 + 4, mid + 10, 11, 4, 2, j === i ? CORAL : alpha(CREAM, 0.28))); } else drawIcon(c, v, r - 12, mid, 22, PEACH, 2.2); }); hit(key, x, y - 4, w, rh + 8);
       });
-      shut(c); text(c, st.version, W - inset, 45, F(400, 14), alpha(CREAM, 0.6), 'right');
+      text(c, st.version, one ? x0 + w : W - inset, one ? PAD + rows.length * step + 14 - at : H - PAD - 4, TINY, DIM, 'right'); shut(c);
     },
 
     pause(c, W, H, dt, st) {
       fade = Math.min(1, fade + dt * 5); c.fillStyle = alpha(ink, 0.42 * fade); c.fillRect(0, 0, W, H);
-      const w = Math.min(420, W - inset * 2), x = W - inset - w, i = w - 44, X = x + 22, third = (i - 20) / 3; box(c, x, 22, w, 356, 22, alpha(ink, 0.8));
-      text(c, 'Paused', X, 66, F(700, 28)); const sub = st.left != null ? `${st.name}, ${st.left}` : st.name; text(c, sub, X, 89, F(400, 15), SOFT);
-      button(c, 'resume', 'Carry on', X, 108, i, { main: true, h: 60 });
-      if (st.practice) { button(c, 'restart', 'Start again', X, 182, i / 2 - 5, { h: 52 }); button(c, 'leave', 'Back to moves', X + i / 2 + 5, 182, i / 2 - 5, { h: 52 }); }
-      else { button(c, 'restart', 'Restart', X, 182, third, { h: 52 }); button(c, 'moves', 'Moves', X + third + 10, 182, third, { h: 52 }); button(c, 'leave', 'Leave', X + third * 2 + 20, 182, third, { h: 52 }); }
-      [['music', 'Music'], ['sound', 'Wind and skis']].forEach(([id, name], j) => { const y = 252 + j * 56, on = st.set[id], r = X + i - 4; if (pressed === 'set:' + id) box(c, X - 8, y, i + 16, 52, 12, alpha(CREAM, 0.14)); text(c, name, X + 4, y + 32, F(600, 16)); box(c, r - 46, y + 13, 46, 26, 13, on ? CORAL : alpha(CREAM, 0.22)); c.fillStyle = CREAM; c.beginPath(); c.arc(on ? r - 13 : r - 33, y + 26, 9.5, 0, TAU); c.fill(); hit('set:' + id, x, y, w, 54); });
+      const w = Math.min(332, W - inset * 2), x = W - inset - w, y = 20, X = x + PAD, i = w - PAD * 2, third = (i - 16) / 3, h = 80; box(c, x, y, w, 360, 24, alpha(ink, 0.82));
+      text(c, st.name, X + 2, y + 38, F(700, 22)); if (st.left != null) text(c, st.left, X + 2, y + 59, BODY, SOFT);
+      button(c, 'resume', 'Carry on', X, y + 76, i, { main: true, h: 72, icon: 'play', big: 30 });
+      const row = (list, Y) => list.forEach(([id, name, icon, off], j) => button(c, id, name, X + j * (third + 8), Y, third, { h, icon, stack: true, off }));
+      row([['restart', 'Restart', 'restart'], ...(st.practice ? [] : [['moves', 'Moves', 'moves']]), ['leave', st.practice ? 'Moves' : 'Leave', 'leave']], y + 164); row([['set:music', 'Music', 'music', !st.set.music], ['set:sound', 'Sound', 'sound', !st.set.sound], ['set:buzz', 'Vibration', 'buzz', !st.set.buzz]], y + 252);
     },
 
     result(c, W, H, dt, r) {
-      fade = Math.min(1, fade + dt * 1.1); const e = 1 - (1 - fade) ** 3, w = Math.min(436, W - inset * 2), x = W - inset - w + (1 - e) * 60, y = 24, X = x + 24, i = w - 48; c.save(); c.globalAlpha = e;
-      box(c, x, y, w, 352, 22, alpha(ink, 0.84)); text(c, r.title, X, y + 44, F(700, 27)); text(c, r.line, X, y + 68, F(400, 15.5), alpha(CREAM, 0.88));
-      r.goals.forEach(([name, val, on], j) => { const Y = y + 100 + j * 27, a = clamp(fade * 5 - 1.6 - j, 0, 1); flag(c, X + 4, Y + 5, 20, on && a > 0); text(c, name, X + 34, Y, F(600, 16), on ? CREAM : SOFT); text(c, val, X + i, Y, F(600, 16), on ? PEACH : SOFT, 'right'); });
-      c.fillStyle = alpha(CREAM, 0.16); c.fillRect(X, y + 169, i, 1); if (r.trace?.length) strip(c, r, X, y + 176, i, 38, clamp(fade * 1.5 - 0.2, 0, 1));
-      if (r.tip) { text(c, 'Try this next time', X, y + 234, F(600, 14.5), PEACH); para(c, r.tip.text, X, y + 253, F(400, 14.5), i, 17, CREAM); }
-      else r.facts.forEach(([v, n], j) => { const fx = X + i * [0, 0.235, 0.5, 0.82][j]; text(c, v, fx, y + 244, F(700, 20)); text(c, n, fx, y + 262, F(400, 14), SOFT); });
+      fade = Math.min(1, fade + dt * 1.1); const e = 1 - (1 - fade) ** 3, w = Math.min(424, W - inset * 2), x = W - inset - w + (1 - e) * 60, y = 16, X = x + 20, i = w - 40; c.save(); c.globalAlpha = e;
+      box(c, x, y, w, H - 32, 24, alpha(ink, 0.86)); text(c, r.title, X, y + 38, BIG); text(c, r.line, X, y + 60, BODY, SOFT);
+      if (r.goals) r.goals.forEach(([icon, val, on], j) => { const col = X + i * (j + 0.5) / 3, a = clamp(fade * 5 - 1.6 - j, 0, 1); medal(c, col, y + 97, 19 + 5 * Math.sin(Math.PI * a) * (on ? 1 : 0), icon, on && a > 0.3); text(c, val, col, y + 133, BOLD, on ? GOLD : SOFT, 'center'); });
+      if (r.trace?.length) strip(c, r, X, y + 146, i, 42, clamp(fade * 1.5 - 0.2, 0, 1));
+      if (r.tip) { drawIcon(c, MOVES[r.tip.move]?.id || 'moves', X + 16, y + 225, 30, PEACH, 2); const l = wrap(c, r.tip.text, BODY, i - 46); l.forEach((q, j) => text(c, q, X + 44, y + 230 - (l.length - 1) * 9 + j * 18, BODY)); }
+      else r.facts.forEach(([icon, v, n], j) => { const fx = X + i * (j + 0.5) / 4; drawIcon(c, icon, fx, y + 206, 19, SOFT); text(c, v, fx, y + 234, HEAD, CREAM, 'center'); text(c, n, fx, y + 251, F(400, 13), SOFT, 'center'); });
       c.restore();
-      if (fade > 0.35) { const by = y + 284, n = r.next || r.tip ? 3 : 2, wm = (i - 10 * (n - 1)) * (n === 3 ? 0.38 : 0.56), wo = (i - 10 * (n - 1) - wm) / (n - 1); button(c, r.next ? 'next' : 'again', r.next ? 'Next' : 'Again', X, by, wm, { main: true, h: 52 }); if (r.next) button(c, 'again', 'Again', X + wm + 10, by, wo, { h: 52 }); else if (r.tip) button(c, 'learn', 'Show me', X + wm + 10, by, wo, { h: 52 }); button(c, 'leave', 'Leave', X + i - wo, by, wo, { h: 52 }); }
+      if (fade > 0.35) { const by = y + H - 32 - 84, small = 76, k = r.next || r.tip ? 2 : 1, wm = i - k * (small + 8); button(c, r.next ? 'next' : 'again', r.next ? 'Next' : 'Again', X, by, wm, { main: true, h: 68, icon: r.next ? 'next' : 'restart', big: 26 }); if (r.next) button(c, 'again', 'Again', X + wm + 8, by, small, { h: 68, stack: true, icon: 'restart' }); else if (r.tip) button(c, 'learn', 'Show me', X + wm + 8, by, small, { h: 68, stack: true, icon: 'moves' }); button(c, 'leave', 'Leave', X + i - small, by, small, { h: 68, stack: true, icon: 'leave' }); }
     },
 
     hud(c, W, H, sim, st) {
-      const T = sim.course.def.look.hud || CREAM;
-      const w = Math.min(330, W * 0.38), x = W / 2 - w / 2, u = clamp(sim.x / sim.course.len, 0, 1), day = sim.course.def.endless;
+      const def = sim.course.def, T = def.look.hud || CREAM, w = Math.min(330, W * 0.36), x = W / 2 - w / 2, len = sim.course.len, y = 22;
       c.globalAlpha = 0.9 * st.show;
-      if (!day) { box(c, x, 19, w, 3, 1.5, alpha(T, 0.28)); box(c, x, 19, w * u, 3, 1.5, alpha(T, 0.85)); if (sim.course.def.storm) box(c, x, 17, w * clamp(sim.storm / sim.course.len, 0, 1), 7, 3.5, '#93b1ab'); if (st.ghost != null) { c.strokeStyle = T; c.lineWidth = 1.6; c.beginPath(); c.arc(x + w * clamp(st.ghost / sim.course.len, 0, 1), 20.5, 4, 0, TAU); c.stroke(); } c.fillStyle = CORAL; c.beginPath(); c.arc(x + w * u, 20.5, 5, 0, TAU); c.fill(); }
-      else text(c, `${Math.floor(sim.x)} m`, W / 2, 27, F(700, 20), T, 'center');
-      text(c, `${Math.round(Math.hypot(sim.vx, sim.vy) * 3.6)} km/h`, x - 16, 26, F(600, 14), T, 'right');
-      // the streak, as six small strokes under the speed it gives you
-      if (sim.streak) for (let i = 0; i < 6; i++) { const X = x - 16 - 6 * 9 + i * 9 + 3, on = i < sim.streak; c.globalAlpha = (on ? 0.95 : 0.25) * st.show; c.strokeStyle = on ? CORAL : T; c.lineWidth = 2.6; c.lineCap = 'round'; c.beginPath(); c.moveTo(X, 40); c.lineTo(X + 3, 34); c.stroke(); } c.globalAlpha = 0.9 * st.show;
-      c.fillStyle = sim.course.def.look.light; c.beginPath(); c.arc(x + w + 20, 21, 3.6, 0, TAU); c.fill(); text(c, String(sim.lights), x + w + 30, 26, F(600, 14), T);
-      // ropes left: one for every fall you can still afford
-      if (!sim.course.def.practice) for (let i = 0; i < 3; i++) { const on = i < sim.ropes, X = W / 2 - 16 + i * 16; c.globalAlpha = (on ? 0.95 : 0.5) * st.show; c.beginPath(); c.arc(X, 39, on ? 4.6 : 4, 0, TAU); if (on) { c.fillStyle = CORAL; c.fill(); } else { c.strokeStyle = T; c.lineWidth = 1.2; c.stroke(); } }
-      c.globalAlpha = 0.65 * st.show; c.fillStyle = T; c.fillRect(W - inset - 19, 17, 4, 15); c.fillRect(W - inset - 11, 17, 4, 15); c.globalAlpha = 1;
-      hits.push({ id: 'pause', x: W - inset - 44, y: 0, w: 62 + inset, h: 58 });
+      if (def.endless) text(c, `${Math.floor(sim.x)} m`, W / 2, y + 7, HEAD, T, 'center');
+      else { const u = clamp(sim.x / len, 0, 1); box(c, x, y - 1.5, w, 3, 1.5, alpha(T, 0.28)); box(c, x, y - 1.5, w * u, 3, 1.5, alpha(T, 0.85)); if (def.storm) box(c, x, y - 3.5, w * clamp(sim.storm / len, 0, 1), 7, 3.5, '#93b1ab'); if (st.ghost != null) { c.strokeStyle = T; c.lineWidth = 1.6; c.beginPath(); c.arc(x + w * clamp(st.ghost / len, 0, 1), y, 4, 0, TAU); c.stroke(); } if (!def.practice) drawIcon(c, 'hut', x + w + 1, y - 4, 16, T, 2.3); c.fillStyle = CORAL; c.beginPath(); c.arc(x + w * u, y, 5, 0, TAU); c.fill(); }
+      // left: speed, and the streak that feeds it. Right: hearts, one for each fall you can still afford, and lights.
+      text(c, String(Math.round(Math.hypot(sim.vx, sim.vy) * 3.6)), x - 48, y + 7, HEAD, T, 'right'); text(c, 'km/h', x - 44, y + 7, TINY, alpha(T, 0.7));
+      if (sim.streak) for (let i = 0; i < 6; i++) { const X = x - 66 + i * 9, on = i < sim.streak; c.globalAlpha = (on ? 0.95 : 0.25) * st.show; c.strokeStyle = on ? CORAL : T; c.lineWidth = 2.6; c.lineCap = 'round'; c.beginPath(); c.moveTo(X, y + 20); c.lineTo(X + 3, y + 14); c.stroke(); }
+      if (!def.practice) for (let i = 0; i < 3; i++) { const on = i < sim.ropes; c.globalAlpha = (on ? 1 : 0.5) * st.show; drawIcon(c, 'heart', x + w + 36 + i * 19, y, 16, on ? CORAL : T, 2, on); }
+      c.globalAlpha = 0.9 * st.show; c.fillStyle = def.look.light; c.beginPath(); c.arc(x + w + 34, y + 20, 3.6, 0, TAU); c.fill(); text(c, String(sim.lights), x + w + 44, y + 25, TINY, T);
+      c.globalAlpha = 0.8 * st.show; c.fillStyle = T; c.beginPath(); c.roundRect(W - inset - 18, y - 9, 5, 18, 1.5); c.roundRect(W - inset - 8, y - 9, 5, 18, 1.5); c.fill(); c.globalAlpha = 1; hits.push({ id: 'pause', x: W - inset - 48, y: 0, w: 66 + inset, h: 62 });
     },
 
     /** Lesson text and a ghost thumb that shows the move. */
@@ -280,7 +259,7 @@ export function makeUI() {
       if (!drag) return; const { s } = drag, d = s.vert ? y - drag.y : x - drag.x; moved += Math.hypot(x - drag.x, y - drag.y); drag.x = x; drag.y = y; if (moved > 9) pressed = null; if (s.max <= 0) return; s.at -= d * (s.at < 0 || s.at > s.max ? 0.4 : 1); s.v = lerp(s.v, -d / Math.max(0.006, dt), 0.4); },
     up(id) { if (owner !== id) return null; owner = null; drag = null; const p = pressed; pressed = null; return p; },
     /** Bring a move into view in the list. */
-    showRow(i, H) { const s = slides.moves ||= { at: 0, v: 0 }; s.to = clamp(i * 50 - H / 2 + 33, 0, Math.max(0, MOVES.length * 50 + 16 - H)); },
+    showRow(i, H) { const s = slides.moves ||= { at: 0, v: 0 }; s.to = clamp(i * 48 - H / 2 + 32, 0, Math.max(0, MOVES.length * 48 + 16 - H)); },
     nightNeeds: NIGHT_NEEDS,
   };
   return self;

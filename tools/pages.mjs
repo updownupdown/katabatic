@@ -1,6 +1,5 @@
-// node tools/pages.mjs [width] : the pages that show finds, with a few found
-import { createCanvas } from './dom.mjs'; import { writeFileSync } from 'node:fs'; import { makeUI } from '../src/ui.js'; import { LEVELS } from '../src/levels.js';
-const W = +process.argv[2] || 888, H = 400, cv = createCanvas(W * 2, H * 2), c = cv.getContext('2d');
-const st = { flags: 7, set: {}, kite: 'ember', finds: { 'first-light': [1, 1], moonrise: [0, 1, 1], 'green-road': [1, 1, 1] }, budget: 20, scale: 1, now: 1, next: 'Moonrise', known: {}, cards: LEVELS.map((def, i) => ({ def, open: true, km: 4000, flags: [1, i < 3], finds: i < 3 ? [1, i > 0, i > 1] : [], best: '' })) };
-['finds', 'crossings', 'title', 'settings'].forEach((p, i) => { const ui = makeUI(); c.save(); c.translate((i % 2) * W, (i >> 1) * H); c.beginPath(); c.rect(0, 0, W - 2, H - 2); c.clip(); c.fillStyle = '#6b7fa8'; c.fillRect(0, 0, W, H); for (let j = 0; j < 3; j++) { ui.begin(0, LEVELS[i].look); if (j === 2) { c.fillStyle = '#6b7fa8'; c.fillRect(0, 0, W, H); } ui[p](c, W, H, 1, st); } c.restore(); });
-writeFileSync('shots/pages.png', cv.toBuffer('image/png'));
+// node tools/pages.mjs [width] : every page as it looks after a few evenings of play
+import { openGame } from './play.mjs';
+const w = +process.argv[2] || 888, f = [1, 1, 1], store = { 'katabatic.v2': JSON.stringify({ laid: 6, best: { 'first-light': { t: 151, flags: [1, 1, 1], flow: 0.8, lights: 0.6 }, moonrise: { t: 163, flags: [1, 1, 0] }, 'green-road': { t: 201, flags: [1, 0, 0] } }, finds: { 'first-light': [1, 1], moonrise: [0, 1, 1], 'green-road': [1, 1, 1] }, moves: { fast: 1, float: 1, jump: 1 }, learned: { low: 1, high: 1 } }) };
+const g = await openGame({ w, h: 400, dpr: 1, store }), S = [], snap = n => { g.shot(`p${w}-${n}`); S.push(`shots/p${w}-${n}.png`); };
+g.frames(60); snap('title'); for (const p of ['crossings', 'moves', 'kites', 'finds', 'settings']) { g.tap(p); g.frames(60); snap(p); } g.tap('back'); g.tap('play'); g.frames(220); snap('ride'); g.tap('pause'); g.frames(30); snap('pause'); g.tap('leave'); console.log(S.join(' '));

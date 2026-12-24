@@ -21,10 +21,10 @@ export const save = {
 };
 
 export const KITE_LIST = [
-  { id: 'ember', name: 'Ember', text: 'Good at everything, and forgiving', need: 0 },
-  { id: 'tern', name: 'Tern', text: 'Quick swings surge harder, loops come back twice as fast', need: 5 },
-  { id: 'albatross', name: 'Albatross', text: 'Floats on and on without losing speed, but turns slowly', need: 11 },
-  { id: 'gale', name: 'Gale', text: 'The fastest, with a loop that kicks like a rocket', need: 17 },
+  { id: 'ember', name: 'Ember', text: 'Does everything well', need: 0 },
+  { id: 'tern', name: 'Tern', text: 'Quick hands, and twice the loops', need: 5 },
+  { id: 'albatross', name: 'Albatross', text: 'Glides on and on, turns slowly', need: 11 },
+  { id: 'gale', name: 'Gale', text: 'Fastest, and its loop kicks hard', need: 17 },
 ];
 /** Everything is open while the game is being tried out. */
 export const OPEN_ALL = true;

@@ -13,7 +13,7 @@ import { MOVES, snowFor, showMove, makePractice } from './moves.js';
 import { makeRecorder, keepGhost, loadGhost } from './ghost.js';
 import { save, NIGHT_NEEDS, OPEN_ALL } from './save.js';
 
-export const VERSION = '0.8.0';
+export const VERSION = '0.9.0';
 const HELP = [0, 2.2, 5], STEP = 1 / 120;
 const FLOW_GOAL = 0.5;
 const FRESH = ['moves', 'ride', 'result'];   // screens whose landscape isn't the menu's
@@ -50,7 +50,7 @@ function load(d, demo) {
 function start(d) { pilot = null; load(d, false); result = null; paused = false; resume = 0.25; over = 0; go('ride'); }
 /** The guide: the chosen move, ridden again and again. */
 function show(i, cut) {
-  move = i; const m = MOVES[i], course = snowFor(m), list = W < 640 ? 228 : 252, free = W - list - inset; sim = makeSim(course, { ropes: 99, flow: 0.45 }); bot = showMove(m, sim); coach = null;
+  move = i; const m = MOVES[i], course = snowFor(m), list = ui.guideW(W), free = W - list - inset; sim = makeSim(course, { ropes: 99, flow: 0.45 }); bot = showMove(m, sim); coach = null;
   const o = { at: (list + inset + free * (free > 440 ? 0.2 : 0.34)) / W, wide: Math.max(96, 74 * W / free), level: free > 440 ? 0.42 : 0.33 };
   if (cut && view.guide === course.def.look) view.recast(sim, o); else { view = makeView(sim, course.def.look, { ...o, kite: 'ember', saver: save.d.set.saver }); view.guide = course.def.look; view.resize(W, H, scale); }
 }
@@ -76,16 +76,16 @@ const nextUp = () => { const i = LEVELS.findIndex(l => !save.d.best[l.id]?.flags
 const found = id => (save.d.finds[id] || []).filter(Boolean).length;
 function finish() {
   if (def.practice) return openMoves();
-  const flow = sim.flowTime / sim.t, share = sim.course.lights.length ? sim.lights / sim.course.lights.length : 0, facts = [[String(Math.round(sim.top * 3.6)), 'top km/h'], [`${Math.round(sim.longest)} m`, 'longest jump'], [String(sim.best), 'best streak'], def.endless ? [String(sim.flips), sim.flips === 1 ? 'flip' : 'flips'] : [`${found(def.id)} of 3`, 'finds']];
+  const flow = sim.flowTime / sim.t, share = sim.course.lights.length ? sim.lights / sim.course.lights.length : 0, facts = [['speed', String(Math.round(sim.top * 3.6)), 'top km/h'], ['arc', `${Math.round(sim.longest)} m`, 'longest jump'], ['streak', String(sim.best), 'best streak'], def.endless ? ['flip', String(sim.flips), sim.flips === 1 ? 'flip' : 'flips'] : ['finds', `${found(def.id)}/3`, 'finds']];
   if (def.endless) {
     const m = Math.floor(sim.x), n = save.d.night, record = m > n.best; if (n.day !== night.day) { n.day = night.day; n.today = 0; }
     n.today = Math.max(n.today, m); n.best = Math.max(n.best, m); save.put();
-    result = { title: `${m} metres`, line: record ? 'The furthest you have been.' : `Best today ${n.today} m, best ever ${n.best} m`, goals: [['Time out there', clockText(sim.t), true], ['In flow', Math.round(flow * 100) + '%', flow >= FLOW_GOAL], ['Lights gathered', String(sim.lights), sim.lights > 0]], facts };
+    result = { title: `${m} metres`, line: record ? 'The furthest you have been.' : `Best today ${n.today} m, best ever ${n.best} m`, goals: [['clock', clockText(sim.t), true], ['flow', Math.round(flow * 100) + '% in flow', flow >= FLOW_GOAL], ['finds', `${sim.lights} lights`, sim.lights > 0]], facts };
   } else {
     const flags = [sim.won, sim.won && flow >= FLOW_GOAL, sim.won && !sim.falls && !sim.crashes], r = save.record(def.id, { won: sim.won, t: sim.t, flow, lights: share, flags }), i = LEVELS.indexOf(def); if (r.faster && taped && !pilot) keepGhost(def.id, taped.pack());
     result = {
-      title: sim.won ? 'You reached the hut' : sim.taken > 1 ? 'The storm caught you' : 'Out of rope', line: !sim.won ? `${Math.round(sim.course.len - sim.x)} m from the hut. Time in flow earns a rope back.` : r.first ? clockText(sim.t) : r.faster ? `${clockText(sim.t)}, your fastest by ${gap(r.was - sim.t)}` : `${clockText(sim.t)}, ${gap(sim.t - r.was)} behind your best`,
-      goals: [['Reach the hut', sim.won ? 'Yes' : 'Not yet', flags[0]], ['In flow for half the way', Math.round(flow * 100) + '%', flags[1]], ['No falls and no crashes', flags[2] ? 'Yes' : String(sim.falls + sim.crashes), flags[2]]],
+      title: sim.won ? 'You reached the hut' : sim.taken > 1 ? 'The storm caught you' : 'Out of hearts', line: !sim.won ? `${Math.round(sim.course.len - sim.x)} m short. Riding in flow wins hearts back.` : r.first ? clockText(sim.t) : r.faster ? `${clockText(sim.t)}, your fastest by ${gap(r.was - sim.t)}` : `${clockText(sim.t)}, ${gap(sim.t - r.was)} behind your best`,
+      goals: [['hut', sim.won ? 'At the hut' : 'Not there yet', flags[0]], ['flow', Math.round(flow * 100) + '% in flow', flags[1]], ['whole', sim.falls + sim.crashes ? `${sim.falls + sim.crashes} ${sim.falls + sim.crashes === 1 ? 'fall' : 'falls'}` : 'No falls', flags[2]]],
       facts, next: sim.won && i < LEVELS.length - 1, tip: sim.won ? null : advice(),
     };
   }
@@ -96,7 +96,7 @@ const STRIP = [], gap = s => (s < 9.95 ? `${s.toFixed(1)} s` : clockText(s));
 
 /** After a run that ended early: the one move that would have helped most. */
 function advice() {
-  const n = sim.woes, worst = Object.keys(n).sort((a, b) => n[b] - n[a])[0], say = { fall: ['big', 'For a wide chasm, come in low and fast, then swing the kite right up as you let go.'], hard: ['soft', 'Swing the kite up just before you touch down. It takes the weight out of the landing.'], tumble: ['slope', 'Hold your left thumb and slide it in the air, until the mark on the snow lights up.'], ice: ['jump', 'Hold your left thumb early, and let go at the red edge before the ice.'], water: ['light', 'Cross thin ice fast, or raise the kite so your skis barely touch.'], swept: ['fast', 'With something coming down behind you, keep the kite low and jump only when you must.'], tips: ['tuck', 'Slide your thumb back to the middle before deep snow. A tuck catches your tips there.'], snag: ['under', 'Bring the kite right down well before low ice.'] }[worst];
+  const n = sim.woes, worst = Object.keys(n).sort((a, b) => n[b] - n[a])[0], say = { fall: ['big', 'For a wide chasm, come in low and fast, then swing the kite right up as you let go.'], hard: ['soft', 'Swing the kite up just before you touch down. It takes the weight out of the landing.'], tumble: ['slope', 'Hold your left thumb and slide it in the air, until the mark on the snow lights up.'], ice: ['jump', 'Hold your left thumb early, and let go at the arrow sign before the ice.'], water: ['light', 'Cross thin ice fast, or raise the kite so your skis barely touch.'], swept: ['fast', 'With something coming down behind you, keep the kite low and jump only when you must.'], tips: ['tuck', 'Slide your thumb back to the middle before deep snow. A tuck catches your tips there.'], snag: ['under', 'Bring the kite right down well before low ice.'] }[worst];
   return say ? { move: MOVES.findIndex(m => m.id === say[0]), text: say[1] } : null;
 }
 
