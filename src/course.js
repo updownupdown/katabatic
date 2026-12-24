@@ -136,7 +136,7 @@ export function buildCourse(def) {
     /** From here to `safe`, something is coming down behind you. */
     chase(kind, speed = 27, title) { chases.push({ kind, x0: X + 6, x1: Infinity, speed, head: 52 }); moments.push({ x: X, title }); },
     safe() { chases[chases.length - 1].x1 = X; },
-    title(text) { moments.push({ x: X + 4, title: text }); },
+    title(text, kind) { moments.push({ x: X + 4, title: text, kind }); },
     /** Something of the Vesper party's, to be placed on or after the phrase just laid. */
     relic(how) { wants.push({ how, lip: lips.length - 1, gap: gaps.length - 1, deck: decks.length - 1, x: X }); },
     /** Quiet ground: room to breathe and look up. A spare rope waits here. */

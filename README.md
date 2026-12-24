@@ -34,6 +34,7 @@ Plain JavaScript modules and one 2D canvas. No framework, no build step for deve
 | `src/view.js`, `sky.js`, `scenery.js`, `weather.js`, `sights.js` | Drawing, and the camera that pulls back before a big jump |
 | `src/drama.js` | The big moments: avalanche, breaking ice, the cave, rising air, and the finds |
 | `src/relics.js` | What the Vesper party left behind, three things on each crossing |
+| `src/ghost.js` | Your fastest ride, kept to race against |
 | `src/moves.js` | The guide: every move, shown by the real physics, with snow to practise it on |
 | `src/coach.js` | Lessons that wait for the moment they are needed |
 | `src/audio.js` | Wind, skis and music, made live with Web Audio |

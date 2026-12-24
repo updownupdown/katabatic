@@ -58,8 +58,15 @@ export function makeDrama(course, look) {
       for (const d of course.decks) if (d.kind === 'cave' && d.x1 > x0 && d.x0 < x1) {
         const a = Math.max(d.x0 + 1, x0), b = Math.min(d.x1 - 1, x1), g = c.createLinearGradient(0, py(even((a + b) / 2)) - 30 * k, 0, py(even((a + b) / 2)) + 4 * k); g.addColorStop(0, look.cave?.[0] || S[4]); g.addColorStop(0.55, look.cave?.[1] || S[3]); g.addColorStop(1, look.cave?.[2] || S[2]);
         c.fillStyle = g; c.beginPath(); c.moveTo(px(a), H + 20); for (let x = a; x < b; x += 4) c.lineTo(px(x), py(d.roof(x) + 3)); c.lineTo(px(b), py(d.roof(b) + 3)); c.lineTo(px(b), H + 20); c.fill();
-        // facets of the far wall, sliding by at half speed, with light coming through them
-        c.fillStyle = look.ice[1]; const slip = v.camX * 0.5, w = 13; for (let i = Math.floor((a - slip) / w) - 1; i * w + slip < b + w; i++) { const X = i * w + slip, h = hash(i * 5 + 1), y = lerp(land(clamp(X, d.x0, d.x1)), d.roof(clamp(X, d.x0, d.x1)), 0.25 + 0.5 * h), r = 4 + 5 * hash(i * 3); if (X - r < d.x0 + 2 || X + r > d.x1 - 2) continue; c.globalAlpha = 0.07 + 0.12 * h * (0.7 + 0.3 * Math.sin(t * 0.9 + i)); c.beginPath(); c.moveTo(px(X - r), py(y - 2)); c.lineTo(px(X - r * 0.2), py(y + r)); c.lineTo(px(X + r), py(y + r * 0.3)); c.lineTo(px(X + r * 0.3), py(y - r * 0.9)); c.fill(); }
+        // Light falls through thin places in the roof, and crystals stand along the far wall, sliding by at half speed.
+        const slip = v.camX * 0.5, w = 15, wall = f => clamp(f, d.x0 + 1, d.x1 - 1);
+        c.fillStyle = look.ice[0]; for (let i = Math.floor((a - slip) / 46) - 1; i * 46 + slip < b + 46; i++) { const X = i * 46 + slip + 14 * hash(i), r = 3 + 4 * hash(i * 3); if (X < d.x0 + 8 || X > d.x1 - 16) continue; c.globalAlpha = 0.1 + 0.04 * Math.sin(t * 0.8 + i); c.beginPath(); c.moveTo(px(X - r), py(d.roof(X) + 1)); c.lineTo(px(X + r), py(d.roof(X) + 1)); c.lineTo(px(X + r * 2.3 + 7), py(land(wall(X + 7)) - 2)); c.lineTo(px(X - r * 1.2 + 5), py(land(wall(X + 5)) - 2)); c.fill(); }
+        for (const top of [0, 1]) for (let i = Math.floor((a - slip) / w) - 1; i * w + slip < b + w; i++) {
+          const h = hash(i * 5 + 1 + top * 40), X = i * w + slip + 6 * hash(i * 9 + top); if (h < 0.3 || X < d.x0 + 5 || X > d.x1 - 5) continue; const base = top ? d.roof(X) + 1 : land(X) - 1.5, dir = top ? -1 : 1;
+          for (let j = -1; j <= 1; j++) { const n = hash(i * 11 + j * 3 + top), tall = (3 + 7 * h) * (j ? 0.5 + 0.3 * n : 1) * dir, wd = 1 + 1.1 * h, bx = X + j * wd * 1.25, tx = bx + (j * 0.32 + (n - 0.5) * 0.3) * Math.abs(tall), at = (p, q) => [px(lerp(bx, tx, q) + p * wd), py(base + tall * q)];
+            c.globalAlpha = 0.5; c.fillStyle = mix(look.ice[1], S[3], 0.62); c.beginPath(); for (const [p, q] of [[-0.8, 0], [-0.75, 0.74], [0, 1], [0.75, 0.68], [0.8, 0]]) c.lineTo(...at(p, q)); c.fill();
+            c.fillStyle = mix(look.ice[0], S[2], 0.45); c.beginPath(); for (const [p, q] of [[0.1, 0], [0.1, 0.66], [0, 1], [0.75, 0.68], [0.8, 0]]) c.lineTo(...at(p, q)); c.fill(); }
+        }
         c.globalAlpha = 1;
       }
       for (const q of course.drafts) if (q.x1 > x0 && q.x0 < x1) {

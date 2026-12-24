@@ -11,7 +11,7 @@ const canvas = (w, h) => {
 const NOISE = Float32Array.from({ length: 512 }, (_, i) => hash(i * 1.37 + 5));
 
 export function makeSky(look) {
-  let W = 0, H = 0, still = null, halo = null, glow = 0, star = null, starIn = 3;
+  let W = 0, H = 0, still = null, halo = null, glow = 0, starIn = 3, showerT = 0; const stars = [];
   const A = look.aurora, land = makeScenery(look);
   const aur = { cv: null, cx: null, w: 0, h: 0, at: 0, level: A.base, surge: 0, sum: null, soft: null, tmp: null, img: null, t: 0, drift: 0, on: 0, wait: 0, shown: false };
   // How one ray is lit from its sharp lower edge upward: a flash of pale light, the body, and a long fade.
@@ -85,11 +85,14 @@ export function makeSky(look) {
   }
   /** A shooting star every so often, and a shower of them when you brim over. */
   function meteor(c, dt) {
-    if (!look.meteors) return; starIn -= dt * (1 + 9 * Math.min(1, aur.surge * 2));
-    if (!star && starIn <= 0) { const r = Math.random; star = { x: W * (0.15 + 0.8 * r()), y: H * (0.04 + 0.2 * r()), a: 2.5 + r() * 0.35, l: 60 + r() * 110, t: 0, d: 0.45 + r() * 0.5 }; starIn = (0.4 + r() * 1.2) / look.meteors; }
-    if (!star) return; star.t += dt; const u = star.t / star.d; if (u >= 1) { star = null; return; }
-    const go = star.l * 2.4 * u, X = star.x + Math.cos(star.a) * go, Y = star.y + Math.sin(star.a) * go, L = star.l * Math.sin(Math.PI * Math.min(1, u * 1.15 + 0.1)), x2 = X - Math.cos(star.a) * L, y2 = Y - Math.sin(star.a) * L;
-    const g = c.createLinearGradient(X, Y, x2, y2); g.addColorStop(0, alpha('#ffffff', 0.95 * (1 - u))); g.addColorStop(1, alpha('#cfe0ff', 0)); c.strokeStyle = g; c.lineWidth = 1.7; c.lineCap = 'round'; c.beginPath(); c.moveTo(X, Y); c.lineTo(x2, y2); c.stroke();
+    if (!look.meteors) return; showerT = Math.max(0, showerT - dt); starIn -= dt * (1 + 9 * Math.min(1, aur.surge * 2)) * (showerT > 0 ? 26 : 1);
+    if (starIn <= 0 && stars.length < 9) { const r = Math.random, big = r() < 0.12; stars.push({ x: W * (0.1 + 0.95 * r()), y: H * (0.01 + 0.26 * r()), a: 2.55 + r() * 0.22, l: (60 + r() * 100) * (big ? 1.8 : 1), t: 0, d: (0.45 + r() * 0.45) * (big ? 1.5 : 1), w: big ? 3 : 1.7 }); starIn = (0.4 + r() * 1.2) / look.meteors; }
+    c.lineCap = 'round';
+    for (let i = stars.length; i--;) {
+      const s = stars[i]; s.t += dt; const u = s.t / s.d; if (u >= 1) { stars.splice(i, 1); continue; }
+      const go = s.l * 2.4 * u, X = s.x + Math.cos(s.a) * go, Y = s.y + Math.sin(s.a) * go, L = s.l * Math.sin(Math.PI * Math.min(1, u * 1.15 + 0.1)), x2 = X - Math.cos(s.a) * L, y2 = Y - Math.sin(s.a) * L;
+      const g = c.createLinearGradient(X, Y, x2, y2); g.addColorStop(0, alpha('#ffffff', 0.95 * (1 - u))); g.addColorStop(1, alpha('#cfe0ff', 0)); c.strokeStyle = g; c.lineWidth = s.w; c.beginPath(); c.moveTo(X, Y); c.lineTo(x2, y2); c.stroke();
+    }
   }
 
   /** Smooth noise along a line, 0 to 1. */
@@ -154,6 +157,8 @@ export function makeSky(look) {
     get aurora() { return aur.level; },
     /** The sky opens for a few seconds when flow brims over. */
     surge() { aur.surge = 1; },
+    /** Shooting stars, one after another, for this many seconds. */
+    shower(sec) { showerT = sec; starIn = 0; },
     resize(w, h, scale) { paintStill(w, h, Math.min(scale, 2)); },
     /** flow lifts the lights from their resting level to their full strength. */
     draw(c, dt, t, camX, flow, quiet) {

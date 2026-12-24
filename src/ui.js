@@ -91,6 +91,14 @@ export function makeUI() {
     c.restore(); return cv;
   }
 
+  /** The ride just gone, start to hut: brighter where you were in flow, a mark where you fell, a light for a find. */
+  function strip(c, r, x, y, w, h, show) {
+    let lo = 1e9, hi = -1e9; for (const v of r.land) { lo = Math.min(lo, v); hi = Math.max(hi, v); } const Y = i => y + h - 4 - (r.land[i] - lo) / Math.max(12, hi - lo) * (h - 12), n = 100 * show; c.lineCap = 'round'; c.lineJoin = 'round';
+    c.strokeStyle = alpha(CREAM, 0.22); c.lineWidth = 2; c.beginPath(); for (let i = 0; i <= 100; i++) c.lineTo(x + w * i / 100, Y(i)); c.stroke(); c.lineWidth = 3.4;
+    for (let i = 0; i < Math.min(n, r.trace.length); i++) { c.strokeStyle = mix('#7d8f9c', CORAL, clamp(((r.trace[i] ?? r.trace[i - 1] ?? 0) - 0.15) * 1.5, 0, 1)); c.beginPath(); c.moveTo(x + w * i / 100, Y(i)); c.lineTo(x + w * (i + 1) / 100, Y(i + 1)); c.stroke(); }
+    for (const [good, X] of r.marks) { const i = clamp(X / r.len * 100, 0, 100); if (i > n) continue; const a = x + w * i / 100, b = Y(Math.round(i)) - 8; if (good) { c.fillStyle = '#ffd98c'; c.beginPath(); c.arc(a, b, 3.6, 0, TAU); c.fill(); } else { c.strokeStyle = CREAM; c.lineWidth = 1.8; c.beginPath(); c.moveTo(a - 3, b - 3); c.lineTo(a + 3, b + 3); c.moveTo(a + 3, b - 3); c.lineTo(a - 3, b + 3); c.stroke(); } }
+  }
+
   const self = {
     get hits() { return hits; },
     begin(ins, look) { hits = []; for (const k in slides) slides[k].seen = false; edge = ins || 0; inset = Math.max(26, edge); if (look) { ink = look.ink || '#04100f'; pale = !!look.hud; deep = look.snow[4]; tone = mix(ink, deep, 0.5); } },
@@ -161,11 +169,11 @@ export function makeUI() {
       KITE_LIST.forEach((k, i) => {
         const x = x0 + i * (w + gap) - at, open = OPEN_ALL || st.flags >= k.need, on = st.kite === k.id, col = WINGS[k.id], q = KITES[k.id];
         box(c, x, y, w, h, 18, pressed === 'kite:' + k.id ? mix(tone, CREAM, 0.2) : alpha(tone, 0.88)); if (on) { c.strokeStyle = CORAL; c.lineWidth = 3; c.beginPath(); c.roundRect(x + 1.5, y + 1.5, w - 3, h - 3, 17); c.stroke(); }
-        const r = [40, 33, 50, 43][i]; c.save(); c.globalAlpha = open ? 1 : 0.35; c.translate(x + w / 2, y + 66); c.rotate(-0.25 + 0.05 * Math.sin((st.now || 0) * 1.4 + i)); c.strokeStyle = CREAM; c.lineWidth = 1.2; c.beginPath(); c.moveTo(-r, r * 0.4); c.lineTo(0, 60); c.lineTo(r, r * 0.4); c.stroke(); canopy(c, r, col.top, col.main); c.restore();
-        text(c, k.name, x + 16, y + 156, F(700, 20)); if (on) tick(c, x + w - 24, y + 149);
+        const r = [40, 33, 50, 43][i]; c.save(); c.globalAlpha = open ? 1 : 0.35; c.translate(x + w / 2, y + 54); c.rotate(-0.25 + 0.05 * Math.sin((st.now || 0) * 1.4 + i)); c.strokeStyle = CREAM; c.lineWidth = 1.2; c.beginPath(); c.moveTo(-r, r * 0.4); c.lineTo(0, 60); c.lineTo(r, r * 0.4); c.stroke(); canopy(c, r, col.top, col.main); c.restore();
+        text(c, k.name, x + 16, y + 137, F(700, 20)); if (on) tick(c, x + w - 24, y + 130); if (open) para(c, k.text, x + 16, y + 156, F(400, 14), w - 26, 16.5, alpha(CREAM, 0.86));
         if (!open) para(c, `Win ${k.need} flags to fly it`, x + 16, y + 178, F(400, 14.5), w - 28, 18, SOFT);
-        else [['Speed', (q.pull - 0.84) / 0.3], ['Lift', (q.lift - 0.88) / 0.37], ['Turning', (q.quick - 5) / 15]].forEach(([s, v], j) => { const Y = y + 184 + j * 27; text(c, s, x + 16, Y, F(400, 14.5), SOFT); const bx = x + 78, bw = w - 94; box(c, bx, Y - 8, bw, 6, 3, alpha(CREAM, 0.2)); box(c, bx, Y - 8, bw * clamp(v, 0.12, 1), 6, 3, col.main); });
-        if (open) { text(c, on ? 'You fly this one' : 'Tap to fly', x + 16, y + h - 14, F(600, 14.5), on ? PEACH : SOFT); hit('kite:' + k.id, x, y, w, h); }
+        else [['Speed', (q.pull - 0.84) / 0.33], ['Float', (q.lift - 0.92) / 0.38], ['Turning', (q.quick - 5) / 16]].forEach(([s, v], j) => { const Y = y + 212 + j * 20; text(c, s, x + 16, Y, F(400, 14.5), SOFT); const bx = x + 78, bw = w - 94; box(c, bx, Y - 8, bw, 6, 3, alpha(CREAM, 0.2)); box(c, bx, Y - 8, bw * clamp(v, 0.12, 1), 6, 3, col.main); });
+        if (open) { text(c, on ? 'You fly this one' : 'Tap to fly', x + 16, y + h - 10, F(600, 14), on ? PEACH : SOFT); hit('kite:' + k.id, x, y, w, h); }
       });
       c.restore();
     },
@@ -184,10 +192,10 @@ export function makeUI() {
 
     settings(c, W, H, dt, st) {
       const x0 = page(c, W, H, dt, 'settings', 'Settings'), s = st.set, gap = 12, cw = Math.min(400, (W - x0 - inset - gap) / 2), one = cw < 205, w = one ? W - x0 - inset : cw;
-      const rows = [
+      const one0 = one, rows = [
         ['music', 'Music', s.music], ['help', 'Landing help', ['Off', 'Light', 'Strong'], s.help], ['sound', 'Wind and skis', s.sound], ['gain', 'Kite thumb', ['Calm', 'Normal', 'Quick'], [0.8, 1, 1.3].indexOf(s.gain)],
-        ['buzz', 'Vibration', s.buzz], ['swap', 'Kite side', ['Left', 'Right'], s.swap ? 0 : 1], ['saver', 'Save battery', s.saver], ['forget', 'Lessons', st.forgot ? 'Will show again' : 'Show again'],
-      ], rh = 58, step = 70, at = one ? slide('settings', rows.length * step - 12 - (H - 72), dt, x0, 60, w, H) : 0;
+        ['buzz', 'Vibration', s.buzz], ['ghost', 'Race your best ride', s.ghost], ['swap', 'Kite side', ['Left', 'Right'], s.swap ? 0 : 1], ['saver', 'Save battery', s.saver], ['forget', 'Lessons', st.forgot ? 'Will show again' : 'Show again'],
+      ], rh = one0 ? 58 : 52, step = one0 ? 70 : 61, at = one ? slide('settings', rows.length * step - 12 - (H - 72), dt, x0, 60, w, H) : 0;
       if (one) slides.settings.vert = true; c.save(); c.beginPath(); c.rect(railW(), 62, W, H); c.clip();
       rows.forEach(([id, name, v, i], n) => {
         const x = one ? x0 : x0 + (n % 2) * (cw + gap), y = 72 + (one ? n : Math.floor(n / 2)) * step - at, r = x + w - 16; if (y > H || y < 0) return;
@@ -213,10 +221,10 @@ export function makeUI() {
     result(c, W, H, dt, r) {
       fade = Math.min(1, fade + dt * 1.1); const e = 1 - (1 - fade) ** 3, w = Math.min(436, W - inset * 2), x = W - inset - w + (1 - e) * 60, y = 24, X = x + 24, i = w - 48; c.save(); c.globalAlpha = e;
       box(c, x, y, w, 352, 22, alpha(ink, 0.84)); text(c, r.title, X, y + 44, F(700, 27)); text(c, r.line, X, y + 68, F(400, 15.5), alpha(CREAM, 0.88));
-      r.goals.forEach(([name, val, on], j) => { const Y = y + 106 + j * 33, a = clamp(fade * 5 - 1.6 - j, 0, 1); flag(c, X + 4, Y + 5, 22, on && a > 0); text(c, name, X + 34, Y, F(600, 16), on ? CREAM : SOFT); text(c, val, X + i, Y, F(600, 16), on ? PEACH : SOFT, 'right'); });
-      c.fillStyle = alpha(CREAM, 0.16); c.fillRect(X, y + 191, i, 1);
-      if (r.tip) { text(c, 'Try this next time', X, y + 216, F(600, 14.5), PEACH); para(c, r.tip.text, X, y + 236, F(400, 15), i, 19, CREAM); }
-      else r.facts.forEach(([v, n], j) => { const fx = X + i * [0, 0.235, 0.5, 0.82][j]; text(c, v, fx, y + 224, F(700, 21)); text(c, n, fx, y + 243, F(400, 14), SOFT); });
+      r.goals.forEach(([name, val, on], j) => { const Y = y + 100 + j * 27, a = clamp(fade * 5 - 1.6 - j, 0, 1); flag(c, X + 4, Y + 5, 20, on && a > 0); text(c, name, X + 34, Y, F(600, 16), on ? CREAM : SOFT); text(c, val, X + i, Y, F(600, 16), on ? PEACH : SOFT, 'right'); });
+      c.fillStyle = alpha(CREAM, 0.16); c.fillRect(X, y + 169, i, 1); if (r.trace?.length) strip(c, r, X, y + 176, i, 38, clamp(fade * 1.5 - 0.2, 0, 1));
+      if (r.tip) { text(c, 'Try this next time', X, y + 234, F(600, 14.5), PEACH); para(c, r.tip.text, X, y + 253, F(400, 14.5), i, 17, CREAM); }
+      else r.facts.forEach(([v, n], j) => { const fx = X + i * [0, 0.235, 0.5, 0.82][j]; text(c, v, fx, y + 244, F(700, 20)); text(c, n, fx, y + 262, F(400, 14), SOFT); });
       c.restore();
       if (fade > 0.35) { const by = y + 284, n = r.next || r.tip ? 3 : 2, wm = (i - 10 * (n - 1)) * (n === 3 ? 0.38 : 0.56), wo = (i - 10 * (n - 1) - wm) / (n - 1); button(c, r.next ? 'next' : 'again', r.next ? 'Next' : 'Again', X, by, wm, { main: true, h: 52 }); if (r.next) button(c, 'again', 'Again', X + wm + 10, by, wo, { h: 52 }); else if (r.tip) button(c, 'learn', 'Show me', X + wm + 10, by, wo, { h: 52 }); button(c, 'leave', 'Leave', X + i - wo, by, wo, { h: 52 }); }
     },
@@ -225,7 +233,7 @@ export function makeUI() {
       const T = sim.course.def.look.hud || CREAM;
       const w = Math.min(330, W * 0.38), x = W / 2 - w / 2, u = clamp(sim.x / sim.course.len, 0, 1), day = sim.course.def.endless;
       c.globalAlpha = 0.9 * st.show;
-      if (!day) { box(c, x, 19, w, 3, 1.5, alpha(T, 0.28)); box(c, x, 19, w * u, 3, 1.5, alpha(T, 0.85)); if (sim.course.def.storm) box(c, x, 17, w * clamp(sim.storm / sim.course.len, 0, 1), 7, 3.5, '#93b1ab'); c.fillStyle = CORAL; c.beginPath(); c.arc(x + w * u, 20.5, 5, 0, TAU); c.fill(); }
+      if (!day) { box(c, x, 19, w, 3, 1.5, alpha(T, 0.28)); box(c, x, 19, w * u, 3, 1.5, alpha(T, 0.85)); if (sim.course.def.storm) box(c, x, 17, w * clamp(sim.storm / sim.course.len, 0, 1), 7, 3.5, '#93b1ab'); if (st.ghost != null) { c.strokeStyle = T; c.lineWidth = 1.6; c.beginPath(); c.arc(x + w * clamp(st.ghost / sim.course.len, 0, 1), 20.5, 4, 0, TAU); c.stroke(); } c.fillStyle = CORAL; c.beginPath(); c.arc(x + w * u, 20.5, 5, 0, TAU); c.fill(); }
       else text(c, `${Math.floor(sim.x)} m`, W / 2, 27, F(700, 20), T, 'center');
       text(c, `${Math.round(Math.hypot(sim.vx, sim.vy) * 3.6)} km/h`, x - 16, 26, F(600, 14), T, 'right');
       // the streak, as six small strokes under the speed it gives you

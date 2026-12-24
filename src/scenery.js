@@ -32,8 +32,8 @@ const PAINT = {
   domes(c, L, R, put) {
     const list = Array.from({ length: L.n }, (_, i) => ({ x: (i + R() * 0.8) * TILE / L.n, h: L.amp * (0.45 + 0.6 * R()), w: TILE / L.n * (0.9 + 0.6 * R()) })).sort((a, b) => b.h - a.h);
     c.fillStyle = L.col; c.fillRect(0, L.base - 2, TILE, 90);
-    for (const p of list) put(p.x, p.w * 1.1, x => { const path = (k, o) => { c.beginPath(); c.moveTo(x - p.w, L.base + 60); for (let i = 0; i <= 24; i++) { const u = i / 12 - 1; c.lineTo(x + u * p.w + o, L.base - p.h * k * Math.exp(-u * u * 3.4) + (1 - k) * 34); } c.lineTo(x + p.w, L.base + 60); c.fill(); };
-      const g = c.createLinearGradient(x - p.w, 0, x + p.w, 0); g.addColorStop(0, L.col); g.addColorStop(0.62, mix(L.col, L.lit, 0.35)); g.addColorStop(0.8, L.lit); g.addColorStop(1, L.col); c.fillStyle = g; path(1, 0); });
+    for (const p of list) put(p.x, p.w * 1.1, x => { const path = () => { c.beginPath(); for (let i = 0; i <= 32; i++) { const u = i / 16 - 1; c.lineTo(x + u * p.w, L.base - p.h * (Math.exp(-u * u * 3.4) - 0.0334) / 0.9666); } c.fill(); };
+      const g = c.createLinearGradient(x - p.w, 0, x + p.w, 0); g.addColorStop(0, L.col); g.addColorStop(0.62, mix(L.col, L.lit, 0.35)); g.addColorStop(0.8, L.lit); g.addColorStop(1, L.col); c.fillStyle = g; path(); });
   },
   fjord(c, L, R, put) {
     for (let i = 0; i < L.n; i++) { const w = TILE / L.n * (0.5 + 0.35 * R()), h = L.amp * (0.55 + 0.5 * R()), s = R() * 1e4, x0 = (i + 0.5) * TILE / L.n + (R() - 0.5) * 90;

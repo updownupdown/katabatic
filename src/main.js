@@ -10,9 +10,10 @@ import { makeAudio } from './audio.js';
 import { makeCoach } from './coach.js';
 import { makeUI, clockText } from './ui.js';
 import { MOVES, snowFor, showMove, makePractice } from './moves.js';
+import { makeRecorder, keepGhost, loadGhost } from './ghost.js';
 import { save, NIGHT_NEEDS, OPEN_ALL } from './save.js';
 
-export const VERSION = '0.7.0';
+export const VERSION = '0.8.0';
 const HELP = [0, 2.2, 5], STEP = 1 / 120;
 const FLOW_GOAL = 0.5;
 const FRESH = ['moves', 'ride', 'result'];   // screens whose landscape isn't the menu's
@@ -27,6 +28,7 @@ const cv = document.getElementById('game'), cx = cv.getContext('2d', { alpha: fa
 const ui = makeUI(), input = makeInput(), audio = makeAudio();
 let W = 888, H = 400, css = 1, scale = 1, turned = false, inset = 0, resCap = 1.8;
 let screen = 'title', from = 'title', sim, view, bot, coach, def, result = null, resume = 1, paused = false, over = 0, forgot = false, best = '';
+let taped = null, trace = [], marks = [], hush = 0;   // the ride so far: for the ghost, and for the line on the result
 let move = 0, held = null;          // the guide's page, and the paused ride it was opened from
 let stale = false, last = 0, skip = false, frames = 0, seconds = 0;
 const day = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
@@ -39,9 +41,10 @@ function load(d, demo) {
   def = d; const s = save.d.set;
   const course = d.practice ? snowFor(MOVES.find(m => m.id === d.practice), true) : built.get(d) || strewLights(buildCourse(d)); if (!d.practice) built.set(d, course);
   sim = makeSim(course, { ropes: d.practice ? 99 : 3, kite: demo ? 'ember' : save.d.kite, help: demo ? 2.2 : HELP[s.help] });
-  view = makeView(sim, d.look, { kite: demo ? 'ember' : save.d.kite, saver: s.saver, quiet: demo, found: d.id ? save.d.finds[d.id] : null, cue: clamp(1.15 - (save.d.lean || 0) / 45, 0, 1) });
+  view = makeView(sim, d.look, { kite: demo ? 'ember' : save.d.kite, saver: s.saver, quiet: demo, found: d.id ? save.d.finds[d.id] : null, ghost: demo || d.practice || d.endless || !s.ghost ? null : loadGhost(d.id), cue: clamp(1.15 - (save.d.lean || 0) / 45, 0, 1) });
   view.resize(W, H, scale); bot = demo ? makeBot(sim, { lag: 0.05, wob: 0.03, time: 0.02, miss: 0, blur: 1, flip: 1 }, 3) : null;
   coach = demo ? null : d.practice ? makePractice(MOVES.find(m => m.id === d.practice), sim, () => { save.d.moves[d.practice] = 1; save.put(); audio.react({ type: 'full' }); }) : makeCoach(sim, save.d.learned, () => save.put());
+  if (!demo) { taped = d.id && !d.practice && !d.endless ? makeRecorder() : null; trace = []; marks = []; hush = 0; }
   input.clear(); input.follow(() => sim.th); audio.key(d.key || 0);
 }
 function start(d) { pilot = null; load(d, false); result = null; paused = false; resume = 0.25; over = 0; go('ride'); }
@@ -51,8 +54,8 @@ function show(i, cut) {
   const o = { at: (list + inset + free * (free > 440 ? 0.2 : 0.34)) / W, wide: Math.max(96, 74 * W / free), level: free > 440 ? 0.42 : 0.33 };
   if (cut && view.guide === course.def.look) view.recast(sim, o); else { view = makeView(sim, course.def.look, { ...o, kite: 'ember', saver: save.d.set.saver }); view.guide = course.def.look; view.resize(W, H, scale); }
 }
-function openMoves(i = move) { if (screen === 'ride' && paused && !def.practice) held = { def, sim, view, coach, over }; go('moves'); show(i); ui.showRow(i, H); }
-function closeMoves() { if (held) { ({ def, sim, view, coach, over } = held); held = null; bot = null; view.resize(W, H, scale); input.follow(() => sim.th); audio.key(def.key || 0); screen = 'ride'; paused = true; ui.enter(); } else { attract(); go('title'); } }
+function openMoves(i = move) { if (screen === 'ride' && paused && !def.practice) held = { def, sim, view, coach, over, taped, trace, marks }; go('moves'); show(i); ui.showRow(i, H); }
+function closeMoves() { if (held) { ({ def, sim, view, coach, over, taped, trace, marks } = held); held = null; bot = null; view.resize(W, H, scale); input.follow(() => sim.th); audio.key(def.key || 0); screen = 'ride'; paused = true; ui.enter(); } else { attract(); go('title'); } }
 function attract() { const open = LEVELS.filter((_, i) => isOpen(i)); load(open[Math.floor(Math.random() * open.length)], true); }
 const isOpen = i => OPEN_ALL || i === 0 || !!save.d.best[LEVELS[i - 1].id]?.flags[0];
 const done = () => LEVELS.filter(l => save.d.best[l.id]?.flags[0]).length;
@@ -79,15 +82,17 @@ function finish() {
     n.today = Math.max(n.today, m); n.best = Math.max(n.best, m); save.put();
     result = { title: `${m} metres`, line: record ? 'The furthest you have been.' : `Best today ${n.today} m, best ever ${n.best} m`, goals: [['Time out there', clockText(sim.t), true], ['In flow', Math.round(flow * 100) + '%', flow >= FLOW_GOAL], ['Lights gathered', String(sim.lights), sim.lights > 0]], facts };
   } else {
-    const flags = [sim.won, sim.won && flow >= FLOW_GOAL, sim.won && !sim.falls && !sim.crashes], r = save.record(def.id, { won: sim.won, t: sim.t, flow, lights: share, flags }), i = LEVELS.indexOf(def);
+    const flags = [sim.won, sim.won && flow >= FLOW_GOAL, sim.won && !sim.falls && !sim.crashes], r = save.record(def.id, { won: sim.won, t: sim.t, flow, lights: share, flags }), i = LEVELS.indexOf(def); if (r.faster && taped && !pilot) keepGhost(def.id, taped.pack());
     result = {
-      title: sim.won ? 'You reached the hut' : sim.taken > 1 ? 'The storm caught you' : 'Out of rope', line: !sim.won ? `${Math.round(sim.course.len - sim.x)} m from the hut. Time in flow earns a rope back.` : r.faster && !r.first ? `${clockText(sim.t)}, your fastest yet` : clockText(sim.t),
+      title: sim.won ? 'You reached the hut' : sim.taken > 1 ? 'The storm caught you' : 'Out of rope', line: !sim.won ? `${Math.round(sim.course.len - sim.x)} m from the hut. Time in flow earns a rope back.` : r.first ? clockText(sim.t) : r.faster ? `${clockText(sim.t)}, your fastest by ${gap(r.was - sim.t)}` : `${clockText(sim.t)}, ${gap(sim.t - r.was)} behind your best`,
       goals: [['Reach the hut', sim.won ? 'Yes' : 'Not yet', flags[0]], ['In flow for half the way', Math.round(flow * 100) + '%', flags[1]], ['No falls and no crashes', flags[2] ? 'Yes' : String(sim.falls + sim.crashes), flags[2]]],
       facts, next: sim.won && i < LEVELS.length - 1, tip: sim.won ? null : advice(),
     };
   }
+  result.trace = trace; result.marks = marks; result.land = STRIP; for (let i = 0; i <= 100; i++) STRIP[i] = sim.course.even(sim.course.len * i / 100) + sim.course.def.fall * sim.course.len * i / 100; result.len = sim.course.len;
   go('result');
 }
+const STRIP = [], gap = s => (s < 9.95 ? `${s.toFixed(1)} s` : clockText(s));
 
 /** After a run that ended early: the one move that would have helped most. */
 function advice() {
@@ -129,7 +134,7 @@ function full() {
   } catch { /* the game works without it */ }
 }
 const buzz = ms => { if (save.d.set.buzz) try { navigator.vibrate?.(ms); } catch { /* no motor */ } };
-const BUZZ = { pop: 8, silk: 14, heavy: 35, loop: 22, smash: 30, crash: 65, clip: 25, tumble: 70, ledge: 40, flipped: 18, home: 40, chase: 60, relic: 30, escaped: 25, sloppy: 25, snag: 45, fall: 60, water: 60, rope: 12, under: 10 };
+const BUZZ = { pop: 8, silk: 14, heavy: 35, loop: 22, smash: 30, crash: 65, clip: 25, tumble: 70, ledge: 40, flipped: 18, home: 40, chase: 60, relic: 30, escaped: 25, close: 30, sloppy: 25, snag: 45, fall: 60, water: 60, rope: 12, under: 10 };
 
 // ---- each frame
 function frame(now) {
@@ -161,7 +166,7 @@ function tick(el) {
   if (riding) {
     resume = Math.min(1, resume + el * 0.9);
     if (auto) pilot ||= makeBot(sim, { lag: 0.05, wob: 0.03, time: 0.02, miss: 0, blur: 1, flip: 1 }, 3);
-    const c = auto ? pilot(el) : input.read(el); coach?.update(el, c); dt = el * (coach ? coach.slow : 1) * (resume < 1 ? 0.25 + 0.75 * resume * resume : 1);
+    const c = auto ? pilot(el) : input.read(el); coach?.update(el, c); dt = el * (coach ? coach.slow : 1) * (resume < 1 ? 0.25 + 0.75 * resume * resume : 1) * (1 - 0.55 * hush); hush = Math.max(0, hush - el * 2.6);
     advance(dt, sim.done ? { kite: 1.1, hold: false, lean: 0 } : c);
     if (sim.done && (over += el) > (sim.won ? 1.5 : 1)) finish();
   } else if (moving) {
@@ -174,7 +179,7 @@ function tick(el) {
   const s = { flags: save.flags(), set: save.d.set, kite: save.d.kite, version: `Katabatic ${VERSION}`, forgot, cards: [...cards, night], scale: Math.min(scale, 2), budget: 1, name: def?.name, next: LEVELS[nextUp()].name, move, held: !!held, known: save.d.moves, finds: save.d.finds, show: bot?.ctl, practice: !!def?.practice, now: now2(), left: !def || def.practice ? null : def.endless ? `${Math.floor(sim.x)} m so far` : `${Math.max(0, sim.course.len - sim.x) < 950 ? Math.round(Math.max(0, sim.course.len - sim.x) / 10) * 10 + ' m' : (Math.max(0, sim.course.len - sim.x) / 1000).toFixed(1) + ' km'} to go` };
   if (screen === 'ride') {
     if (paused) ui.pause(cx, W, H, el, s);
-    else { ui.touches(cx, input, view.look.hud); if (!sim.done) { ui.hud(cx, W, H, sim, { show: clamp(sim.t * 0.7, 0, 1) }); if (coach) ui.coach(cx, W, H, coach, sim.t + now2(), save.d.set.swap); } }
+    else { ui.touches(cx, input, view.look.hud); if (!sim.done) { ui.hud(cx, W, H, sim, { show: clamp(sim.t * 0.7, 0, 1), ghost: view.ghostAt(sim.t) }); if (coach) ui.coach(cx, W, H, coach, sim.t + now2(), save.d.set.swap); } }
   } else ui[screen](cx, W, H, el, screen === 'result' ? result : s);
 }
 let real = 0; const now2 = () => (real += 0.016);
@@ -184,7 +189,8 @@ function advance(dt, ctl) {
   const n = Math.max(1, Math.ceil(dt / STEP - 0.01)), h = dt / n;
   for (let i = 0; i < n; i++) {
     sim.step(h, ctl || bot(h)); if (ctl) ctl.loop = 0;
-    for (const e of sim.events) { view.react(e); if (e.type === 'fit' && !bot && !auto) save.d.lean = (save.d.lean || 0) + 1; if (e.type === 'relic' && !bot && !auto && def.id) { (save.d.finds[def.id] ||= [])[e.v] = 1; save.put(); } if (bot) continue; coach?.react(e); if (screen === 'ride') { audio.react(e); if (BUZZ[e.type] && !(e.type === 'pop' && e.v < 2)) buzz(BUZZ[e.type]); } }
+    if (!bot && screen === 'ride') { taped?.add(sim); if (!def.endless) trace[Math.max(0, Math.floor(sim.x / sim.course.len * 100))] = sim.flow; }
+    for (const e of sim.events) { view.react(e); if (e.type === 'fit' && !bot && !auto) save.d.lean = (save.d.lean || 0) + 1; if (e.type === 'relic' && !bot && !auto && def.id) { (save.d.finds[def.id] ||= [])[e.v] = 1; save.put(); } if (bot) continue; if (e.type === 'close') hush = 1; if (['crash', 'fall', 'water', 'swept', 'relic'].includes(e.type)) marks.push([e.type === 'relic' ? 1 : 0, sim.x]); coach?.react(e); if (screen === 'ride') { audio.react(e); if (BUZZ[e.type] && !(e.type === 'pop' && e.v < 2)) buzz(BUZZ[e.type]); } }
     sim.events.length = 0;
   }
 }

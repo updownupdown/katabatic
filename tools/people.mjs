@@ -10,7 +10,7 @@ for (const def of list) {
   for (const [name, p] of Object.entries(PEOPLE)) {
     if (who && who !== name) continue; const N = seed ? 1 : def.endless ? 4 : 10, a = {}, why = {}, add = (k, v) => { a[k] = (a[k] || 0) + v / N; };
     for (let k = 0; k < N; k++) {
-      const s = makeSim(course, {}), b = makeBot(s, p, seed ? +seed : k + 1), log = [];
+      const s = makeSim(course, { kite: process.env.KITE }), b = makeBot(s, p, seed ? +seed : k + 1), log = [];
       while (!s.done && s.t < 900) { s.step(DT, b(DT)); for (const e of s.events) { if (['crash', 'fall', 'water', 'snag', 'ledge', 'clip', 'silk', 'land', 'heavy', 'sloppy', 'caught'].includes(e.type)) { const q = e.type + (e.type === 'crash' ? ':' + e.v : ''); why[q] = (why[q] || 0) + 1 / N; } if (seed && e.type !== 'light') log.push(`${e.x.toFixed(0)}:${e.type}${typeof e.v === 'number' ? ' ' + e.v.toFixed(0) : typeof e.v === 'string' ? ' ' + e.v : ''}`); } s.events.length = 0; }
       add('won', s.won); add('t', s.t); add('x', s.x); add('flow', s.flowTime / s.t); add('lights', s.lights / course.lights.length); add('ropes', s.ropes); add('v', s.x / s.t * 3.6); if (seed) console.log(log.join(' '));
     }

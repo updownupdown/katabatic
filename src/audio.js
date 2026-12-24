@@ -87,6 +87,7 @@ export function makeAudio() {
         case 'link': { const i = Math.min(e.v, 9); pluck(key + 24 + SCALE[i % 5] + 12 * Math.floor(i / 5), 0.055); if (i > 2) pluck(key + 12 + SCALE[i % 5] + 12 * Math.floor(i / 5), 0.04, c.currentTime + 0.07); break; }
         case 'broke': pluck(key + 15, 0.04); pluck(key + 10, 0.04, c.currentTime + 0.12); break;
         case 'relic': [0, 4, 7, 11, 14].forEach((n, i) => pluck(key + 24 + n, 0.055, c.currentTime + i * 0.11)); break;
+        case 'close': hiss(500, 3600, 0.45, 0.22, 0.9); pluck(key + 36, 0.05); pluck(key + 43, 0.04, c.currentTime + 0.08); break;
         case 'chase': thud(70, 24, 1.1, 0.7); hiss(200, 700, 1.6, 0.4, 0.6); break; case 'escaped': [0, 7, 12, 19].forEach((n, i) => pluck(key + 12 + n, 0.05, c.currentTime + i * 0.14)); break; case 'swept': thud(100, 26, 0.8, 0.6); hiss(700, 160, 1.2, 0.5, 0.5); break;
         case 'moment': pluck(key + 12, 0.05); pluck(key + 19, 0.045, c.currentTime + 0.2); break;
         case 'heavy': thud(120, 36, 0.24, 0.5); hiss(900, 250, 0.35, 0.25); break;
