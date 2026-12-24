@@ -23,7 +23,7 @@ export const clockText = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)
 const relicHow = (d, j) => d.phrases.filter(p => p[0] === 'relic')[j]?.[1];
 
 export function makeUI() {
-  let hits = [], pressed = null, owner = null, box0 = null, drag = null, moved = 0, fade = 0, edge = 0, inset = 30, tone = '#10242c', ink = '#040c10', deep = '#10242c', tallest = null, pale = false;
+  let hits = [], pressed = null, owner = null, box0 = null, drag = null, moved = 0, fade = 0, edge = 0, inset = 30, tone = '#10242c', ink = '#040c10', deep = '#10242c', tallest = null, pale = false, shadeH = null;
   const zoneA = {}, slides = {};             // each scrolling list keeps its own place
 
   const text = (c, s, x, y, font, col = CREAM, align = 'left') => { c.font = font; c.fillStyle = col; c.textAlign = align; c.textBaseline = 'alphabetic'; c.fillText(s, x, y); };
@@ -216,6 +216,8 @@ export function makeUI() {
 
     hud(c, W, H, sim, st) {
       const def = sim.course.def, T = def.look.hud || CREAM, w = Math.min(330, W * 0.36), x = W / 2 - w / 2, len = sim.course.len, y = 22;
+      // a breath of shade under the readings, so they show on cloud and snow alike
+      if (!shadeH || shadeH.ink !== ink) { shadeH = c.createLinearGradient(0, 0, 0, 70); const k = pale ? def.look.snow[0] : ink; shadeH.addColorStop(0, alpha(k, pale ? 0.45 : 0.34)); shadeH.addColorStop(1, alpha(k, 0)); shadeH.ink = ink; } c.globalAlpha = st.show; c.fillStyle = shadeH; c.fillRect(0, 0, W, 70);
       c.globalAlpha = 0.9 * st.show;
       if (def.endless) text(c, `${Math.floor(sim.x)} m`, W / 2, y + 7, HEAD, T, 'center');
       else { const u = clamp(sim.x / len, 0, 1); box(c, x, y - 1.5, w, 3, 1.5, alpha(T, 0.28)); box(c, x, y - 1.5, w * u, 3, 1.5, alpha(T, 0.85)); if (def.storm) box(c, x, y - 3.5, w * clamp(sim.storm / len, 0, 1), 7, 3.5, '#93b1ab'); if (st.ghost != null) { c.strokeStyle = T; c.lineWidth = 1.6; c.beginPath(); c.arc(x + w * clamp(st.ghost / len, 0, 1), y, 4, 0, TAU); c.stroke(); } if (!def.practice) drawIcon(c, 'hut', x + w + 1, y - 4, 16, T, 2.3); c.fillStyle = CORAL; c.beginPath(); c.arc(x + w * u, y, 5, 0, TAU); c.fill(); }
