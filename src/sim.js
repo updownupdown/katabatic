@@ -68,8 +68,10 @@ export function makeSim(course, opt = {}) {
   const st = course.def.storm; if (st) s.storm = -st.head;
   let was = false, late = 0, off = 0, fitT = 0, brim = false, tuckT = 0, lightI = 0, ledge = null, bumped = null, aimT = 0, restI = 0, chaseI = 0, momentI = 0;
   const lights = course.lights, edges = course.lips.filter(l => l.kind !== 'roll' && l.kind !== 'hill' && !l.flat).map(l => l.x);
-  for (const l of lights) l.got = 0; for (const r of course.relics) r.got = 0; for (const b of course.ice) { b.broken = 0; b.clear = 0; } for (const q of course.thin) { q.crack = 0; q.broke = 0; } for (const d of course.decks) d.passed = 0;
+  for (const l of lights) l.got = 0; for (const r of course.relics) { r.got = 0; r.near = 1e9; } for (const b of course.ice) { b.broken = 0; b.clear = 0; } for (const q of course.thin) { q.crack = 0; q.broke = 0; } for (const d of course.decks) d.passed = 0;
   const say = (type, v) => s.events.push({ type, x: s.x, y: s.y, v }), woe = k => { s.woes[k] = (s.woes[k] || 0) + 1; }, gain = d => { s.flow = clamp(s.flow + d, 0, 1); };
+  // Setting out from a shelter part of the way along: everything before it is behind you.
+  if (opt.from) { const x = opt.from; s.x = x; s.y = land(x); s.vx = 21; s.vy = 21 * slope(x); s.pitch = Math.atan(slope(x)); if (st) s.storm = x - st.head; while (momentI < course.moments.length && course.moments[momentI].x < x) momentI++; while (chaseI < course.chases.length && course.chases[chaseI].x1 < x) chaseI++; while (restI < course.rests.length && course.rests[restI][0] < x + 1) restI++; }
   const speed = () => Math.hypot(s.vx, s.vy);
   /** Clean landings and jumps link into a streak. It lifts the kite's pull and float; a stumble lets it all go. */
   const link = (n = 1) => { s.streak = Math.min(9, s.streak + n); s.best = Math.max(s.best, s.streak); s.linkT = 10; say('link', s.streak); };
@@ -239,7 +241,7 @@ export function makeSim(course, opt = {}) {
     }
   }
   function collect() {
-    for (let i = 0; i < course.relics.length; i++) { const r = course.relics[i], dx = r.x - s.x, dy = r.y - s.y - 1.5; if (!r.got && dx * dx + dy * dy < 12.5) { r.got = s.t; s.relics.push(i); gain(0.12); link(); s.events.push({ type: 'relic', x: r.x, y: r.y, v: i }); } }
+    for (let i = 0; i < course.relics.length; i++) { const r = course.relics[i], dx = r.x - s.x, dy = r.y - s.y - 1.5; const q = dx * dx + dy * dy; if (q < r.near) r.near = q; if (!r.got && q < 12.5) { r.got = s.t; s.relics.push(i); gain(0.12); link(); s.events.push({ type: 'relic', x: r.x, y: r.y, v: i }); } }
     while (lightI < lights.length && lights[lightI].x < s.x - 6) lightI++;
     for (let i = lightI; i < lights.length && lights[i].x < s.x + 6; i++) { const l = lights[i]; if (l.got) continue; const dx = l.x - s.x, dy = l.y - s.y - 1.2; if (dx * dx + dy * dy < 13) { l.got = s.t; s.lights++; s.chain++; s.chainT = 1.6; gain(0.014); s.events.push({ type: 'light', x: l.x, y: l.y, v: s.chain }); } }
   }

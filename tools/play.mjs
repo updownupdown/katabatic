@@ -5,8 +5,9 @@ export async function openGame({ w = 915, h = 412, dpr = 1.5, store = {}, search
   const on = {}, listen = (n, f) => (on[n] ||= []).push(f), fire = (n, e) => (on[n] || []).forEach(f => f({ preventDefault() {}, timeStamp: clock, ...e }));
   let clock = 1, raf = null; performance.now = () => clock;
   const cv = createCanvas(10, 10); cv.style = {}; cv.addEventListener = listen; cv.setPointerCapture = () => {};
-  globalThis.document = { createElement: () => createCanvas(1, 1), getElementById: id => (id === 'game' ? cv : {}), addEventListener: listen, body: { classList: { add() {} } }, documentElement: {}, hidden: false };
-  Object.assign(globalThis, { location: { protocol: 'http:', search }, innerWidth: w, innerHeight: h, devicePixelRatio: dpr, addEventListener: listen, requestAnimationFrame: f => { raf = f; }, matchMedia: () => ({ matches: true }), history: { pushState() {} }, getComputedStyle: () => ({}), localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } } });
+  globalThis.document = { createElement: () => createCanvas(1, 1), getElementById: id => (id === 'game' ? cv : {}), addEventListener: listen, body: { classList: { add() {} } }, fullscreenElement: null, exits: 0, exitFullscreen() { this.exits++; this.fullscreenElement = null; fire('fullscreenchange', {}); return Promise.resolve(); }, documentElement: { requestFullscreen() { document.fullscreenElement = this; fire('fullscreenchange', {}); return Promise.resolve(); } }, hidden: false };
+  const past = [null], hist = { get state() { return past.at(-1); }, get depth() { return past.length; }, pushState(s) { past.push(s); } };
+  Object.assign(globalThis, { location: { protocol: 'http:', search }, innerWidth: w, innerHeight: h, devicePixelRatio: dpr, addEventListener: listen, requestAnimationFrame: f => { raf = f; }, matchMedia: () => ({ matches: true }), history: hist, getComputedStyle: () => ({}), localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } } });
   await import('../src/main.js?' + Math.random()); await new Promise(r => setTimeout(r, 5));
   const K = globalThis.__kata, css = h / 400;
   const g = {
@@ -16,6 +17,10 @@ export async function openGame({ w = 915, h = 412, dpr = 1.5, store = {}, search
     tap(id) { g.frames(2); const q = K.s.hits.find(z => z.id === id); if (!q) throw new Error(`no button ${id} on ${K.s.screen}: ${K.s.hits.map(z => z.id)}`); const X = Math.min(q.x + q.w / 2, 880), Y = q.y + q.h / 2; g.touch('down', 9, X, Y); g.frames(2); g.touch('up', 9, X, Y); g.frames(2); },
     shot(name) { mkdirSync('shots', { recursive: true }); writeFileSync(`shots/${name}.png`, cv.toBuffer('image/png')); },
     fire,
+    /** The phone's back gesture: it leaves full screen if there is one, and otherwise goes back a step. */
+    back() { clock += 900; if (document.fullscreenElement) document.exitFullscreen(); else if (past.length > 1) { past.pop(); fire('popstate', {}); } else g.closed = true; },
+    /** The phone takes full screen away by itself. */
+    get full() { return !!document.fullscreenElement; }, get exits() { return document.exits; }, get steps() { return past.length; },
   };
   return g;
 }

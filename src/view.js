@@ -345,8 +345,11 @@ export function makeView(sim, look, opt = {}) {
     if ((trailT += 1) % 2 === 0) { const q = trail[trail.length - 1]; if (!q || Math.hypot(wx - q[0], wy - q[1]) > 40) trail.push([wx, wy]); else if (Math.hypot(wx - q[0], wy - q[1]) > 0.7) trail.push([lerp(q[0], wx, 0.75), lerp(q[1], wy, 0.55)]); if (trail.length > 54) trail.shift(); }
     const flap = (1 - on) * Math.sin(t * 40) * 0.13, q0 = -th + flap + sim.tv * 0.02 + turn, cq = Math.cos(q0), sq = Math.sin(q0);
     const r = k * 3.5 * Math.pow(9.3 / k, 0.3) * (0.8 + 0.22 * on + 0.1 * g * on + 0.1 * kick), deep = 0.5 + 0.4 * on, loc = (a, b) => [KX + a * cq - b * sq, KY + a * sq + b * cq], A = [-r * 0.45, -r * 1.02], B = [-r * 0.45, r * 1.02];
-    c.strokeStyle = on > 0.5 ? CREAM : mix(CREAM, look.ridges[0], 0.45); c.lineWidth = 0.9 + 1.3 * on * load; c.globalAlpha = 0.4 + 0.3 * on + 0.3 * on * Math.min(1, load); c.beginPath();
-    for (const p of [A, B]) { const e = loc(...p); c.moveTo(hand[0], hand[1]); c.quadraticCurveTo((hand[0] + e[0]) / 2, (hand[1] + e[1]) / 2 + (1 - on) * 22 + Math.max(0, 0.75 - load) * 13 + Math.sin(t * 70 + p[1]) * 2.2 * hum, e[0], e[1]); } c.stroke(); c.globalAlpha = 1;
+    const rope = 0.7 + 0.55 * on * load; c.beginPath();
+    for (const p of [A, B]) { const e = loc(...p); c.moveTo(hand[0], hand[1]); c.quadraticCurveTo((hand[0] + e[0]) / 2, (hand[1] + e[1]) / 2 + (1 - on) * 22 + Math.max(0, 0.75 - load) * 13 + Math.sin(t * 70 + p[1]) * 2.2 * hum, e[0], e[1]); }
+    // Thin lines, so on a pale sky they get a faint dark edge to be seen by.
+    if (look.hud) { c.strokeStyle = look.hud; c.globalAlpha = 0.3; c.lineWidth = rope + 1.3; c.stroke(); }
+    c.strokeStyle = on > 0.5 ? CREAM : mix(CREAM, look.ridges[0], 0.45); c.globalAlpha = 0.6 + 0.2 * on + 0.2 * on * Math.min(1, load); c.lineWidth = rope; c.stroke(); c.globalAlpha = 1;
     const draw = (o, i, col) => { c.fillStyle = col; c.beginPath(); c.moveTo(...loc(...A)); c.bezierCurveTo(...loc(r * o, -r * 0.95), ...loc(r * o, r * 0.95), ...loc(...B)); c.bezierCurveTo(...loc(r * i, r * 0.72), ...loc(r * i, -r * 0.72), ...loc(...A)); c.fill(); };
     draw(deep * 0.88, 0.02, mix(wing.dull, wing.main, on)); draw(deep * 0.88, deep * 0.6, mix(wing.dull, wing.top, 0.35 + 0.65 * on));
     c.strokeStyle = wing.rib; c.lineWidth = 1.2; c.beginPath(); for (const f of [-0.55, -0.2, 0.2, 0.55]) { const b = 1 - f * f; c.moveTo(...loc(r * (deep * 0.58 * b - 0.02), r * f)); c.lineTo(...loc(r * 0.02 * b - r * 0.3 * f * f, r * f * 0.86)); } c.stroke();
@@ -361,7 +364,7 @@ export function makeView(sim, look, opt = {}) {
     const { k, px, py } = v, near = Math.abs(o.x - sim.x), s = k / 11 * 1.42 * Math.pow(9.3 / k, 0.42); c.globalAlpha = 0.34 * clamp(near / 9, 0.12, 1); c.strokeStyle = c.fillStyle = look.hud || '#ffffff'; c.lineCap = c.lineJoin = 'round';
     const [wx, wy] = kiteAt(o.x, o.y, o.th), KX = px(wx), KY = py(wy), X = px(o.x), Y = py(o.y), a = -o.th, r = k * 3.1 * Math.pow(9.3 / k, 0.3), hx = X + 6 * s, hy = Y - 25 * s;
     c.save(); c.translate(X, Y); c.rotate(-o.pitch); c.scale(s, s); c.lineWidth = 3; c.beginPath(); c.moveTo(-17, -1.5); c.lineTo(17, -1.5); c.stroke(); c.lineWidth = 7.5; c.beginPath(); c.moveTo(1, -4); c.lineTo(4, -12); c.lineTo(-3, -18); c.lineTo(-7, -30); c.stroke(); c.beginPath(); c.arc(-6, -38, 4.6, 0, TAU); c.fill(); c.restore();
-    c.save(); c.translate(KX, KY); c.rotate(a); c.beginPath(); c.moveTo(-r * 0.45, -r); c.bezierCurveTo(r * 0.8, -r * 0.95, r * 0.8, r * 0.95, -r * 0.45, r); c.bezierCurveTo(r * 0.1, r * 0.7, r * 0.1, -r * 0.7, -r * 0.45, -r); c.fill(); c.restore(); c.lineWidth = 0.9; c.beginPath(); c.moveTo(hx, hy); c.lineTo(KX, KY); c.stroke(); c.globalAlpha = 1;
+    c.save(); c.translate(KX, KY); c.rotate(a); c.beginPath(); c.moveTo(-r * 0.45, -r); c.bezierCurveTo(r * 0.8, -r * 0.95, r * 0.8, r * 0.95, -r * 0.45, r); c.bezierCurveTo(r * 0.1, r * 0.7, r * 0.1, -r * 0.7, -r * 0.45, -r); c.fill(); c.restore(); c.lineWidth = 0.6; c.beginPath(); c.moveTo(hx, hy); c.lineTo(KX, KY); c.stroke(); c.globalAlpha = 1;
   }
 
   function specks(c, body) {

@@ -17,5 +17,8 @@ export function unpack(text) {
   if (!text) return null; const w = text.split(' '); if (+w[0] !== LAID || w.length < 45) return null;
   const v = new Float32Array(w.length - 1), q = [0, 0, 0, 0]; for (let i = 1; i < w.length; i++) { const j = (i - 1) % 4; q[j] += parseInt(w[i], 36); v[i - 1] = q[j] / [10, 10, 50, 30][j]; }
   const n = Math.floor(v.length / 4), o = { x: 0, y: 0, th: 0, pitch: 0, end: false };
-  return { time: n * EVERY, at(t) { const f = Math.max(0, t / EVERY), i = Math.min(n - 2, Math.floor(f)), u = Math.min(1, f - i), g = j => v[i * 4 + j] + (v[i * 4 + 4 + j] - v[i * 4 + j]) * u; o.x = g(0); o.y = g(1); o.th = g(2); o.pitch = g(3); o.end = f >= n - 1; return o; } };
+  return { time: n * EVERY,
+    /** When it got this far along, or null if it never did. */
+    when(x) { for (let i = 0; i < n; i++) if (v[i * 4] >= x) { const a = i ? v[i * 4 - 4] : 0; return (i - (v[i * 4] - x) / Math.max(0.01, v[i * 4] - a)) * EVERY; } return null; },
+    at(t) { const f = Math.max(0, t / EVERY), i = Math.min(n - 2, Math.floor(f)), u = Math.min(1, f - i), g = j => v[i * 4 + j] + (v[i * 4 + 4 + j] - v[i * 4 + j]) * u; o.x = g(0); o.y = g(1); o.th = g(2); o.pitch = g(3); o.end = f >= n - 1; return o; } };
 }

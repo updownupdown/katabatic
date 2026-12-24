@@ -83,7 +83,7 @@ export function makeUI() {
     sky.ridges(c, def.seed * 40, -14);
     const y = (x, b) => H - 134 + 15 * Math.sin(x / 62 + def.seed + b * 0.12) + 5 * Math.sin(x / 25 + def.seed * 2);
     [0, 8, 26, 50].forEach((d, b) => { c.fillStyle = S[b]; c.beginPath(); c.moveTo(0, H); for (let x = 0; x <= W + 6; x += 6) c.lineTo(x, y(x, b) + d); c.lineTo(W + 6, H); c.fill(); });
-    const X = W * 0.3, Y = y(X, 0); c.strokeStyle = CREAM; c.lineWidth = 1.3; c.beginPath(); c.moveTo(X + 48, Y - 78); c.lineTo(X + 4, Y - 15); c.lineTo(X + 74, Y - 46); c.stroke();
+    const X = W * 0.3, Y = y(X, 0); c.strokeStyle = CREAM; c.lineWidth = 0.9; c.beginPath(); c.moveTo(X + 48, Y - 78); c.lineTo(X + 4, Y - 15); c.lineTo(X + 74, Y - 46); c.stroke();
     c.fillStyle = CORAL; c.beginPath(); c.moveTo(X + 46, Y - 80); c.bezierCurveTo(X + 72, Y - 88, X + 88, Y - 66, X + 75, Y - 44); c.bezierCurveTo(X + 74, Y - 62, X + 64, Y - 74, X + 46, Y - 80); c.fill();
     c.strokeStyle = def.look.ink || '#04100f'; c.lineCap = 'round'; c.lineWidth = 5; c.beginPath(); c.moveTo(X, Y - 2); c.lineTo(X + 2, Y - 8); c.lineTo(X - 4, Y - 13); c.lineTo(X - 7, Y - 20); c.stroke(); c.fillStyle = CORAL; c.beginPath(); c.arc(X - 5, Y - 27, 4, 0, TAU); c.fill(); c.strokeStyle = CORAL; c.lineWidth = 2.4; c.beginPath(); c.moveTo(X - 13, Y - 1); c.lineTo(X + 12, Y - 1); c.stroke();
     c.restore(); return cv;
@@ -93,8 +93,8 @@ export function makeUI() {
   function strip(c, r, x, y, w, h, show) {
     let lo = 1e9, hi = -1e9; for (const v of r.land) { lo = Math.min(lo, v); hi = Math.max(hi, v); } const Y = i => y + h - 4 - (r.land[i] - lo) / Math.max(12, hi - lo) * (h - 12), n = 100 * show; c.lineCap = 'round'; c.lineJoin = 'round';
     c.strokeStyle = alpha(CREAM, 0.22); c.lineWidth = 2; c.beginPath(); for (let i = 0; i <= 100; i++) c.lineTo(x + w * i / 100, Y(i)); c.stroke(); c.lineWidth = 3.4;
-    for (let i = 0; i < Math.min(n, r.trace.length); i++) { c.strokeStyle = mix('#7d8f9c', CORAL, clamp(((r.trace[i] ?? r.trace[i - 1] ?? 0) - 0.15) * 1.5, 0, 1)); c.beginPath(); c.moveTo(x + w * i / 100, Y(i)); c.lineTo(x + w * (i + 1) / 100, Y(i + 1)); c.stroke(); }
-    for (const [good, X] of r.marks) { const i = clamp(X / r.len * 100, 0, 100); if (i > n) continue; const a = x + w * i / 100, b = Y(Math.round(i)) - 8; if (good) { c.fillStyle = '#ffd98c'; c.beginPath(); c.arc(a, b, 3.6, 0, TAU); c.fill(); } else { c.strokeStyle = CREAM; c.lineWidth = 1.8; c.beginPath(); c.moveTo(a - 3, b - 3); c.lineTo(a + 3, b + 3); c.moveTo(a + 3, b - 3); c.lineTo(a - 3, b + 3); c.stroke(); } }
+    for (let i = r.from || 0; i < Math.min(n, r.trace.length); i++) { c.strokeStyle = mix('#7d8f9c', CORAL, clamp(((r.trace[i] ?? r.trace[i - 1] ?? 0) - 0.15) * 1.5, 0, 1)); c.beginPath(); c.moveTo(x + w * i / 100, Y(i)); c.lineTo(x + w * (i + 1) / 100, Y(i + 1)); c.stroke(); }
+    for (const [good, X] of r.marks) { const i = clamp(X / r.len * 100, 0, 100); if (i > n) continue; const a = x + w * i / 100, b = Y(Math.round(i)) - 8; if (good) { c.fillStyle = c.strokeStyle = GOLD; c.lineWidth = 1.6; c.beginPath(); c.arc(a, b, 3.6, 0, TAU); good === 2 ? c.stroke() : c.fill(); } else { c.strokeStyle = CREAM; c.lineWidth = 1.8; c.beginPath(); c.moveTo(a - 3, b - 3); c.lineTo(a + 3, b + 3); c.moveTo(a + 3, b - 3); c.lineTo(a - 3, b + 3); c.stroke(); } }
   }
 
   const self = {
@@ -164,7 +164,7 @@ export function makeUI() {
         const x = x0 + i * (w + gap) - at, id = 'kite:' + k.id, free = OPEN_ALL || st.flags >= k.need, on = st.kite === k.id, col = WINGS[k.id], q = KITES[k.id];
         sink(c, id, x, y, w, h, down => {
           box(c, x, y, w, h, PAD, down ? mix(tone, CREAM, 0.2) : alpha(tone, 0.9)); if (on) { ring(c, x, y, w, h, PAD, CORAL, 3); c.fillStyle = CORAL; c.beginPath(); c.arc(x + w - 22, y + 22, 12, 0, TAU); c.fill(); drawIcon(c, 'check', x + w - 22, y + 22, 17, ONCORAL, 3); }
-          const r = [48, 39, 60, 51][i] * Math.min(1, w / 176); c.save(); c.globalAlpha = free ? 1 : 0.35; c.translate(x + w / 2, y + 88); c.rotate(-0.25 + 0.05 * Math.sin((st.now || 0) * 1.4 + i)); c.strokeStyle = CREAM; c.lineWidth = 1.2; c.beginPath(); c.moveTo(-r, r * 0.4); c.lineTo(0, 74); c.lineTo(r, r * 0.4); c.stroke(); canopy(c, r, col.top, col.main); c.restore();
+          const r = [48, 39, 60, 51][i] * Math.min(1, w / 176); c.save(); c.globalAlpha = free ? 1 : 0.35; c.translate(x + w / 2, y + 88); c.rotate(-0.25 + 0.05 * Math.sin((st.now || 0) * 1.4 + i)); c.strokeStyle = CREAM; c.lineWidth = 0.8; c.beginPath(); c.moveTo(-r, r * 0.4); c.lineTo(0, 74); c.lineTo(r, r * 0.4); c.stroke(); canopy(c, r, col.top, col.main); c.restore();
           text(c, k.name, x + 14, y + 203, HEAD); para(c, free ? k.text : `Win ${k.need} medals`, x + 14, y + 224, BODY, w - 24, 18, SOFT);
           if (free) [['speed', (q.pull - 0.84) / 0.33], ['float', (q.lift - 0.92) / 0.38], ['turn', (q.quick - 5) / 16]].forEach(([s, v], j) => { const Y = y + h - 86 + j * 29, bx = x + 86, bw = w - 100; drawIcon(c, s, x + 24, Y, 18, SOFT, 2.1); text(c, ['Speed', 'Float', 'Turn'][j], x + 40, Y + 5, TINY, SOFT); box(c, bx, Y - 3, bw, 6, 3, alpha(CREAM, 0.2)); box(c, bx, Y - 3, bw * clamp(v, 0.12, 1), 6, 3, col.main); });
         }); if (free) hit(id, x, y, w, h);
@@ -211,7 +211,8 @@ export function makeUI() {
       if (r.tip) { drawIcon(c, MOVES[r.tip.move]?.id || 'moves', X + 16, y + 225, 30, PEACH, 2); const l = wrap(c, r.tip.text, BODY, i - 46); l.forEach((q, j) => text(c, q, X + 44, y + 230 - (l.length - 1) * 9 + j * 18, BODY)); }
       else r.facts.forEach(([icon, v, n], j) => { const fx = X + i * (j + 0.5) / 4; drawIcon(c, icon, fx, y + 206, 19, SOFT); text(c, v, fx, y + 234, HEAD, CREAM, 'center'); text(c, n, fx, y + 251, F(400, 13), SOFT, 'center'); });
       c.restore();
-      if (fade > 0.35) { const by = y + H - 32 - 84, small = 76, k = r.next || r.tip ? 2 : 1, wm = i - k * (small + 8); button(c, r.next ? 'next' : 'again', r.next ? 'Next' : 'Again', X, by, wm, { main: true, h: 68, icon: r.next ? 'next' : 'restart', big: 26 }); if (r.next) button(c, 'again', 'Again', X + wm + 8, by, small, { h: 68, stack: true, icon: 'restart' }); else if (r.tip) button(c, 'learn', 'Show me', X + wm + 8, by, small, { h: 68, stack: true, icon: 'moves' }); button(c, 'leave', 'Leave', X + i - small, by, small, { h: 68, stack: true, icon: 'leave' }); }
+      if (fade > 0.35) { const by = y + H - 32 - 84, small = r.shelter ? 70 : 76, side = [...(r.next || r.shelter ? [['again', r.shelter ? 'Restart' : 'Again', 'restart']] : []), ...(r.tip ? [['learn', 'Show me', 'moves']] : []), ['leave', 'Leave', 'leave']], wm = i - side.length * (small + 8);
+        button(c, r.next ? 'next' : r.shelter ? 'shelter' : 'again', r.next ? 'Next' : r.shelter ? 'Ride on' : r.whole ? 'Whole way' : 'Again', X, by, wm, { main: true, h: 68, icon: r.next || r.shelter ? 'next' : 'restart', big: 26, sub: r.shelter ? 'From shelter' : null }); side.forEach(([id, name, icon], j) => button(c, id, name, X + wm + 8 + j * (small + 8), by, small, { h: 68, stack: true, icon })); }
     },
 
     hud(c, W, H, sim, st) {
@@ -221,6 +222,7 @@ export function makeUI() {
       c.globalAlpha = 0.9 * st.show;
       if (def.endless) text(c, `${Math.floor(sim.x)} m`, W / 2, y + 7, HEAD, T, 'center');
       else { const u = clamp(sim.x / len, 0, 1); box(c, x, y - 1.5, w, 3, 1.5, alpha(T, 0.28)); box(c, x, y - 1.5, w * u, 3, 1.5, alpha(T, 0.85)); if (def.storm) box(c, x, y - 3.5, w * clamp(sim.storm / len, 0, 1), 7, 3.5, '#93b1ab'); if (st.ghost != null) { c.strokeStyle = T; c.lineWidth = 1.6; c.beginPath(); c.arc(x + w * clamp(st.ghost / len, 0, 1), y, 4, 0, TAU); c.stroke(); } if (!def.practice) drawIcon(c, 'hut', x + w + 1, y - 4, 16, T, 2.3); c.fillStyle = CORAL; c.beginPath(); c.arc(x + w * u, y, 5, 0, TAU); c.fill(); }
+      if (st.split) { const a = clamp((sim.t - st.split.at) * 5, 0, 1) * clamp((3.4 - sim.t + st.split.at) * 2, 0, 1); if (a > 0) { c.globalAlpha = a * st.show; c.font = BOLD; const q = c.measureText(st.split.text).width + 24; box(c, W / 2 - q / 2, y + 11, q, 24, 12, alpha(ink, 0.6)); text(c, st.split.text, W / 2, y + 28, BOLD, st.split.good ? GOLD : CREAM, 'center'); c.globalAlpha = 0.9 * st.show; } }
       // left: speed, and the streak that feeds it. Right: hearts, one for each fall you can still afford, and lights.
       text(c, String(Math.round(Math.hypot(sim.vx, sim.vy) * 3.6)), x - 48, y + 7, HEAD, T, 'right'); text(c, 'km/h', x - 44, y + 7, TINY, alpha(T, 0.7));
       if (sim.streak) for (let i = 0; i < 6; i++) { const X = x - 66 + i * 9, on = i < sim.streak; c.globalAlpha = (on ? 0.95 : 0.25) * st.show; c.strokeStyle = on ? CORAL : T; c.lineWidth = 2.6; c.lineCap = 'round'; c.beginPath(); c.moveTo(X, y + 20); c.lineTo(X + 3, y + 14); c.stroke(); }
@@ -228,6 +230,9 @@ export function makeUI() {
       c.globalAlpha = 0.9 * st.show; c.fillStyle = def.look.light; c.beginPath(); c.arc(x + w + 34, y + 20, 3.6, 0, TAU); c.fill(); text(c, String(sim.lights), x + w + 44, y + 25, TINY, T);
       c.globalAlpha = 0.8 * st.show; c.fillStyle = T; c.beginPath(); c.roundRect(W - inset - 18, y - 9, 5, 18, 1.5); c.roundRect(W - inset - 8, y - 9, 5, 18, 1.5); c.fill(); c.globalAlpha = 1; hits.push({ id: 'pause', x: W - inset - 48, y: 0, w: 66 + inset, h: 62 });
     },
+
+    /** After a pause: the ride holds still until your kite thumb is back on the glass. */
+    ready(c, W, H, input, swap) { const s = 'Put your kite thumb down to ride', y = H * 0.3; c.font = HEAD; const w = c.measureText(s).width + 44; box(c, W / 2 - w / 2, y - 28, w, 44, 22, alpha(ink, 0.62)); text(c, s, W / 2, y + 1, HEAD, CREAM, 'center'); self.zones(c, W, H, input, 2, swap, { left: null, right: null }); },
 
     /** Lesson text and a ghost thumb that shows the move. */
     coach(c, W, H, k, t, swap) {

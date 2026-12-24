@@ -37,6 +37,7 @@ export function makeInput() {
     clear() { L.on = R.on = false; L.id = R.id = null; keys.clear(); loopQ = 0; target = 0.6; },
     key(k, on) { if (on) { if (!keys.has(k)) { if (k === 'ArrowRight') loopQ = 1; if (k === 'ArrowLeft') loopQ = -1; } keys.add(k); } else keys.delete(k); },
     get any() { return L.on || R.on || keys.size > 0; },
+    get keyed() { return keys.size > 0; },
     get target() { return target; },
     /** Read once per frame. */
     read(dt) {
