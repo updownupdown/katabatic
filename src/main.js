@@ -10,20 +10,21 @@ import { makeCoach } from './coach.js';
 import { makeUI, clockText } from './ui.js';
 import { save, NIGHT_NEEDS } from './save.js';
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.3.1';
 const HELP = [0, 0.42, 0.72], STEP = 1 / 120;
 const FLOW_GOAL = 0.7, LIGHT_GOAL = 0.75;
 
 // For checking a release: ?stats shows frame times, ?auto lets a bot ride, ?go=3 starts at a crossing.
 const ask = new URLSearchParams(location.search), stats = ask.has('stats'), auto = ask.has('auto');
-let pace = 0.03, cost = 0, lastError = '', pilot = null;
+const times = [];
+let bad = 0, cost = 0, lastError = '', pilot = null;
 if (stats) for (const n of ['error', 'unhandledrejection']) addEventListener(n, e => { lastError = String(e.message || e.reason).slice(0, 90); });
 
 const cv = document.getElementById('game'), cx = cv.getContext('2d', { alpha: false });
 const ui = makeUI(), input = makeInput(), audio = makeAudio();
 let W = 888, H = 400, css = 1, scale = 1, turned = false, inset = 0, resCap = 1.8;
 let screen = 'title', from = 'title', sim, view, bot, coach, def, result = null, resume = 1, paused = false, over = 0, forgot = false, best = '';
-let stale = false, last = 0, slowFrames = 0, skip = false, frames = 0, seconds = 0;
+let stale = false, last = 0, skip = false, frames = 0, seconds = 0;
 const day = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
 const cards = LEVELS.map(d => ({ def: d }));
 const night = { def: null };
@@ -120,11 +121,13 @@ function showStats() {
   const w = navigator.serviceWorker, line = `${VERSION}  ${(seconds ? frames / seconds : 0).toFixed(1)} fps  ${cost.toFixed(1)} ms work  ${cv.width}x${cv.height}  cap ${resCap}  offline copy ${w?.controller ? 'ready' : 'not yet'}  sound ${audio.state}  ${lastError}`;
   cx.fillStyle = '#000a'; cx.fillRect(0, H - 18, W, 18); cx.fillStyle = '#fff'; cx.font = '12px system-ui'; cx.textAlign = 'left'; cx.fillText(line, 34, H - 5);
 }
-/** If the phone can't keep up, draw fewer pixels. */
+/** If the phone can't keep up, draw fewer pixels. Judged over a second and a half at a time. */
 function watchSpeed(el) {
-  pace = Math.min(pace + 0.00002, el);                      // the screen's own rhythm: 11 ms at 90 Hz, 17 at 60
-  if (el > Math.max(0.0145, pace * 1.6)) slowFrames++; else slowFrames = Math.max(0, slowFrames - 0.5);
-  if (slowFrames > 60 && resCap > 1.2) { resCap = resCap > 1.6 ? 1.5 : 1.2; slowFrames = 0; fit(); }
+  times.push(el); if (times.length < 90) return;
+  times.sort((a, b) => a - b);
+  const pace = times[27], middle = times[45], late = times.filter(q => q > pace * 1.6).length / times.length; times.length = 0;
+  bad = late > 0.25 || middle > (save.d.set.saver ? 0.045 : 0.025) ? bad + 1 : 0;
+  if (bad >= 2 && resCap > 1.2) { resCap = resCap > 1.6 ? 1.5 : 1.2; bad = 0; fit(); }
 }
 
 function tick(el) {

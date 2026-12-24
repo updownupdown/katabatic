@@ -89,7 +89,7 @@ export function makeSky(look) {
         const base = h * (0.8 - 0.17 * j + 0.13 * noise(q + tt, ph + 4) + 0.035 * noise(q * 4.2 + tt * 2, ph + 5));
         const ray = 0.5 + 0.35 * noise(q * 11 + tt * 6, ph + 6) + 0.15 * noise(q * 31 - tt * 9, ph + 8), slow = 0.5 + 0.5 * noise(q * 1.3 - tt * 1.6, ph + 7);
         const tall = h * (0.26 + 0.5 * slow * (0.55 + 0.45 * L) + 0.14 * ray) * (A.height ?? 1);
-        const a = on * (0.2 + 0.8 * slow * slow) * (0.34 + 0.66 * ray) * (0.36 + 0.52 * L) * clamp(2.2 / (gap + 0.5), 0.5, 1.05);
+        const a = on * (0.2 + 0.8 * slow * slow) * (0.34 + 0.66 * ray) * (0.36 + 0.52 * L) * clamp(2.2 / (gap + 0.5), 0.5, 1.05) * clamp((gap + 0.5) / 1.7, 0.3, 1);
         if (a < 0.015) continue;
         c.globalAlpha = Math.min(1, a);
         c.drawImage(sprite, 0, 0, 4, 128, left, base - tall, gap + 0.6, tall * 1.06);
