@@ -1,0 +1,10 @@
+import { openGame, thumbs } from './play.mjs';
+const g = await openGame();
+g.frames(200); g.shot('ui-title');
+g.tap('crossings'); g.frames(40); g.shot('ui-crossings'); g.tap('back'); g.tap('kites'); g.shot('ui-kites'); g.tap('back'); g.tap('settings'); g.shot('ui-settings'); g.tap('back');
+g.tap('play'); g.frames(50); g.shot('ui-lesson1');
+const t = thumbs(g); let c1 = 0; const seen = {};
+g.frames(60 * 240, () => { t(); const k = g.s.coach.text; if (k && !seen[k]) { seen[k] = 1; c1 = 12; g.pend = k; } if (c1 && !--c1) { console.log(g.s.sim.t.toFixed(1), 's', g.s.sim.x.toFixed(0), 'm lesson:', g.pend); g.shot('lesson-' + Object.keys(seen).length); } return g.s.screen === 'ride'; });
+g.frames(140); g.shot('ui-result'); const s = g.s.sim;
+console.log(g.s.screen, g.s.result.title, JSON.stringify(g.s.result.goals), 'time', s.t.toFixed(0), 'falls', s.falls, 'hits', s.hits, 'silk', s.silk, 'learned', Object.keys(g.K.save.d.learned).join());
+g.tap('next'); g.frames(90); g.tap('pause'); g.shot('ui-pause'); console.log(g.s.sim.course.def.id);

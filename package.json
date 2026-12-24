@@ -1,0 +1,18 @@
+{
+  "name": "katabatic",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A kite-skiing game for phones. Read the wind, keep the kite in it, and cross the ice.",
+  "type": "module",
+  "scripts": {
+    "start": "npx http-server -c-1 .",
+    "test": "node --test test/*.test.mjs",
+    "build": "node tools/build.mjs",
+    "shots": "node tools/shots.mjs",
+    "probe": "node tools/probe.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/archivo": "^5.3.1",
+    "@napi-rs/canvas": "^1.2.1"
+  }
+}
