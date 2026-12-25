@@ -185,6 +185,8 @@ function finish(def, c) {
   for (const d of c.drops) same(d.x - 1, d.x + 0.5, d.x - 1.5);
   def.fall = (land(0) - land(c.len)) / c.len;
   const slope = sample(sl);
+  // Bridges in a row are one long ramp: the kite can catch on it once, not once for every piece.
+  c.decks.sort((a, b) => a.x0 - b.x0); c.decks.forEach((d, i) => { const p = c.decks[i - 1]; d.run = p && d.kind === p.kind && d.x0 - p.x1 < 45 ? p.run : i; });
   // Where to lean. One rule for the whole game: lean the way the ground goes, forward downhill and back uphill.
   const mean = Float32Array.from(sl); blur(mean, Math.round(3 / STEP)); const lean = [];
   for (let i = 0, from = 0, dir = 0; i <= n; i++) {

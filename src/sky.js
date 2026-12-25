@@ -14,7 +14,7 @@ const painted = [];   // the last skies, ready to be used again
 export function makeSky(look) {
   let W = 0, H = 0, still = null, halo = null, glow = 0, starIn = 3, showerT = 0; const stars = [];
   const A = look.aurora, land = makeScenery(look);
-  const aur = { cv: null, cx: null, w: 0, h: 0, at: 0, level: A.base, surge: 0, sum: null, soft: null, tmp: null, img: null, t: 0, drift: 0, on: 0, wait: 0, shown: false };
+  const aur = { cv: null, cx: null, w: 0, h: 0, at: 0, level: A.base, surge: 0, sum: null, soft: null, tmp: null, img: null, t: 0, drift: 0, on: 0, wait: 0, shown: false, clock: 0 };
   // How one ray is lit from its sharp lower edge upward: a flash of pale light, the body, and a long fade.
   const RAY = 128, rays = A.colours.map(cols => {
     const c = canvas(2, RAY), x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, RAY);
@@ -111,7 +111,7 @@ export function makeSky(look) {
    */
   const curtains = () => { const m = A.colours.length, out = []; for (let j = m - 1; j >= 0; j--) { const on = clamp(aur.on * (m + 0.4) - j * 0.8, 0, 1); if (on > 0) out.push([j, on]); } return out; };
   function hang(j, on, i0, i1, N) {
-    const { w, h, sum, drift, on: L } = aur, row = w * 4, t = aur.t * (0.7 + 0.5 * L), lut = rays[j], s = j * 37.7 + (look.seed || 0) * 3.1, off = drift * (3.2 - j * 0.7);
+    const { w, h, sum, drift, on: L } = aur, row = w * 4, t = aur.t, lut = rays[j], s = j * 37.7 + (look.seed || 0) * 3.1, off = drift * (3.2 - j * 0.7);
     const vx = w * (0.5 + 0.1 * Math.sin(s)), vy = -h * (1.4 + 0.25 * j), home = h * (0.86 - 0.21 * j), step = w * 1.4 / N, high = (A.height ?? 1) * (1 - 0.1 * j);
     let px = NaN;
     for (let i = i0 - 1; i < i1; i++) {
@@ -167,20 +167,22 @@ export function makeSky(look) {
     draw(c, dt, t, camX, flow, quiet, low = H) {
       aur.surge = Math.max(0, aur.surge - dt / 5);
       const goal = clamp(lerp(A.base, A.full, flow), 0, 1.1) + 0.35 * A.full * Math.min(1, aur.surge * 2);
-      aur.level = lerp(aur.level, goal, 1 - Math.exp(-dt * 0.9));
+      aur.level = lerp(aur.level, goal, 1 - Math.exp(-dt * 0.6));
+      // Brighter lights also move faster. That has to be added up as it goes: speed times the whole time so far made the sky jump at every change of flow, more and more the longer the ride.
+      aur.clock += dt * (0.7 + 0.5 * aur.level);
       { const f = clamp(low / H, 0.05, 1); c.drawImage(still, 0, 0, still.width, still.height * f, 0, 0, W, H * f); }   // no need to paint sky the ice will cover
       // Where there are no northern lights, flow warms the sun or the moon instead.
       glow = lerp(glow, clamp(flow * 0.9 - 0.12, 0, 0.8) + 0.4 * Math.min(1, aur.surge * 2), 1 - Math.exp(-dt * 0.9));
       if (halo && glow > 0.02) { const { x, y, r } = look.bloom, R = r * (0.8 + 0.35 * glow); c.globalAlpha = Math.min(1, glow); c.drawImage(halo, x * W - R * 1.4, y * H - R, R * 2.8, R * 2); c.globalAlpha = 1; }
       meteor(c, dt);
       if (aur.level < 0.02) return;
-      paintAurora(dt, t, camX * 0.0007, quiet ? 0.09 : 0.048);
+      paintAurora(dt, aur.clock, camX * 0.0007, quiet ? 0.09 : 0.048);
       if (aur.shown) c.drawImage(aur.cv, 0, 0, W, H * 0.8);
     },
     /** The sky without anything that moves, with the sun or moon warmed a little. */
     picture(c, warm = 0) { c.drawImage(still, 0, 0, W, H); if (halo && warm) { const { x, y, r } = look.bloom, R = r * (0.8 + 0.35 * warm); c.globalAlpha = warm; c.drawImage(halo, x * W - R * 1.4, y * H - R, R * 2.8, R * 2); c.globalAlpha = 1; } },
     /** One moment of the northern lights, as a picture of its own. Null where there are none. */
-    lights(level, t) { if (!A.colours.length || level < 0.05) return null; aur.level = level; aur.at = aur.wait = 0; aur.shown = false; paintAurora(1, t, 0.9 + t * 0.004, 0); const cv = canvas(aur.w, aur.h); cv.getContext('2d').drawImage(aur.cv, 0, 0); return cv; },
+    lights(level, t) { if (!A.colours.length || level < 0.05) return null; aur.level = level; aur.at = aur.wait = 0; aur.shown = false; paintAurora(1, t * (0.7 + 0.5 * level), 0.9 + t * 0.004, 0); const cv = canvas(aur.w, aur.h); cv.getContext('2d').drawImage(aur.cv, 0, 0); return cv; },
     strips: () => land.strips,
     ridges(c, camX, lift, between, low) { land.draw(c, camX, lift, between, low); },
   };

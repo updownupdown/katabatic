@@ -39,9 +39,10 @@ export function makeUI() {
   /** While pressed, a thing sinks a little. Everything you can press does the same. */
   const sink = (c, id, x, y, w, h, fn) => { if (pressed !== id) return fn(false); c.save(); c.translate(x + w / 2, y + h / 2); c.scale(0.965, 0.965); c.translate(-x - w / 2, -y - h / 2); fn(true); c.restore(); };
 
+  // One corner for everything: panels, cards and buttons all turn on PAD. Only small tags, switches and coins are round.
   /** main: coral. stack: the icon sits over a small label. */
   function button(c, id, label, x, y, w, o = {}) {
-    const h = o.h || 48, r = o.stack ? 16 : h / 2, col = o.main ? ONCORAL : CREAM;
+    const h = o.h || 48, r = PAD, col = o.main ? ONCORAL : CREAM;
     sink(c, id, x, y, w, h, down => {
       box(c, x, y, w, h, r, o.main ? (down ? '#ff8a74' : CORAL) : alpha(CREAM, down ? 0.26 : 0.13));
       if (o.stack) { drawIcon(c, o.icon, x + w / 2, y + h / 2 - 9, 25, o.off ? DIM : col); if (o.off) { c.strokeStyle = CREAM; c.lineWidth = 2; c.beginPath(); c.moveTo(x + w / 2 - 13, y + h / 2 + 3); c.lineTo(x + w / 2 + 13, y + h / 2 - 21); c.stroke(); } text(c, label, x + w / 2, y + h - 10, TINY, o.off ? DIM : col, 'center'); return; }
@@ -105,6 +106,8 @@ export function makeUI() {
     begin(ins, look, scale) { hits = []; stale = false; if (scale) dpr = scale; for (const k in slides) slides[k].seen = false; edge = ins || 0; inset = Math.max(20, edge); if (look) { ink = look.ink || '#04100f'; pale = !!look.hud; back = look; deep = look.snow[4]; tone = mix(ink, deep, 0.5); } },
     enter() { fade = 0; pressed = null; owner = null; drag = null; hits = []; for (const k in slides) slides[k].v = 0; },
     get fade() { return fade; },
+    /** How much of the result can be seen: a slow, even fade. */
+    get shown() { return smooth(0, 0.5, fade); },
     preload(list) { for (const d of list) if (d.def) picture(d.def); },
     /** How much of the guide the rail and the list of moves take up. */
     guideW: W => RAIL + (W < 640 ? 148 : 172),
@@ -145,7 +148,7 @@ export function makeUI() {
       const x0 = page(c, W, H, dt, 'moves', { clear: true, held: st.held }) - PAD, lw = self.guideW(W) - RAIL, row = 48, m = MOVES[st.move];
       c.fillStyle = calm(0.32); c.fillRect(x0, 0, lw, H);
       const at = slide('moves', MOVES.length * row + 16 - H, dt, x0, 0, lw, H, true); open(c, x0, 0, lw, H);
-      MOVES.forEach((q, i) => { const y = 8 + i * row - at, id = 'move:' + i, on = i === st.move, col = on ? ONCORAL : CREAM; if (y > H || y + row < 0) return; sink(c, id, x0 + 6, y, lw - 12, row, down => { if (on || down) box(c, x0 + 6, y + 1, lw - 12, row - 2, 14, on ? CORAL : alpha(CREAM, 0.18)); drawIcon(c, q.id, x0 + 25, y + row / 2, 21, col, 2.1); text(c, q.name, x0 + 43, y + row / 2 + 5, BOLD, col); if (st.known[q.id]) drawIcon(c, 'check', x0 + lw - 18, y + 14, 13, on ? ONCORAL : GOLD, 3.4); }); hit(id, x0, y, lw, row); });
+      MOVES.forEach((q, i) => { const y = 8 + i * row - at, id = 'move:' + i, on = i === st.move, col = on ? ONCORAL : CREAM; if (y > H || y + row < 0) return; sink(c, id, x0 + 6, y, lw - 12, row, down => { if (on || down) box(c, x0 + 6, y + 1, lw - 12, row - 2, PAD, on ? CORAL : alpha(CREAM, 0.18)); drawIcon(c, q.id, x0 + 25, y + row / 2, 21, col, 2.1); text(c, q.name, x0 + 43, y + row / 2 + 5, BOLD, col); if (st.known[q.id]) drawIcon(c, 'check', x0 + lw - 18, y + 14, 13, on ? ONCORAL : GOLD, 3.4); }); hit(id, x0, y, lw, row); });
       shut(c);
       const px = x0 + lw, right = W - Math.max(PAD, edge), tx = px + PAD, wide = W - px > 440, bw = 106, tw = right - tx - (wide ? bw + PAD : 0), lay = q => { const how = wrap(c, q.how, BOLD, tw), when = wrap(c, q.when, BODY, tw); return { how, when, h: (wide ? 0 : 50) + 38 + (how.length + when.length) * 19 + 14 }; };
       // One height for every move, so the page doesn't jump as you go down the list.
@@ -209,7 +212,7 @@ export function makeUI() {
 
     pause(c, W, H, dt, st) {
       fade = Math.min(1, fade + dt * 5); c.fillStyle = alpha(ink, 0.42 * fade); c.fillRect(0, 0, W, H);
-      const w = Math.min(332, W - inset * 2), x = W - inset - w, y = 20, X = x + PAD, i = w - PAD * 2, third = (i - 16) / 3, h = 80; box(c, x, y, w, 360, 24, alpha(ink, 0.82));
+      const w = Math.min(332, W - inset * 2), x = W - inset - w, y = 20, X = x + PAD, i = w - PAD * 2, third = (i - 16) / 3, h = 80; box(c, x, y, w, 360, PAD, alpha(ink, 0.82));
       text(c, st.name, X + 2, y + 38, F(700, 22)); if (st.left != null) text(c, st.left, X + 2, y + 59, BODY, SOFT);
       button(c, 'resume', 'Carry on', X, y + 76, i, { main: true, h: 72, icon: 'play', big: 30 });
       const row = (list, Y) => list.forEach(([id, name, icon, off], j) => button(c, id, name, X + j * (third + 8), Y, third, { h, icon, stack: true, off }));
@@ -217,14 +220,15 @@ export function makeUI() {
     },
 
     result(c, W, H, dt, r) {
-      fade = Math.min(1, fade + dt * 1.1); const e = 1 - (1 - fade) ** 3, w = Math.min(424, W - inset * 2), x = W - inset - w + (1 - e) * 60, y = 16, X = x + 20, i = w - 40; c.save(); c.globalAlpha = e;
-      box(c, x, y, w, H - 32, 24, alpha(ink, 0.86)); text(c, r.title, X, y + 38, BIG); text(c, r.line, X, y + 60, BODY, SOFT);
+      // The whole panel fades in as one sheet, in its place: see `shown`. Only the medals and the line move after that.
+      fade = Math.min(1, fade + dt * 0.8); const w = Math.min(424, W - inset * 2), x = W - inset - w, y = 16, X = x + 20, i = w - 40; c.save();
+      box(c, x, y, w, H - 32, PAD, alpha(ink, 0.86)); text(c, r.title, X, y + 38, BIG); text(c, r.line, X, y + 60, BODY, SOFT);
       if (r.goals) r.goals.forEach(([icon, val, on], j) => { const col = X + i * (j + 0.5) / 3, a = clamp(fade * 5 - 1.6 - j, 0, 1); medal(c, col, y + 97, 19 + 5 * Math.sin(Math.PI * a) * (on ? 1 : 0), icon, on && a > 0.3); text(c, val, col, y + 133, BOLD, on ? GOLD : SOFT, 'center'); });
       if (r.trace?.length) strip(c, r, X, y + 146, i, 42, clamp(fade * 1.5 - 0.2, 0, 1));
       if (r.tip) { drawIcon(c, MOVES[r.tip.move]?.id || 'moves', X + 16, y + 225, 30, PEACH, 2); const l = wrap(c, r.tip.text, BODY, i - 46); l.forEach((q, j) => text(c, q, X + 44, y + 230 - (l.length - 1) * 9 + j * 18, BODY)); }
       else r.facts.forEach(([icon, v, n], j) => { const fx = X + i * (j + 0.5) / 4; drawIcon(c, icon, fx, y + 206, 19, SOFT); text(c, v, fx, y + 234, HEAD, CREAM, 'center'); text(c, n, fx, y + 251, F(400, 13), SOFT, 'center'); });
       c.restore();
-      if (fade > 0.35) { const by = y + H - 32 - 84, small = r.shelter ? 70 : 76, side = [...(r.next || r.shelter ? [['again', r.shelter ? 'Restart' : 'Again', 'restart']] : []), ...(r.tip ? [['learn', 'Show me', 'moves']] : []), ['leave', 'Leave', 'leave']], wm = i - side.length * (small + 8);
+      { const by = y + H - 32 - 84, small = r.shelter ? 70 : 76, side = [...(r.next || r.shelter ? [['again', r.shelter ? 'Restart' : 'Again', 'restart']] : []), ...(r.tip ? [['learn', 'Show me', 'moves']] : []), ['leave', 'Leave', 'leave']], wm = i - side.length * (small + 8);
         button(c, r.next ? 'next' : r.shelter ? 'shelter' : 'again', r.next ? 'Next' : r.shelter ? 'Ride on' : r.whole ? 'Whole way' : 'Again', X, by, wm, { main: true, h: 68, icon: r.next || r.shelter ? 'next' : 'restart', big: 26, sub: r.shelter ? 'From shelter' : null }); side.forEach(([id, name, icon], j) => button(c, id, name, X + wm + 8 + j * (small + 8), by, small, { h: 68, stack: true, icon })); }
     },
 
@@ -269,13 +273,13 @@ export function makeUI() {
       if (!def.endless) MEDALS.forEach(([icon], j) => { const X = W / 2 + (j - 1) * 34; if (!flags[j]) { c.fillStyle = alpha(ink, 0.5); c.beginPath(); c.arc(X, 146 + up, 13, 0, TAU); c.fill(); } medal(c, X, 146 + up, 13, icon, flags[j]); }); c.restore();
     },
     /** After a pause: the ride holds still until your kite thumb is back on the glass. */
-    ready(c, W, H, input, swap) { const s = 'Put your kite thumb down to ride', y = H * 0.3; c.font = HEAD; const w = c.measureText(s).width + 44; box(c, W / 2 - w / 2, y - 28, w, 44, 22, alpha(ink, 0.62)); text(c, s, W / 2, y + 1, HEAD, CREAM, 'center'); self.zones(c, W, H, input, 2, swap, { left: null, right: null }); },
+    ready(c, W, H, input, swap) { const s = 'Put your kite thumb down to ride', y = H * 0.3; c.font = HEAD; const w = c.measureText(s).width + 44; box(c, W / 2 - w / 2, y - 28, w, 44, PAD, alpha(ink, 0.62)); text(c, s, W / 2, y + 1, HEAD, CREAM, 'center'); self.zones(c, W, H, input, 2, swap, { left: null, right: null }); },
 
     /** Lesson text and a ghost thumb that shows the move. */
     coach(c, W, H, k, t, swap) {
       if (!k.text) return;
       const lines = wrap(c, k.text, F(600, 19), Math.min(520, W * 0.62)), h = 20 + lines.length * 25, wd = Math.max(...lines.map(l => c.measureText(l).width)) + 44;
-      box(c, W / 2 - wd / 2, 62, wd, h, 20, DARK + '.62)'); lines.forEach((l, i) => text(c, l, W / 2, 62 + 28 + i * 25, F(600, 19), CREAM, 'center'));
+      box(c, W / 2 - wd / 2, 62, wd, h, PAD, DARK + '.62)'); lines.forEach((l, i) => text(c, l, W / 2, 62 + 28 + i * 25, F(600, 19), CREAM, 'center'));
       const spot = (g, x) => {
         let X = x, Y = H * 0.68, r = 25, ring = 0; const u = (t * 0.9) % 1;
         const go = Math.sin(Math.min(1, u * 1.7) * Math.PI / 2);

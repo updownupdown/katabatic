@@ -58,3 +58,8 @@ test('looking up a move after a ride brings you back to its result', async () =>
   g.tap('learn'); g.frames(20); assert.equal(g.s.screen, 'moves'); g.tap('try'); g.frames(30); g.tap('pause'); g.frames(3); g.tap('leave'); g.frames(5); g.tap('back'); g.frames(60); assert.equal(g.s.screen, 'result'); assert.equal(g.s.result, r);
   g.tap('shelter'); g.frames(3); assert.equal(g.s.screen, 'ride'); assert.equal(g.s.sim.course.def.id, 'moonrise'); assert.ok(g.s.sim.x > 150);
 });
+
+test('the result fades in on its own: nothing of an older page shows first', async () => {
+  const g = await openGame({ w: 915, h: 412, dpr: 1, search: '?auto' }); g.frames(5); g.tap('crossings'); g.frames(30); g.tap('go:0'); g.frames(5); const s = g.s.sim; s.x = s.course.len - 60; s.y = s.course.land(s.x);
+  const mv = document.getElementById('menu'); let k = 0; while (g.s.screen === 'ride' && k++ < 3000) g.frames(1); assert.equal(g.s.screen, 'result'); let was = +mv.style.opacity; assert.ok(was < 0.05, 'starts unseen'); for (let i = 0; i < 90; i++) { g.frames(1); const q = +mv.style.opacity; assert.ok(q >= was && q - was < 0.09, 'an even fade'); was = q; } assert.equal(was, 1);
+});

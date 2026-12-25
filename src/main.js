@@ -14,7 +14,7 @@ import { MOVES, snowFor, showMove, makePractice } from './moves.js';
 import { makeRecorder, keepGhost, loadGhost } from './ghost.js';
 import { save, NIGHT_NEEDS, OPEN_ALL } from './save.js';
 
-export const VERSION = '0.21.0';
+export const VERSION = '0.22.0';
 const HELP = [0, 2.2, 5], STEP = 1 / 120;
 const FLOW_GOAL = 0.5;
 const FRESH = ['moves', 'ride', 'result'];   // screens whose landscape isn't the menu's
@@ -67,12 +67,13 @@ const done = () => LEVELS.filter(l => save.d.best[l.id]?.flags[0]).length;
 
 function go(to) {
   if (to !== 'ride') awake(false); if (!['moves', 'ride'].includes(to)) kept = null;
-  if (to === 'crossings') refresh(); if (screen !== to && (FRESH.includes(screen) || FRESH.includes(to))) dim = 1; from = screen; screen = to; touched = performance.now(); forgot = false; sheets(); swap();
+  if (to === 'crossings') refresh(); if (screen !== to && (FRESH.includes(screen) || FRESH.includes(to)) && !(screen === 'ride' && to === 'result')) dim = 1; from = screen; screen = to; touched = performance.now(); forgot = false; sheets(); swap();
 }
 /** Put up the sheets this screen needs, and take away the rest. */
 function sheets() {
   const flat = FLAT.includes(screen); if (flat) back.resize(place, W, H, scale, css); back.show(flat); back.run(flat && !save.d.set.saver);
-  cv.style.visibility = flat ? 'hidden' : 'visible'; mv.style.visibility = screen === 'ride' && !paused ? 'hidden' : 'visible'; dirty = still = true; since = 0; ui.enter();
+  cv.style.visibility = flat ? 'hidden' : 'visible'; mv.style.visibility = screen === 'ride' && !paused ? 'hidden' : 'visible'; mx.setTransform(1, 0, 0, 1, 0, 0); mx.clearRect(0, 0, mv.width, mv.height); mv.style.opacity = screen === 'result' ? 0 : 1;   // nothing of the last page may show through before the new one is drawn
+  dirty = still = true; since = 0; ui.enter();
 }
 function refresh() {
   cards.forEach((c, i) => { const b = save.d.best[c.def.id]; c.open = isOpen(i); c.flags = b?.flags || []; c.finds = save.d.finds[c.def.id] || []; c.best = b?.t ? clockText(b.t) : ''; c.why = i ? `Finish ${LEVELS[i - 1].name} first` : ''; });
@@ -181,7 +182,7 @@ function frame(now) {
   const el = clamp((now - last) / 1000, 0.001, 0.1); last = now; since += el; const t0 = performance.now();
   if (riding || screen === 'moves') { frames++; seconds += el; watchSpeed(el); }
   if (flat) { back.run(!quiet && !save.d.set.saver); audio.idle(el); } else if (live || still) tick(el); else audio.idle(el);
-  still = false; if (!riding && (dirty || ui.busy || dim > 0)) menu(el);
+  still = false; if ((screen !== 'ride' || paused) && (dirty || ui.busy || dim > 0)) menu(el);
   const ms = performance.now() - t0; cost = lerp(cost, ms, 0.05);
   if (stats) showStats(el, ms);
 }
@@ -224,7 +225,7 @@ function tick(el) {
   if (riding) {
     ui.begin(inset, view.look);
     if (wait > 0) { ui.hud(cx, W, H, sim, { show: 1, ghost: view.ghostAt(sim.t), dt: el }); ui.ready(cx, W, H, input, save.d.set.swap); }
-    else { ui.touches(cx, input, view.look.hud); if (coach && !def.practice && !save.d.learned.jump) ui.zones(cx, W, H, input, sim.t, save.d.set.swap, coach, view.look.hud); if (!sim.done) { ui.hud(cx, W, H, sim, { show: clamp(sim.t * 0.7, 0, 1), ghost: view.ghostAt(sim.t), split, dt: el }); if (coach) ui.coach(cx, W, H, coach, sim.t + now2(), save.d.set.swap); if (!from0 && !def.practice && !coach?.text && sim.t < 4) ui.intro(cx, W, H, def, sim.t, save.d.best[def.id]?.flags || []); } }
+    else { if (!sim.done) ui.touches(cx, input, view.look.hud); if (coach && !sim.done && !def.practice && !save.d.learned.jump) ui.zones(cx, W, H, input, sim.t, save.d.set.swap, coach, view.look.hud); if (sim.done) ui.hud(cx, W, H, sim, { show: clamp(1 - over * 2, 0, 1), dt: el }); else { ui.hud(cx, W, H, sim, { show: clamp(sim.t * 0.7, 0, 1), ghost: view.ghostAt(sim.t), split, dt: el }); if (coach) ui.coach(cx, W, H, coach, sim.t + now2(), save.d.set.swap); if (!from0 && !def.practice && !coach?.text && sim.t < 4) ui.intro(cx, W, H, def, sim.t, save.d.best[def.id]?.flags || []); } }
     if (wait <= 0) ui.notice(cx, W, H, el);
     if (dim > 0) blink(cx, el);
   }
@@ -235,7 +236,7 @@ function blink(c, el) { dim = Math.max(0, dim - el * 4.5); c.globalAlpha = dim *
 function menu(el) {
   dirty = false; paints++; mx.setTransform(sharp, 0, 0, sharp, 0, 0); mx.clearRect(0, 0, W, H); ui.begin(inset, FLAT.includes(screen) ? place : view.look, sharp);
   const s = { flags: save.flags(), set: save.d.set, kite: save.d.kite, version: `Katabatic ${VERSION}`, forgot, cards: [...cards, night], name: def?.name, next: LEVELS[nextUp()].name, move, held: !!held, known: save.d.moves, finds: save.d.finds, practice: !!def?.practice, left: !def || def.practice || !sim ? null : def.endless ? `${Math.floor(sim.x)} m so far` : `${Math.max(0, sim.course.len - sim.x) < 950 ? Math.round(Math.max(0, sim.course.len - sim.x) / 10) * 10 + ' m' : (Math.max(0, sim.course.len - sim.x) / 1000).toFixed(1) + ' km'} to go` };
-  if (screen === 'ride') ui.pause(mx, W, H, el, s); else ui[screen](mx, W, H, el, screen === 'result' ? result : s);
+  if (screen === 'ride') ui.pause(mx, W, H, el, s); else ui[screen](mx, W, H, el, screen === 'result' ? result : s); if (screen === 'result') mv.style.opacity = ui.shown;
   if (dim > 0) blink(mx, el);
 }
 let real = 0; const now2 = () => (real += 0.016);

@@ -80,3 +80,7 @@ test('the line on every card is the course you ride', async () => {
   assert.equal(readFileSync(new URL('../src/routes.js', import.meta.url), 'utf8'), file(), 'run node tools/routes.mjs');
   for (const d of LEVELS) { const r = ROUTES[d.id], c = buildCourse(d); assert.deepEqual(r, routeOf(d)); assert.equal(r.rests.length, c.rests.filter(q => q[0] > 150 && q[0] < c.len - 220).length); assert.ok(r.wide.every(([a, b]) => a > 0 && b < 1 && c.gapAt((a + b) / 2 * c.len)), d.id); }
 });
+
+test('the kite catches at most once on one long ramp', () => {
+  for (const def of LEVELS) { const co = strewLights(buildCourse(def)), first = co.decks.filter((d, i, a) => d.kind !== 'arch' && (!i || a[i - 1].run !== d.run)); for (const d of first) { const end = Math.max(...co.decks.filter(q => q.run === d.run).map(q => q.x1)), s = makeSim(co, { from: d.x0 - 3, ropes: 99 }); let n = 0; for (let k = 0; k < 4000 && s.x < end && !s.lost; k++) { s.step(DT, { kite: 1.1, hold: false, lean: 0 }); n += s.events.filter(e => e.type === 'snag').length; s.events.length = 0; } assert.ok(n <= 1, `${def.id}: ${n} times`); } }
+});

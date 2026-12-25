@@ -17,7 +17,7 @@ export async function openGame({ w = 915, h = 412, dpr = 1.5, store = {}, search
     tap(id) { g.frames(2); const q = K.s.hits.find(z => z.id === id); if (!q) throw new Error(`no button ${id} on ${K.s.screen}: ${K.s.hits.map(z => z.id)}`); const X = Math.min(q.x + q.w / 2, 880), Y = q.y + q.h / 2; g.touch('down', 9, X, Y); g.frames(2); g.touch('up', 9, X, Y); g.frames(2); },
     shot(name) { mkdirSync('shots', { recursive: true }); writeFileSync(`shots/${name}.png`, g.look().toBuffer('image/png')); },
     /** Everything on the screen, sheet over sheet, as you would see it. */
-    look() { const o = createCanvas(cv.width, cv.height), c = o.getContext('2d'); if (K.s.flat) { c.scale(cv.width / K.s.W, cv.height / K.s.H); K.back.paint(c, clock / 1000 % 21); c.setTransform(1, 0, 0, 1, 0, 0); } else c.drawImage(cv, 0, 0); if (mv.style.visibility !== 'hidden') c.drawImage(mv, 0, 0, cv.width, cv.height); return o; },
+    look() { const o = createCanvas(cv.width, cv.height), c = o.getContext('2d'); if (K.s.flat) { c.scale(cv.width / K.s.W, cv.height / K.s.H); K.back.paint(c, clock / 1000 % 21); c.setTransform(1, 0, 0, 1, 0, 0); } else c.drawImage(cv, 0, 0); if (mv.style.visibility !== 'hidden') { c.globalAlpha = +(mv.style.opacity ?? 1); c.drawImage(mv, 0, 0, cv.width, cv.height); c.globalAlpha = 1; } return o; },
     fire,
     /** The phone's back gesture: it leaves full screen if there is one, and otherwise goes back a step. */
     back() { clock += 900; if (document.fullscreenElement) document.exitFullscreen(); else if (past.length > 1) { past.pop(); fire('popstate', {}); } else g.closed = true; },
