@@ -1,7 +1,7 @@
 // Draws the ice, the skier and the kite, and decides how far back the camera stands.
 import { clamp, lerp, ease, hash, smooth, mix, alpha, wrapAngle, TAU } from './util.js';
 import { LINE, HAND } from './course.js';
-import { flight, springOf, HOME } from './sim.js';
+import { flight, springOf, HOME, HARD } from './sim.js';
 import { makeSky } from './sky.js';
 import { makeWeather } from './weather.js';
 import { drawSights } from './sights.js';
@@ -140,7 +140,7 @@ export function makeView(sim, look, opt = {}) {
     c.fillStyle = lens; c.beginPath(); for (const [i, q] of cells) if (hash(i * 5) > 0.35) { const w = 3 + 4 * hash(i * 7), d = 11.6 + 7 * hash(i * 9), h = 0.35 + 0.6 * hash(i * 11), Y = o => py(land(q + o) * 0.55 + course.even(q + o) * 0.45 - d); c.moveTo(px(q - w), Y(-w)); c.quadraticCurveTo(px(q - w * 0.2), Y(0) - h * 2 * k, px(q + w), Y(w)); c.quadraticCurveTo(px(q + w * 0.2), Y(0) + h * k, px(q - w), Y(-w)); } c.fill();
     if (look.vein) {
       // Under the volcano: each crack is wide and bright below, and closes to nothing on the way up.
-      for (const [grow, col] of [[1, mix(S[4], look.vein, 0.5)], [0.42, '#ffa65c']]) { c.fillStyle = col; c.beginPath(); for (const [i, q] of cells) if (hash(i * 13) > 0.62) { const top = land(q) - 10.8 - 2 * hash(i), n = 5, L = [], R = []; let X = q; for (let j = 0; j <= n; j++) { const y = top - j * 3, w = (0.1 + j * 0.34) * grow; L.push([X - w, y]); R.push([X + w * 0.8, y]); X += (hash(i * 17 + j) - 0.45) * 4; } c.moveTo(px(q), py(top + 1)); for (const p of R) c.lineTo(px(p[0]), py(p[1])); for (const p of L.reverse()) c.lineTo(px(p[0]), py(p[1])); } c.fill(); }
+      for (const [grow, col] of [[1, mix(S[4], look.vein, 0.5)], [0.42, '#ffa65c']]) { c.fillStyle = col; c.beginPath(); for (const [i, q] of cells) if (hash(i * 13) > 0.62) { const top = land(q) - 10.8 - 2 * hash(i), n = 5, L = [], R = []; let X = q; for (let j = 0; j <= n; j++) { const y = top - j * 5, w = (0.1 + j * 0.4) * grow; L.push([X - w, y]); R.push([X + w * 0.8, y]); X += (hash(i * 17 + j) - 0.45) * 4; } c.moveTo(px(q), py(top + 1)); for (const p of R) c.lineTo(px(p[0]), py(p[1])); for (const p of L.reverse()) c.lineTo(px(p[0]), py(p[1])); } c.fill(); }
     } else { c.fillStyle = crack; c.beginPath(); for (const [i, q] of cells) if (hash(i * 13) > 0.6) { const h = 5 + 6 * hash(i * 3), w = 0.5 + 0.5 * hash(i), o = (hash(i * 7) - 0.5) * 5, y = land(q) - 10.4; c.moveTo(px(q - w), py(y)); c.lineTo(px(q + o * 0.5 - w * 0.2), py(y - h * 0.5)); c.lineTo(px(q + o), py(y - h)); c.lineTo(px(q + o * 0.5 + w * 0.7), py(y - h * 0.45)); c.lineTo(px(q + w), py(y)); } c.fill(); }
     for (let i = Math.floor(x0 / 370); i * 370 < x1; i++) { const q = i * 370 + 120 + 200 * hash(i * 5 + course.def.seed); if (q < x0 - 8 || q > x1 + 8 || !solid(q, 9) || !solid(q, 5)) continue; const s = 8.5 * k / 24; c.save(); c.translate(px(q), py(land(q) - 15.5)); c.rotate(-0.35 + 0.7 * hash(i * 9)); c.scale(s, s); c.translate(-12, -12); c.fillStyle = shape; c.fill(LOST[Math.floor(hash(i * 3 + course.def.seed) * 4)], 'evenodd'); c.restore(); }
   }
@@ -327,6 +327,8 @@ export function makeView(sim, look, opt = {}) {
     c.globalAlpha = 1;
   }
 
+  // Too hard to stay on your feet, or into standing ice: worth a warning while there is time to move the kite.
+  const rough = p => p.hit > HARD * 0.95 || course.ice.some(b => !b.broken && p.x > b.x - 4 && p.x < b.x + 1.5);
   /** A few faint dots show where you would come down with the kite where it is now. */
   function ahead(c, dt) {
     if (sim.lost || sim.done) { path.length = 0; land1 = null; return; }
@@ -336,11 +338,11 @@ export function makeView(sim, look, opt = {}) {
       else if (near) { const m = course.slope(lip.x - 1), vx = sim.vx, L = Math.min(1, sim.load + 0.3); land1 = flight(course, lip.x, land(lip.x - 0.4), vx, vx * m + 1 + springOf(L, sim.lean, sim.line), sim.want, sim.K, path, sim.th); }
     }
     if (!land1 || land1.t < 0.35) return;
-    const { px, py, k } = v, bad = land1.lost || land1.ledge; c.fillStyle = bad ? CORAL : MARK;
+    const { px, py, k } = v, bad = land1.lost || land1.ledge || rough(land1); c.fillStyle = bad ? CORAL : MARK;
     const all = path.length / 2, dot = Math.max(1.2, 0.14 * k); for (let b = 0; b < 3; b++) { c.globalAlpha = (bad ? 0.55 : 0.34) * (0.9 - 0.2 * b); c.beginPath(); for (let i = 4; i < all - 1; i += 4) if (Math.floor(3 * i / all) === b) { const X = px(path[i * 2]), Y = py(path[i * 2 + 1] + 0.6); c.moveTo(X + dot, Y); c.arc(X, Y, dot, 0, TAU); } c.fill(); }
     // A thin line on the snow where your skis will meet it, only as you come close.
     if (!land1.lost && !sim.ground && land1.t < 1.5) {
-      const a = Math.atan(land1.slope), off = Math.abs(sim.pitch - a), X = px(land1.x), Y = py(land1.y + 0.2), l = 2.1 * k; c.lineCap = 'round'; c.strokeStyle = off > 0.68 ? CORAL : MARK; c.globalAlpha = (off < 0.3 ? 0.5 : 0.3) * clamp((1.5 - land1.t) * 2.5, 0, 1); c.lineWidth = Math.max(1.3, 0.16 * k);
+      const a = Math.atan(land1.slope), off = Math.abs(sim.pitch - a), X = px(land1.x), Y = py(land1.y + 0.2), l = 2.1 * k; c.lineCap = 'round'; c.strokeStyle = bad || off > 0.68 ? CORAL : MARK; c.globalAlpha = (off < 0.3 ? 0.5 : 0.3) * clamp((1.5 - land1.t) * 2.5, 0, 1); c.lineWidth = Math.max(1.3, 0.16 * k);
       c.beginPath(); c.moveTo(X - Math.cos(a) * l, Y + Math.sin(a) * l); c.lineTo(X + Math.cos(a) * l, Y - Math.sin(a) * l); c.stroke();
     }
     c.globalAlpha = 1;

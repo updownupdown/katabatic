@@ -57,3 +57,11 @@ test('a streak makes you faster, and a stumble ends it', () => {
   const c = strewLights(buildCourse(LEVELS[0])), top = streak => { const s = makeSim(c); for (let i = 0; i < 120 * 5; i++) { s.streak = streak; s.step(1 / 120, { kite: 0.3, hold: false, lean: 0 }); if (s.x > 100) break; } return s.vx; };
   assert.ok(top(6) > top(0) + 1.5);
 });
+test('standing ice without a ramp always leaves room to land and look up first', () => {
+  for (const def of LEVELS) { const c = buildCourse(def); for (const l of c.lips) if (l.kind === 'ice' && l.flat) { const from = Math.max(0, ...c.gaps.filter(g => g.far < l.x).map(g => g.far), ...c.drops.filter(d => d.x < l.x).map(d => d.x + 30)), b = c.ice.find(q => q.x > l.x); assert.ok(b.x - from > 85, `${def.id}: ${Math.round(b.x - from)} m`); } }
+});
+test('a rough landing costs more the rougher it is, and only the worst puts you down', () => {
+  const c = buildCourse({ seed: 4, grade: 0, phrases: [['rest', 600]] }), drop = (vy, tilt = 0) => { const s = makeSim(c); s.x = 200; s.y = c.land(200) + 0.5; s.vx = 30; s.vy = -vy; s.ground = false; s.air = 1; s.pitch = tilt; while (s.t < 1.2) s.step(DT, { kite: 0.12, hold: false, lean: 0, loop: 0 }); return s; };
+  const a = drop(12), b = drop(22), d = drop(28), e = drop(36); assert.ok(a.vx > b.vx && b.vx > d.vx && d.vx > e.vx, [a, b, d, e].map(s => s.vx.toFixed(1)).join(' ')); assert.ok(!d.crashes && e.crashes === 1);
+  assert.ok(!drop(8, 1.0).crashes && drop(8, 1.0).vx < drop(8, 0.8).vx && drop(8, 2.4).crashes === 1, [0.8, 1, 2.4].map(q => drop(8, q).vx.toFixed(1)).join(" "));
+});

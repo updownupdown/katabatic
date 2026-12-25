@@ -52,7 +52,7 @@ export const LEVELS = [
     ],
   },
   {
-    id: 'whiteout', bare: true, wide: 17, hard: true, sight: 'mast', name: 'Whiteout', sub: 'A storm is coming up behind you', look: LOOKS.storm, seed: 52, grade: 0.064, key: 8, storm: { head: 110, speed: 27 },
+    id: 'whiteout', bare: true, wide: 17, hard: true, sight: 'mast', name: 'Whiteout', sub: 'A storm is coming up behind you', look: LOOKS.storm, seed: 52, grade: 0.064, key: 8, storm: { head: 110, speed: 29 },
     phrases: [
       ['glide', 90], ['gap', 'M'], ['arch'], ['hills', 2], ['ice', { count: 2 }], ['high', 2], ['relic', 'deck'], ['gap', 'L'], ['rest', 90], ['slots', 3], ['glaze', 90], ['ice', { flat: true }], ['drop', 18], ['gap', 'M'], ['relic', 'ledge'], ['arch'], ['gap', 'L'], ['rest', 80], ['hills', 3], ['thinice', 64], ['bridge', 80], ['gap', 'XL'],
       ['rest', 80], ['hills', 2, { size: 13 }], ['slots', 4], ['drop', 22], ['gap', 'L'], ['title', 'It has caught your scent'], ['plunge', 200, 56], ['gap', 'M'], ['ice', { count: 2 }], ['gap', 'L'], ['relic', 'sky'], ['drop', 20], ['gap', 'XL'], ['glide', 80],
@@ -61,7 +61,7 @@ export const LEVELS = [
   {
     id: 'solar-storm', bare: true, wide: 20, hard: true, sight: 'observatory', name: 'Solar storm', sub: 'The whole sky is moving', look: LOOKS.solar, seed: 66, grade: 0.068, key: 1,
     phrases: [
-      ['rest', 90], ['drop', 16], ['hills', 2, { size: 12 }], ['gap', 'L'], ['bridge', 90], ['slots', 4], ['drop', 22], ['gap', 'XL'], ['relic', 'sky'], ['rest', 90], ['arch'], ['thinice', 72], ['ice', { flat: true, count: 2 }], ['gap', 'L'], ['hills', 3, { size: 14, wide: 104 }], ['relic', 'far'], ['rest', 90], ['glaze', 100], ['gap', 'XL'], ['arch'], ['high', 3, { len: 38, gap: 36 }], ['gap', 'L'], ['drop', 22], ['gap', 'XL'],
+      ['rest', 90], ['drop', 16], ['hills', 2, { size: 12 }], ['gap', 'L'], ['bridge', 90], ['slots', 4], ['drop', 22], ['gap', 'XL'], ['relic', 'sky'], ['rest', 90], ['arch'], ['thinice', 72], ['ice', { flat: true, count: 2 }], ['gap', 'L'], ['hills', 3, { size: 14, wide: 104 }], ['relic', 'far'], ['rest', 90], ['chase', 'avalanche', 28, 'The mountain is waking'], ['glaze', 100], ['gap', 'XL'], ['arch'], ['high', 3, { len: 38, gap: 36 }], ['gap', 'L'], ['drop', 22], ['gap', 'XL'], ['safe'],
       ['rest', 120], ['title', 'The Rift'], ['plunge', 220, 62], ['rift', 250, { drafts: 3, drop: 14 }], ['relic', 'ledge'], ['drop', 22], ['hills', 2, { size: 13 }], ['rest', 120],
     ],
   },

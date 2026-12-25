@@ -52,11 +52,12 @@ export function buildCourse(def) {
     },
     /** Standing ice. With a ramp it says jump; without one you have to find the lift yourself. */
     ice(o = {}) {
-      const n = o.count ?? 1, tall = o.tall ?? 3; mark(); at(14, -1, -0.05);
-      if (o.flat) { at(16, -0.8, -0.04); lips.push({ x: X, kind: 'ice', flat: true }); at(6, -0.3, -0.05); } else { at(9, -0.1, 0.05); at(12, 1.5, 0.17); lips.push({ x: X, kind: 'ice' }); at(3.2, -1.3, -0.08); }
+      const n = o.count ?? 1, tall = o.tall ?? (o.flat ? 2.5 : 3); mark(); at(14, -1, -0.05);
+      // No ramp means it can only be seen coming, so there is room to land from the last thing and look up first.
+      if (o.flat) { at(30, -5, -0.14); at(14, -0.9, -0.04); lips.push({ x: X, kind: 'ice', flat: true }); at(6, -0.3, -0.05); } else { at(9, -0.1, 0.05); at(12, 1.5, 0.17); lips.push({ x: X, kind: 'ice' }); at(3.2, -1.3, -0.08); }
       const lip = lips[lips.length - 1].x;
       for (let i = 0; i < n; i++) ice.push({ x: lip + (o.flat ? 12.5 : 9) + i * 3.6, h: tall * (i % 2 ? 0.8 : 1), broken: 0, seed: ice.length + 1 });
-      at(6 + n * 3.6, -0.9, -0.1); at(42, -9.6, -0.23); at(20, -2.2, -0.04); arcs.push([lip - 2, lip + 34]);
+      at(6 + n * 3.6, -0.9, -0.1); if (o.flat) at(20, -4.6, -0.21); else at(42, -9.6, -0.23); at(14 + 6 * !o.flat, -2.2 + 0.1 * !!o.flat, -0.04); arcs.push([lip - 2, lip + 34]);
     },
     /** A chasm. Its last few metres are ledges that cost you; short of those there is nothing. */
     gap(size = 'M') {

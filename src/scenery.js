@@ -102,7 +102,9 @@ export function makeScenery(look) {
         const top = Math.max(0, L.base - L.amp * (L.kind === 'volcano' ? 1.75 : 1.3) - 24), deep = 400 - top + 46, cv = canvas(TILE * u * k, deep * u * k), c = cv.getContext('2d'); c.scale(u * k, u * k); c.translate(0, -top);
         PAINT[L.kind](c, L, rng(i * 71 + (look.seed || 3) + L.amp), (x, r, fn) => { for (const o of [-TILE, 0, TILE]) if (x + o + r > 0 && x + o - r < TILE) fn(x + o); });
         // distance: the foot of every layer sinks into the haze
-        if (L.kind !== 'bergs') { c.globalCompositeOperation = 'source-atop'; const g = c.createLinearGradient(0, L.base - L.amp * 0.75, 0, L.base + 26); g.addColorStop(0, alpha(L.mist, 0)); g.addColorStop(1, alpha(L.mist, 0.92)); c.fillStyle = g; c.fillRect(0, 0, TILE, 460); }
+        if (L.kind !== 'bergs') { c.globalCompositeOperation = 'source-atop'; const g = c.createLinearGradient(0, L.base - L.amp * 0.75, 0, L.base + 26); g.addColorStop(0, alpha(L.mist, 0)); g.addColorStop(1, alpha(L.mist, L.kind === 'peaks' ? 1 : 0.92)); c.fillStyle = g; c.fillRect(0, 0, TILE, 460); c.globalCompositeOperation = 'source-over';
+          // mountains stand on a snowfield, not on their own cut edges
+          if (L.kind === 'peaks') { c.fillStyle = L.mist; c.beginPath(); c.moveTo(0, 460); for (let x = 0; x <= TILE; x += 20) c.lineTo(x, L.base + 13 + 5 * Math.sin(x / TILE * TAU * 3 + i) + 3 * Math.sin(x / TILE * TAU * 7)); c.lineTo(TILE, 460); c.fill(); } }
         return { cv, L, top: top * u, h: deep * u, tw: TILE * u };
       });
     },
@@ -111,6 +113,8 @@ export function makeScenery(look) {
         if (i === strips.length - 1) between?.();
         const o = ((camX * s.L.par) % s.tw + s.tw) % s.tw, y = s.top + lift * (0.2 + 0.25 * s.L.par);
         for (let x = -o; x < W; x += s.tw) { const a = Math.max(0, -x), b = Math.min(s.tw, W - x), q = s.cv.width / s.tw, sh = Math.min(s.cv.height, Math.round(s.cv.height * (low - y) / s.h)); if (b > a && sh > 1) c.drawImage(s.cv, a * q, 0, (b - a) * q, sh, x + a, y, b - a + 0.5, s.h * sh / s.cv.height); }
+        // from the top of a high hill you can see past the bottom of the picture: carry its last colour on down
+        if (s.L.kind !== 'bergs' && y + s.h < Math.min(low, H)) { c.fillStyle = s.L.mist; c.fillRect(0, y + s.h - 1, W, Math.min(low, H) - y - s.h + 2); }
       });
     },
   };

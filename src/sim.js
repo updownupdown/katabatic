@@ -16,6 +16,8 @@ const SAIL = 0.0177;             // pull per (m/s)^2 of wind in the kite, for ea
 const BODY = 0.0038, SNOW = 0.06; // air drag on you, and how much of your weight the snow holds back
 const LOOSE = 0.55;              // with no edges in the snow there is less to pull against
 
+// Past these a landing puts you down: how fast you meet the snow (m/s), and how far the skis are off its slope (radians).
+export const HARD = 31, ASKEW = 1.32;
 export const HOME = 56;          // metres past the finish where the ride comes to rest
 export const DRAFT = 26;        // how hard the rising air lifts, m/s^2
 // pull: how hard low, lift: how hard high, quick: how fast it swings, drag: what floating costs,
@@ -199,16 +201,16 @@ export function makeSim(course, opt = {}) {
     // A clean landing against a slope costs speed, but knees and edges save some of it.
     let v = s.vx * ca + s.vy * sa; if (off < 0.68) v = Math.max(v, 0.62 * speed()); s.ground = true; s.deck = D; s.load = 0; s.aim = null; if (air > 0.5) { s.longest = Math.max(s.longest, far); s.topAir = Math.max(s.topAir, air); }
     const n = Math.floor((Math.abs(s.turned) + 0.9) / TAU), put = q => { v = Math.max(6, q); s.vx = v * ca; s.vy = v * sa; };
-    if (air > 0.35 && (off > 1.2 || hit > 28)) { put(v); return crash(off > 1.2 ? 'tumble' : 'hard'); }
+    if (air > 0.35 && (off > ASKEW || hit > HARD)) { put(v); return crash(off > ASKEW ? 'tumble' : 'hard'); }
     if (g && ledge !== g) { ledge = g; s.ledges++; const deep = g.shelves.length - 1 - g.shelves.filter(q => q <= s.x + 0.1).length + 1; put(Math.max(9, v)); s.scrub = v * (0.3 + 0.13 * deep); gain(-0.12 - 0.08 * deep); stumble(); say('ledge', deep); return; }
     // Only just over a chasm: the best feeling there is, so it counts.
     if (air > 0.7 && !D && course.gaps.some(q => q.size !== 'slot' && s.jumpX < q.lip + 4 && s.x > q.far && s.x < q.far + 5)) { gain(0.1); link(); say('close'); }
     const over = air > 1 ? course.lips.filter(l => l.kind === 'hill' && l.x > s.jumpX + 12 && l.x < s.x - 4).length : 0; if (over) { s.skipped += over; gain(0.06 * over); say('skipped', over); link(over); }
     if (n) { s.flips += n; gain(0.09 * n); s.cool = 0; say('flipped', n); link(n); }
     if (air < 0.35) { put(v); return; }
-    if (off > 0.68) { put(v); s.scrub = v * 0.24; stumble(); gain(-0.08); say('sloppy', hit); }
+    if (off > 0.68) { put(v); s.scrub = v * lerp(0.18, 0.44, clamp((off - 0.68) / (ASKEW - 0.68), 0, 1)); stumble(); gain(-0.08); say('sloppy', hit); }
     else if (off < 0.3 && (hit < 9 || hit < 16.5 && m < -0.08)) { s.clean++; s.cool = Math.max(0, s.cool - 2.5); gain(D ? 0.16 : 0.12); put(v); say('silk', hit); link(); }
-    else { put(v); if (hit > 20) { s.scrub = v * 0.18; stumble(); gain(-0.05); } say(hit > 20 ? 'heavy' : 'land', hit); }
+    else { put(v); if (hit > 20) { s.scrub = v * lerp(0.14, 0.42, clamp((hit - 20) / (HARD - 20), 0, 1)); stumble(); gain(-0.05); } say(hit > 20 ? 'heavy' : 'land', hit); }
   }
 
   function crash(why) { woe(why); stumble(); s.crashes++; s.down = 0.9; s.load = 0; const v = Math.max(7, speed() * 0.42), k = v / Math.max(1, speed()); s.vx *= k; s.vy *= k; gain(-0.4); say('crash', why);
@@ -240,7 +242,7 @@ export function makeSim(course, opt = {}) {
     for (const b of course.ice) {
       if (b.broken || Math.abs(b.x - s.x) > 1.3) continue; const over = s.y - (land(b.x) + b.h);
       if (over > -0.15) { if (!b.clear) { b.clear = 1; if (over < 2.4) { gain(0.05); say('near'); } } continue; }
-      b.broken = s.t; if (s.burst > 0 || s.loop > 0.1) { s.smashed++; gain(0.06); say('smash', b); } else if (over > -1.1) { s.vx *= 0.8; stumble(); gain(-0.12); say('clip', b); } else { say('ice', b); crash('ice'); }
+      b.broken = s.t; if (s.burst > 0 || s.loop > 0.1) { s.smashed++; gain(0.06); say('smash', b); } else if (over > -0.5 * b.h) { s.vx *= lerp(0.88, 0.7, clamp(-over / (0.5 * b.h), 0, 1)); stumble(); gain(-0.12); say('clip', b); } else { say('ice', b); crash('ice'); }
     }
   }
   function collect() {

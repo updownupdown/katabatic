@@ -13,11 +13,13 @@ export function makeDrama(course, look) {
     x.putImageData(im, 0, 0); return shaft;
   };
 
+  // Beside the volcano it is hot ash that comes down, lit from inside.
+  const WALL = look.vein ? ['#e8743a', '#8c4150', '#5e2d45', '#ffa65c'] : [mix(S[0], S[1], 0.55), mix(S[0], S[1], 0.22), mix(S[0], '#ffffff', 0.5), mix(S[0], '#ffffff', 0.4)];
   /** A wall of falling snow, rolling over itself. */
   function avalanche(c, v, ch, fade) {
     const { px, py, k, t, x0, H } = v, X = ch.x; if (X < x0 - 14) return;
     c.globalAlpha = fade;
-    for (const [back, col, r0, tall, sp] of [[0, mix(S[0], S[1], 0.55), 5.2, 13, 2.1], [6, mix(S[0], S[1], 0.22), 6.4, 21, 1.6], [15, mix(S[0], '#ffffff', 0.5), 8, 27, 1.2]]) {
+    for (const [back, col, r0, tall, sp] of [[0, WALL[0], 5.2, 13, 2.1], [6, WALL[1], 6.4, 21, 1.6], [15, WALL[2], 8, 27, 1.2]]) {
       const edge = X - back; if (edge < x0 - 12) continue; c.fillStyle = col; c.beginPath(); const n = 6, left = px(x0) - 40;
       c.moveTo(left, py(land(x0) - 1)); c.lineTo(left, py(even(edge) + tall + 10));
       for (let i = n; i >= 0; i--) { const u = i / n, x = edge - 13 * u * u + Math.sin(t * sp * 2 + i * 2.1 + back) * 0.9, y = even(edge) + u * tall + Math.sin(t * sp * 3 + i * 1.7) * 0.7, r = r0 * (0.75 + 0.35 * hash(i + back)) * k; c.lineTo(px(x), py(y)); c.moveTo(px(x) + r, py(y)); c.arc(px(x), py(y), r, 0, TAU); c.moveTo(px(x), py(y)); }
@@ -25,7 +27,7 @@ export function makeDrama(course, look) {
       c.beginPath(); c.moveTo(left, py(even(edge) + tall)); c.lineTo(px(edge - 13), py(even(edge) + tall)); c.lineTo(px(edge), py(even(edge))); for (let x = edge; x > x0 - 4; x -= 3) c.lineTo(px(x), py(land(x) - 1.6 - 0.5 * Math.sin(x))); c.lineTo(left, py(land(x0 - 4) - 1.6)); c.fill();
     }
     // lumps thrown ahead of it
-    c.fillStyle = mix(S[0], '#ffffff', 0.4); c.beginPath(); for (let i = 0; i < 16; i++) { const u = (t * (0.9 + hash(i) * 0.7) + hash(i * 3)) % 1, x = X + 1 + u * (4 + 9 * hash(i * 5)), y = land(x) + Math.sin(Math.PI * u) * (2 + 6 * hash(i * 7)), r = (0.25 + 0.5 * hash(i * 9)) * k * (1 - u * 0.5); c.moveTo(px(x) + r, py(y)); c.arc(px(x), py(y), r, 0, TAU); } c.fill(); c.globalAlpha = 1;
+    c.fillStyle = WALL[3]; c.beginPath(); for (let i = 0; i < 16; i++) { const u = (t * (0.9 + hash(i) * 0.7) + hash(i * 3)) % 1, x = X + 1 + u * (4 + 9 * hash(i * 5)), y = land(x) + Math.sin(Math.PI * u) * (2 + 6 * hash(i * 7)), r = (0.25 + 0.5 * hash(i * 9)) * k * (1 - u * 0.5); c.moveTo(px(x) + r, py(y)); c.arc(px(x), py(y), r, 0, TAU); } c.fill(); c.globalAlpha = 1;
   }
 
   /** The ice letting go: slabs tip over and slide into black water. */
