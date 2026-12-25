@@ -52,7 +52,7 @@ export const LEVELS = [
     ],
   },
   {
-    id: 'whiteout', bare: true, wide: 17, hard: true, sight: 'mast', name: 'Whiteout', sub: 'A storm is coming up behind you', look: LOOKS.storm, seed: 52, grade: 0.064, key: 8, storm: { head: 110, speed: 29 },
+    id: 'whiteout', bare: true, wide: 17, hard: true, sight: 'mast', name: 'Whiteout', sub: 'A storm is coming up behind you', look: LOOKS.storm, seed: 52, grade: 0.064, key: 8, storm: { head: 110, speed: 30 },
     phrases: [
       ['glide', 90], ['gap', 'M'], ['arch'], ['hills', 2], ['ice', { count: 2 }], ['high', 2], ['relic', 'deck'], ['gap', 'L'], ['rest', 90], ['slots', 3], ['glaze', 90], ['ice', { flat: true }], ['drop', 18], ['gap', 'M'], ['relic', 'ledge'], ['arch'], ['gap', 'L'], ['rest', 80], ['hills', 3], ['thinice', 64], ['bridge', 80], ['gap', 'XL'],
       ['rest', 80], ['hills', 2, { size: 13 }], ['slots', 4], ['drop', 22], ['gap', 'L'], ['title', 'It has caught your scent'], ['plunge', 200, 56], ['gap', 'M'], ['ice', { count: 2 }], ['gap', 'L'], ['relic', 'sky'], ['drop', 20], ['gap', 'XL'], ['glide', 80],

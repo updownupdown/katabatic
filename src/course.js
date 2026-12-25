@@ -21,7 +21,7 @@ const CHASMS = {
 export function buildCourse(def) {
   const R = rng(def.seed || 1), rnd = (a, b) => a + (b - a) * R();
   const pts = [], gaps = [], ice = [], powder = [], glaze = [], thin = [], decks = [], drops = [], lips = [], arcs = [], rests = [], safe = [], drafts = [], chases = [], moments = [], wants = [];
-  let X = -80, Y = 6;
+  let X = -80, Y = 6, stood = false;
   const grade = def.grade ?? 0.06;
   const at = (dx, dy, m) => { X += dx; Y += dy; pts.push({ x: X, y: Y, m }); };
   const mark = () => safe.push(X + 2);
@@ -125,8 +125,19 @@ export function buildCourse(def) {
       const roof = x => { const u = clamp((x - x0) / (x1 - x0), 0, 1); return lerp(y0, y1, u) + 21 - 7 * Math.exp(-(((u - 0.62) / 0.16) ** 2)) + 1.2 * Math.sin(x * 0.11); };
       decks.push({ x0, x1, y0: 0, m: 0, thick: 60, kind: 'cave', top: x => roof(x) + 60, roof }); glaze.push([x0 + len * 0.45, x1 - 8]); at(26, -3.4, -0.12); at(26, -3, -0.08);
     },
-    /** One long fall of the land. Lean into it. */
-    plunge(len = 300, deep = 88) { mark(); at(40, -4, -0.16); const n = 5; for (let i = 0; i < n; i++) at(len / n, -deep / n, i === n - 1 ? -0.1 : -(deep / len) * (i % 2 ? 0.8 : 1.25)); at(46, -2.6, -0.02); },
+    /**
+     * One long fall of the land, in steps. Each step has a tread you can launch from: float over the next
+     * one or stay down and tuck. On the harder crossings something stands on one of the treads.
+     */
+    plunge(len = 300, deep = 88) {
+      mark(); at(40, -4, -0.16); const n = Math.max(2, Math.round(len / 84)), L = len / n, D = deep / n, m = deep / len, s0 = X;
+      for (let i = 0; i < n; i++) {
+        at(L * 0.6, -D * 0.79, -m * 0.55);
+        if (def.hard && n > 3 && i === (n >> 1) && !stood) { stood = true; lips.push({ x: X + 1, kind: 'ice', flat: true }); ice.push({ x: X + 14, h: 2.4, broken: 0, seed: ice.length + 1 }); }
+        at(L * 0.4, -D * 0.21, i === n - 1 ? -0.1 : -m * 0.7); if (i < n - 1) { lips.push({ x: X - 2, kind: 'roll' }); if (i % 2 === 0) arcs.push([X - 3, X + L * 0.8]); }
+      }
+      at(46, -2.6, -0.02);
+    },
     /** A chasm far too wide to jump, with warm air rising out of it in columns of light. */
     rift(open = 118, o = {}) {
       const n = o.drafts ?? Math.max(1, Math.round(open / 85)), drop = o.drop ?? 8, rise = 4.4, led = def.hard ? 1 : 2; mark(); at(10, -0.4, -0.05); at(52, -10.5, -0.2); at(32, -1.6, 0); at(16, 2.4, 0.33); const lip = X, top = Y, far = top - drop; lips.push({ x: lip, kind: 'gap', size: 'rift' });

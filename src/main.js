@@ -13,7 +13,7 @@ import { MOVES, snowFor, showMove, makePractice } from './moves.js';
 import { makeRecorder, keepGhost, loadGhost } from './ghost.js';
 import { save, NIGHT_NEEDS, OPEN_ALL } from './save.js';
 
-export const VERSION = '0.16.0';
+export const VERSION = '0.17.0';
 const HELP = [0, 2.2, 5], STEP = 1 / 120;
 const FLOW_GOAL = 0.5;
 const FRESH = ['moves', 'ride', 'result'];   // screens whose landscape isn't the menu's
@@ -160,7 +160,7 @@ function awake(on) {
   try { navigator.wakeLock?.request('screen').then(l => { if (!wanted) return l.release(); lock = l; }).catch(() => {}); } catch { /* not on this phone */ }
 }
 const buzz = ms => { if (save.d.set.buzz) try { navigator.vibrate?.(ms); } catch { /* no motor */ } };
-const BUZZ = { pop: 8, silk: 14, heavy: 35, loop: 22, smash: 30, crash: 65, clip: 25, tumble: 70, ledge: 40, flipped: 18, home: 40, chase: 60, relic: 30, escaped: 25, close: 30, sloppy: 25, snag: 45, fall: 60, water: 60, rope: 12, under: 10 };
+const BUZZ = { pop: 8, silk: 14, heavy: 35, loop: 22, smash: 30, crash: 65, clip: 25, tumble: 70, ledge: 40, flipped: 18, round: 10, home: 40, chase: 60, relic: 30, escaped: 25, close: 30, sloppy: 25, snag: 45, fall: 60, water: 60, rope: 12, under: 10 };
 
 // ---- each frame
 function frame(now) {

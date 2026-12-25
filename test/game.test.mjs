@@ -65,3 +65,8 @@ test('a rough landing costs more the rougher it is, and only the worst puts you 
   const a = drop(12), b = drop(22), d = drop(28), e = drop(36); assert.ok(a.vx > b.vx && b.vx > d.vx && d.vx > e.vx, [a, b, d, e].map(s => s.vx.toFixed(1)).join(' ')); assert.ok(!d.crashes && e.crashes === 1);
   assert.ok(!drop(8, 1.0).crashes && drop(8, 1.0).vx < drop(8, 0.8).vx && drop(8, 2.4).crashes === 1, [0.8, 1, 2.4].map(q => drop(8, q).vx.toFixed(1)).join(" "));
 });
+test('a spin let go of near the end comes round, and is called out in the air', () => {
+  const c = buildCourse({ seed: 4, grade: 0, phrases: [['rest', 600]] }), s = makeSim(c); s.x = 100; s.y = c.land(100) + 6; s.vx = 28; s.vy = 17; s.ground = false; s.air = 1; let called = 0, stop = false;
+  while (!s.ground && s.t < 6) { if (Math.abs(s.turned) > 2.8) stop = true; s.step(DT, { kite: 0.3, hold: !stop, lean: stop ? 0 : -1, loop: 0 }); if (!s.ground && s.events.some(e => e.type === 'round')) called++; s.events.length = 0; }
+  assert.equal(s.crashes, 0, JSON.stringify(s.woes)); assert.ok(Math.abs(s.pitch % (2 * Math.PI)) < 0.7 || Math.abs(s.pitch % (2 * Math.PI)) > 5.6, `pitch ${s.pitch}`); assert.equal(s.flips, 1); assert.ok(s.turned > 0 && s.pitch > 4 && called === 1, `pitch ${s.pitch.toFixed(1)}, turned ${s.turned.toFixed(1)}, called ${called}`);
+});

@@ -54,6 +54,7 @@ export function makeView(sim, look, opt = {}) {
       case 'land': bump(e.v * 0.7); puff(clamp(e.v * 0.7, 3, 14), 6); shake = Math.max(shake, clamp(e.v * 0.012, 0, 0.3)); break;
       case 'heavy': bump(20); plumes.push({ x: sim.x + 0.5, v: 24, t: 0 }); puff(22, 10, 1.3); shake = Math.max(shake, 0.6); break;
       case 'sloppy': puff(18, 8, 1.2); shake = Math.max(shake, 0.45); break;
+      case 'round': kick = Math.max(kick, 0.8); say(e.v > 1 ? `${e.v} turns` : 'Full turn'); break;
       case 'flipped': say(e.v > 1 ? e.v + ' flips' : 'Flip'); kick = 1; break;
       case 'crash': puff(28, 10, 1.4); shake = 1; say({ tumble: 'Tumbled', hard: 'Too hard', ice: 'Into the ice', tips: 'Tips caught' }[e.v]); break;
       case 'ledge': puff(14, 7); shake = Math.max(shake, 0.3 + e.v * 0.15); say(e.v ? 'Lower ledge' : 'Just short'); break;
@@ -78,9 +79,9 @@ export function makeView(sim, look, opt = {}) {
     let want = wide + clamp((speed - 24) * 1.5, 0, 26), sure = 0;
     for (const g of course.big) {
       if (g.far + 30 < x) continue;
-      if (g.lip - x > 75 + speed * 4.4) break;
+      const from = 75 + speed * 5.6; if (g.lip - x > from) break;
       // Have the whole jump on screen, landing included, well before the lip.
-      const need = (g.far + 24 - Math.min(x, g.lip)) / (1 - stand) * 1.04, near = smooth(75 + speed * 4.4, 30 + speed * 2.5, g.lip - x);
+      const need = (g.far + 24 - Math.min(x, g.lip)) / (1 - stand) * 1.04, near = smooth(from, 40 + speed * (g.far - g.lip > 60 ? 3.6 : 2.6), g.lip - x);
       const w = lerp(want, clamp(need, want, 206), near);
       if (w > want) { want = w; sure = near; }
     }
@@ -90,7 +91,7 @@ export function makeView(sim, look, opt = {}) {
   }
 
   function camera(dt) {
-    const { want } = wantSpan(), rate = want > span ? 1.9 : 1.05;
+    const { want } = wantSpan(), rate = want > span ? 1.9 + 0.8 * clamp((want - span - 12) / 40, 0, 1) : 1.05;
     // A critically damped spring: it starts and stops softly, so you never notice it move.
     spanV += ((want - span) * rate * rate - 2 * rate * spanV) * dt; span += spanV * dt;
     v.k = v.W / span;
@@ -257,8 +258,9 @@ export function makeView(sim, look, opt = {}) {
     for (const l of course.lips) if (l.kind !== 'roll' && l.kind !== 'hill' && !l.flat && l.x > x0 - 5 && l.x - 26 < x1) {
       const big = l.kind === 'gap' && l.size !== 'slot'; c.strokeStyle = CORAL; c.lineCap = c.lineJoin = 'round'; c.lineWidth = Math.max(2, 0.34 * k);
       for (let i = 0; i < (big ? 5 : 2); i++) { const q = l.x - 3.4 - i * 3.6, a = Math.atan(course.slope(q)), X = px(q), Y = py(land(q) - 1.35), s = 0.72 * k, C = Math.cos(a) * s, N = Math.sin(a) * s, beat = 0.75 + 0.25 * Math.sin(t * 5 + i * 1.1); c.globalAlpha = (1 - i * 0.15) * beat; c.beginPath(); c.moveTo(X - 0.55 * C - 0.8 * N, Y + 0.55 * N - 0.8 * C); c.lineTo(X + 0.45 * C, Y - 0.45 * N); c.lineTo(X - 0.55 * C + 0.8 * N, Y + 0.55 * N + 0.8 * C); c.stroke(); }
-      c.globalAlpha = 1; const X = px(l.x - 0.3), Y = py(land(l.x - 0.3)), f = Math.max(17, 2.6 * k), r = f * 0.33, sy = Y - f - r * 0.6; c.strokeStyle = look.ink || INK; c.lineWidth = Math.max(1.4, 0.2 * k); c.beginPath(); c.moveTo(X, Y); c.lineTo(X, sy); c.stroke();
-      c.fillStyle = CORAL; c.beginPath(); c.moveTo(X, sy - r * 1.3); c.lineTo(X + r * 1.3, sy); c.lineTo(X, sy + r * 1.3); c.lineTo(X - r * 1.3, sy); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = Math.max(1.5, r * 0.24); c.beginPath(); c.moveTo(X, sy + r * 0.55); c.lineTo(X, sy - r * 0.55); c.moveTo(X - r * 0.42, sy - r * 0.1); c.lineTo(X, sy - r * 0.58); c.lineTo(X + r * 0.42, sy - r * 0.1); c.stroke();
+      c.globalAlpha = 1; const X = px(l.x - 0.3), Y = py(land(l.x - 0.3)), f = Math.max(17, 2.6 * k), r = f * 0.33, sy0 = Y - f - r * 0.6, wide = { M: 2, L: 3, XL: 3, rift: 3 }[l.size] || 1; c.strokeStyle = look.ink || INK; c.lineWidth = Math.max(1.4, 0.2 * k); c.beginPath(); c.moveTo(X, Y); c.lineTo(X, sy0); c.stroke();
+      // one arrow for a hop, two or three for the wide ones: how much speed and lift to bring
+      for (let i = 0; i < wide; i++) { const sy = sy0 - i * r * 2.05; c.fillStyle = CORAL; c.beginPath(); c.moveTo(X, sy - r * 1.3); c.lineTo(X + r * 1.3, sy); c.lineTo(X, sy + r * 1.3); c.lineTo(X - r * 1.3, sy); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = Math.max(1.5, r * 0.24); c.beginPath(); c.moveTo(X, sy + r * 0.55); c.lineTo(X, sy - r * 0.55); c.moveTo(X - r * 0.42, sy - r * 0.1); c.lineTo(X, sy - r * 0.58); c.lineTo(X + r * 0.42, sy - r * 0.1); c.stroke(); }
     }
     for (const b of course.ice) {
       if (b.broken || b.x < x0 - 3 || b.x > x1 + 3) continue;
@@ -358,6 +360,15 @@ export function makeView(sim, look, opt = {}) {
     }
     hintA = lerp(hintA, d ? strong : 0, 0.12); if (d) hintD = d; if (hintA < 0.03) return;
     const { X, Y, s } = body, x = X + hintD * (27 + 2.5 * Math.sin(v.t * 6)) * s, y = Y - 26 * s, q = 5.5 * s; c.strokeStyle = MARK; c.lineCap = c.lineJoin = 'round'; c.lineWidth = 2.4 * s; c.globalAlpha = 0.75 * hintA; c.beginPath(); c.moveTo(x, y - q); c.lineTo(x + hintD * q, y); c.lineTo(x, y + q); c.stroke(); c.globalAlpha = 1;
+  }
+
+  /** Low ice ahead and the kite too high for it: a red chevron under the kite, pointing the way it has to go. */
+  let lowA = 0;
+  function tooHigh(c, K) {
+    const D = sim.lost || sim.done || sim.snag > 0 ? null : course.decks.find(d => d.x1 > sim.x + 4 && d.x0 < sim.x + 16 + sim.vx * 1.7);
+    let on = false; if (D && sim.deck !== D && !(land1 && land1.deck === D) && !(D.kind === 'bridge' && sim.x < D.x0 - 21)) for (const f of [0.02, 0.5, 0.95]) { const x = Math.max(sim.x, lerp(D.x0, D.x1, f)); if (x > D.x1 || x - sim.x > 16 + sim.vx * 1.7) continue; const under = D.top(x) - D.thick, foot = sim.ground ? land(x) : Math.min(sim.y, land1 ? Math.max(land1.y, land(x)) : sim.y); if (foot < under - 3 && foot + HAND + LINE * Math.sin(Math.max(sim.want, 0.12)) + 0.5 > under + 1.2 && sim.want > 0.3) on = true; }
+    lowA = lerp(lowA, on ? 1 : 0, on ? 0.2 : 0.12); if (lowA < 0.03) return;
+    const q = 8, x = K[0], y = K[1] + v.k * 3.2 * Math.pow(9.3 / v.k, 0.3) + 12 + 3 * Math.sin(v.t * 9); c.strokeStyle = CORAL; c.lineWidth = 3.6; c.lineCap = c.lineJoin = 'round'; c.globalAlpha = lowA; c.beginPath(); for (const o of [0, 8]) { c.moveTo(x - q, y + o); c.lineTo(x, y + o + q * 0.8); c.lineTo(x + q, y + o); } c.stroke(); c.globalAlpha = 1;
   }
 
   /** The kite leaves light behind it once you are in flow. */
@@ -486,7 +497,7 @@ export function makeView(sim, look, opt = {}) {
       const cut = drama.lost(sim), broken = cut > v.x0; if (broken) { c.save(); c.beginPath(); c.rect(v.px(cut) - 1, -10, v.W + 20, v.H + 20); c.clip(); }
       ground(c); weather.ground(c, v, dt, sim); things(c); if (broken) c.restore(); drama.chase(c, v, sim); decks(c, false); drama.roof(c, v); lights(c); drama.relics(c, v, sim, opt.found);
       rush(c); wake(c); if (!opt.quiet) ahead(c, dt);
-      if (flares.length) sparksUp(c, dt); ghost(c); const body = skier(c); kite(c, body); if (!opt.quiet) hint(c, body); specks(c, body);
+      if (flares.length) sparksUp(c, dt); ghost(c); const body = skier(c); kite(c, body); if (!opt.quiet) { hint(c, body); if (!sim.lost) { const [a, b] = kiteAt(sim.x, sim.y, sim.th); tooHigh(c, [v.px(a), v.py(b)]); } } specks(c, body);
       weather.fog(c, v, 1); weather.front(c, v, dt, sim); whiteout(c);
       if (big) { const a = clamp(big.t * 2.5, 0, 1) * clamp((3 - big.t) * 1.4, 0, 1); c.globalAlpha = a; c.textAlign = 'center'; c.fillStyle = TEXT; c.font = `700 ${big.find ? 20 : 27}px Archivo, sans-serif`; shade(c, big.text, v.W / 2, 88 - 4 * big.t); c.fillText(big.text, v.W / 2, 88 - 4 * big.t); if (big.find) { c.font = '400 14px Archivo, sans-serif'; shade(c, 'Left by the Vesper party', v.W / 2, 108 - 4 * big.t); c.fillText('Left by the Vesper party', v.W / 2, 108 - 4 * big.t); } c.globalAlpha = 1; }
       const dark = Math.max(veil, sim.lost ? clamp(1 - sim.lost / 0.4, 0, sim.dead ? 0.7 : 1) : 0); if (dark > 0) { c.globalAlpha = dark; c.fillStyle = look.ink || INK; c.fillRect(0, 0, v.W, v.H); c.globalAlpha = 1; }

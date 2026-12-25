@@ -47,7 +47,7 @@ export function drawSights(c, v, course, look, dt) {
     // Stand it just behind the ground line, moving gently so it never bobs with every roller.
     const at = v.py(course.even(v.wx(clamp(X, 0, v.W)))) - 7; v.sightY = v.sightY == null ? at : lerp(v.sightY, at, 1 - Math.exp(-dt * 1.4));
     const Y = v.sightY;
-    if (s !== 'whale') { c.fillStyle = look.ridges[1]; c.beginPath(); c.ellipse(X, Y + 27, 150, 32, 0, 0, TAU); c.fill(); }
+    if (s !== 'whale') { c.fillStyle = look.ridges[1]; c.beginPath(); c.moveTo(X - 420, Y + 210); c.bezierCurveTo(X - 230, Y + 60, X - 150, Y - 5, X, Y - 5); c.bezierCurveTo(X + 150, Y - 5, X + 230, Y + 60, X + 420, Y + 210); c.fill(); }
     c.save(); c.translate(X, Y - 2); c.scale(0.92, 0.92); SIGHTS[s](c, v.t, look.ridges[2], look.snow[0]); c.restore();
   }
 }

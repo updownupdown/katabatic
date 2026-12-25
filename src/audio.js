@@ -111,6 +111,7 @@ export function makeAudio() {
         case 'heavy': thud(120, 36, 0.24, 0.5); hiss(900, 250, 0.35, 0.25); break;
         case 'loop': hiss(260, 1500, 0.5, 0.4, 1.6); break;
         case 'noloop': thud(170, 120, 0.09, 0.08); break;
+        case 'round': pluck(key + 24 + 4 * Math.min(4, e.v), 0.045); break;
         case 'flipped': pluck(key + 36, 0.05); pluck(key + 40, 0.05, c.currentTime + 0.09); break;
         case 'smash': case 'ice': hiss(3800, 700, 0.35, 0.4, 0.8); thud(150, 40, 0.2, 0.4); break;
         case 'clip': hiss(4200, 1500, 0.2, 0.2, 0.8); break;

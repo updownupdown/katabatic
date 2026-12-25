@@ -69,7 +69,7 @@ export function makeSim(course, opt = {}) {
     ropes: opt.ropes ?? ROPES, lost: 0, storm: -1e9, taken: 0, done: false, won: false, events: [], aim: null,
   };
   const st = course.def.storm; if (st) s.storm = -st.head;
-  let was = false, late = 0, off = 0, fitT = 0, brim = false, tuckT = 0, lightI = 0, ledge = null, bumped = null, aimT = 0, restI = 0, chaseI = 0, momentI = 0;
+  let was = false, rounds = 0, late = 0, off = 0, fitT = 0, brim = false, tuckT = 0, lightI = 0, ledge = null, bumped = null, aimT = 0, restI = 0, chaseI = 0, momentI = 0;
   const lights = course.lights, edges = course.lips.filter(l => l.kind !== 'roll' && l.kind !== 'hill' && !l.flat).map(l => l.x);
   for (const l of lights) l.got = 0; for (const r of course.relics) { r.got = 0; r.near = 1e9; } for (const b of course.ice) { b.broken = 0; b.clear = 0; } for (const q of course.thin) { q.crack = 0; q.broke = 0; } for (const d of course.decks) d.passed = 0;
   const say = (type, v) => s.events.push({ type, x: s.x, y: s.y, v }), woe = k => { s.woes[k] = (s.woes[k] || 0) + 1; }, gain = d => { s.flow = clamp(s.flow + d, 0, 1); };
@@ -163,7 +163,7 @@ export function makeSim(course, opt = {}) {
     // thin ice: weight times time
     if (!D) for (const q of course.thin) if (nx > q.x0 && nx < q.x1) { q.crack += dt * 24.5 / (q.x1 - q.x0) * (1.05 - 0.95 * clamp(lift / G / 0.6, 0, 1)) * (hold ? 1.15 : 1); q.at = nx; if (q.crack > 1) { q.broke = nx; lose('water'); } }
   }
-  function launch(x, y, vx, vy, rolled) { bumped = null; s.ground = false; s.air = 0; s.jumpX = s.x; s.x = x; s.y = y + 0.02; s.vx = vx; s.vy = vy; s.turned = 0; late = rolled && was ? 0.12 : 0; if (!rolled) s.load = 0; }
+  function launch(x, y, vx, vy, rolled) { bumped = null; rounds = 0; s.ground = false; s.air = 0; s.jumpX = s.x; s.x = x; s.y = y + 0.02; s.vx = vx; s.vy = vy; s.turned = 0; late = rolled && was ? 0.12 : 0; if (!rolled) s.load = 0; }
   /** Letting go: straight up for height, or forward for distance. */
   function pop(vx, vy) {
     const L = s.load, fwd = Math.max(0, s.lean), near = course.lips.some(l => l.x - s.x > -5 && l.x - s.x < 7), good = near && L > 0.4;
@@ -180,9 +180,14 @@ export function makeSim(course, opt = {}) {
     // ---- where will this come down?
     if ((aimT -= dt) <= 0) { aimT = 0.05; s.aim = flight(course, s.x, s.y, s.vx, s.vy, s.want, soon, null, s.th); }
     // ---- the left thumb turns you; left alone, you slowly come round to the slope
-    const goal = s.aim ? Math.atan(s.aim.slope) : 0, off = wrapAngle(goal - s.pitch), turn = hold ? -c0(s.lean) * (0.35 + 0.65 * Math.abs(s.lean)) * 6 : 0;
-    s.om = lerp(s.om, turn, ease(hold ? 12 : 2.6, dt)); if (!hold || Math.abs(s.lean) < 0.2) s.pitch += off * ease(help * (s.aim && s.aim.t < 0.9 ? 1.6 : 0.6), dt);
+    const goal = s.aim ? Math.atan(s.aim.slope) : 0; let off = wrapAngle(goal - s.pitch); const round = Math.abs(s.turned);
+    // Well into a spin with time to spare, coming round means finishing it, not unwinding it.
+    if (round % TAU > 2.5 && round % TAU < Math.PI + 0.6 && off * s.turned < 0 && (s.aim ? s.aim.t : 0) > 0.55) off += TAU * Math.sign(s.turned);
+    const turn = hold ? -c0(s.lean) * (0.35 + 0.65 * Math.abs(s.lean)) * 6 : 0;
+    s.om = lerp(s.om, turn, ease(hold ? 12 : 2.6, dt)); if (!hold || Math.abs(s.lean) < 0.2) { const q = off * ease(help * (s.aim && s.aim.t < 0.9 ? 1.6 : 0.6), dt); s.pitch += q; s.turned += q; }
     s.pitch += s.om * dt; s.turned += s.om * dt;
+    // A full turn made: say so in the air, while there is still a landing to get ready for.
+    { const n = Math.floor((Math.abs(s.turned) + 0.9) / TAU); if (n > rounds) say('round', n); rounds = n; }
     const D = course.deckAt(s.x);
     if (D) {
       const top = D.top(s.x), bottom = top - D.thick;
