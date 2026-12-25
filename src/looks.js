@@ -60,7 +60,7 @@ export const LOOKS = {
     bloom: { x: 0.7, y: 0.6, r: 300, colour: '#ffd98a' }, aurora: NONE, weather: { streaks: 1.5, snow: 0.6, drift: 0.8 },
   },
   /** The whole sky alight, red and violet, over a volcano. */
-  solar: { rim: '#a05a80',
+  solar: { rim: '#a05a80', vein: '#ff7a3c',
     sky: ['#05020c', '#170822', '#3a1436', '#7a2f48'], stars: 1.1, seed: 31,
     land: [{ kind: 'volcano', par: 0.6, base: 296, amp: 150, n: 1, col: '#34142f', lit: '#8a3a4c', mist: '#6a2a42', glow: '#ff7a3c' }, { kind: 'peaks', par: 1.8, base: 326, amp: 66, n: 9, col: '#1f0c24', lit: '#5a2640', mist: '#34142f', hi: 0.06 }],
     ridges: ['#4b2049', '#34163b', '#1f0c24'], snow: ['#ffe4e6', '#c4849c', '#824a7c', '#4b2a5c', '#28143c'], ink: '#0a0310', pit: ['#34163f', '#060109', '#7a4478'], ice: ['#8a70c8', '#dcd0ff'], fog: '#e0b0c8', streak: '#ffe0dc', mark: '#fff0ea', light: '#ffd9c8',

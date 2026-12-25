@@ -60,7 +60,7 @@ export function makeView(sim, look, opt = {}) {
       case 'skipped': say(e.v > 1 ? 'Over ' + e.v + ' hills' : 'Over the hill'); break; case 'float': puff(4, 2); break;
       case 'snag': shake = 0.6; say('Kite caught'); break; case 'under': say('Under'); break; case 'near': kick = Math.max(kick, 0.4); break;
       case 'water': shake = 0.8; for (let i = 0; i < 26; i++) chips.push({ x: e.x + Math.random() * 6 - 2, y: e.y + 0.4, vx: Math.random() * 14 - 4, vy: 5 + Math.random() * 11, l: 0.9 + Math.random() * 0.5, r: 2 + Math.random() * 5, a: Math.random() * 6 }); break;
-      case 'rope': say('+1 heart'); break; case 'back': dust.length = chips.length = trail.length = 0; camY = course.even(sim.x); veil = 1; break;
+      case 'rope': say('+1 heart'); break; case 'back': tracks.length = dust.length = chips.length = trail.length = 0; camY = course.even(sim.x); veil = 1; break;
       case 'full': sky.surge(); break;
       case 'light': for (let i = 0; i < 5; i++) sparks.push({ x: e.x, y: e.y, vx: sim.vx * 0.6 + (Math.random() - 0.5) * 14, vy: (Math.random() - 0.3) * 12, l: 0.5 }); break;
       case 'smash': case 'clip': case 'ice': {
@@ -110,37 +110,70 @@ export function makeView(sim, look, opt = {}) {
     glow = lerp(glow, sim.flow, ease(1.6, dt)); live = lerp(live, sim.snag > 0 || sim.lost ? 0 : 1, ease(9, dt)); veil = Math.max(0, veil - dt * 2.2);
     if (sim.ground && (dustT += dt) > 0.02) { dustT = 0; const deep = course.within(course.powder, sim.x); if (sim.vx > 15 || deep) { const w = clamp(sim.weight, 0, 2), dig = Math.max(0, -sim.lean); if (w * sim.vx > 9 || deep) puff(deep || dig > 0.4 || w * sim.vx > 33 ? 2 : 1, 1 + sim.vx * 0.16 * w + (deep ? 4 : 0) + dig * 9, 0.55 + 0.5 * w + dig * 0.5); } }
     for (const l of [dust, chips, sparks]) for (let i = l.length; i--;) { const p = l[i]; p.l -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy -= (l === sparks ? 5 : 16) * dt; if (p.l < 0) l.splice(i, 1); }
+    if (sim.ground && !sim.deck && !sim.lost) { const q = tracks[tracks.length - 1]; if (q && sim.x >= q[1] && sim.x - q[1] < 3) q[1] = sim.x; else { tracks.push([sim.x, sim.x]); if (tracks.length > 14) tracks.shift(); } }
     for (let i = words.length; i--;) if ((words[i].t += dt) > 1.1) words.splice(i, 1);
   }
 
   const kiteAt = (x, y, a) => [x + LINE * Math.cos(a), y + HAND + LINE * Math.sin(a)];
+
+  /** The ice wall across a chasm: slabs turned to and from the light, old melt lines, and the dark below. Painted once. */
+  let wallT = null;
+  function wall() {
+    if (wallT) return wallT; const s = 10, W = 64, H = 32, P = look.pit; wallT = document.createElement('canvas'); wallT.width = W * s; wallT.height = H * s; const c = wallT.getContext('2d'); c.scale(s, s);
+    const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, mix(P[0], P[2], 0.3)); g.addColorStop(0.5, P[0]); g.addColorStop(1, P[1]); c.fillStyle = g; c.fillRect(0, 0, W, H);
+    const xs = []; for (let x = 0, i = 0; x < W - 2; i++) { xs.push(x); x += 2.4 + 4.6 * hash(i * 7 + 3); }
+    const at = (i, j) => { const n = xs.length, o = Math.floor(i / n) * W, a = ((i % n) + n) % n; return xs[a] + o + (j ? (hash(a * 13 + j * 5) - 0.5) * 2.6 + (hash(a * 3) - 0.5) * j * 0.8 : 0); };
+    for (let i = -2; i < xs.length + 2; i++) { const h = hash((((i % xs.length) + xs.length) % xs.length) * 11 + 1); c.fillStyle = h > 0.5 ? alpha(P[2], (h - 0.5) * 0.75) : alpha(P[1], (0.5 - h) * 0.7); c.beginPath(); for (let j = 0; j <= 6; j++) c.lineTo(at(i, j), j * H / 6); for (let j = 6; j >= 0; j--) c.lineTo(at(i + 1, j), j * H / 6); c.fill(); }
+    // melt lines: bands that swell and thin out as they cross the slabs
+    c.fillStyle = alpha(look.ice[0], 0.2); for (let b = 0; b < 4; b++) { const y = 4 + b * 5.4, q = x => Math.sin(x / W * TAU + b * 2) * 0.9 + Math.sin(x / W * TAU * 3 + b) * 0.4; c.beginPath(); for (let x = 0; x <= W; x += 2) c.lineTo(x, y + q(x)); for (let x = W; x >= 0; x -= 2) c.lineTo(x, y + q(x) + 0.12 + 0.75 * Math.max(0, Math.sin(x / W * TAU * 2 + b * 1.7))); c.fill(); }
+    const d = c.createLinearGradient(0, 0, 0, H); d.addColorStop(0, alpha(P[1], 0)); d.addColorStop(0.62, alpha(P[1], 0.88)); d.addColorStop(1, P[1]); c.fillStyle = d; c.fillRect(0, 0, W, H); return wallT;
+  }
+
+  /** What is in the ice below: clear lenses, old cracks, and now and then something that never got across. */
+  const LOST = ['M1 12c4-6 11-6 15 0l6-4.500v9l-6-4.500c-4 6-11 6-15 0zM5.500 11h1.500v1.500H5.500z', 'M3 20V11c0-5 5-7 8-6 2-3 8-3 9 2 1 4 0 7 3 8-2 2-5 1-5-3l-1 1v7h-3v-5H8v5z', 'M1 13h21l-3 6H5zM10 12V2l8 10zM8.500 12V5l-5 7z', 'M2 6h20v13H2zM4 8v8l12-8zM20 9 8 17h12z'].map(d => new Path2D(d));
+  const lens = mix(S[3], S[4], 0.45), crack = mix(S[4], look.ink || INK, 0.4), shape = mix(S[3], S[4], 0.62), tracks = [];
+  function inside(c) {
+    const { k, px, py, x0, x1, t } = v, solid = (q, w) => q > 6 && !course.gapAt(q - w) && !course.gapAt(q + w) && !course.gapAt(q), cells = [];
+    for (let i = Math.floor(x0 / 17); i * 17 < x1 + 8; i++) { const q = i * 17 + 9 * hash(i * 3 + 1); if (solid(q, 7)) cells.push([i, q]); }
+    c.fillStyle = lens; c.beginPath(); for (const [i, q] of cells) if (hash(i * 5) > 0.35) { const w = 3 + 4 * hash(i * 7), d = 11.6 + 7 * hash(i * 9), h = 0.35 + 0.6 * hash(i * 11), Y = o => py(land(q + o) * 0.55 + course.even(q + o) * 0.45 - d); c.moveTo(px(q - w), Y(-w)); c.quadraticCurveTo(px(q - w * 0.2), Y(0) - h * 2 * k, px(q + w), Y(w)); c.quadraticCurveTo(px(q + w * 0.2), Y(0) + h * k, px(q - w), Y(-w)); } c.fill();
+    if (look.vein) {
+      // Under the volcano the cracks still glow.
+      const g = c.createLinearGradient(0, py(course.even(v.camX)) + 7 * k, 0, v.H); g.addColorStop(0, alpha(look.vein, 0)); g.addColorStop(1, alpha(look.vein, 0.2 + 0.05 * Math.sin(t * 1.1))); c.fillStyle = g; c.fillRect(0, v.H * 0.6, v.W, v.H * 0.4);
+      // (kept inside the deep ice: each crack is wide and bright below, and closes to nothing on the way up)
+      for (const [grow, a] of [[1, 0.3], [0.42, 0.95]]) { const f = c.createLinearGradient(0, v.H * 0.8, 0, v.H + 10); f.addColorStop(0, alpha(look.vein, 0.25 * a)); f.addColorStop(1, alpha(grow < 1 ? '#ffc27a' : look.vein, a)); c.fillStyle = f; c.beginPath(); for (const [i, q] of cells) if (hash(i * 13) > 0.62) { const top = land(q) - 10.8 - 2 * hash(i), n = 5, L = [], R = []; let X = q; for (let j = 0; j <= n; j++) { const y = top - j * 3, w = (0.1 + j * 0.34) * grow; L.push([X - w, y]); R.push([X + w * 0.8, y]); X += (hash(i * 17 + j) - 0.45) * 4; } c.moveTo(px(q), py(top + 1)); for (const p of R) c.lineTo(px(p[0]), py(p[1])); for (const p of L.reverse()) c.lineTo(px(p[0]), py(p[1])); } c.fill(); }
+    } else { c.fillStyle = crack; c.beginPath(); for (const [i, q] of cells) if (hash(i * 13) > 0.6) { const h = 5 + 6 * hash(i * 3), w = 0.5 + 0.5 * hash(i), o = (hash(i * 7) - 0.5) * 5, y = land(q) - 10.4; c.moveTo(px(q - w), py(y)); c.lineTo(px(q + o * 0.5 - w * 0.2), py(y - h * 0.5)); c.lineTo(px(q + o), py(y - h)); c.lineTo(px(q + o * 0.5 + w * 0.7), py(y - h * 0.45)); c.lineTo(px(q + w), py(y)); } c.fill(); }
+    for (let i = Math.floor(x0 / 370); i * 370 < x1; i++) { const q = i * 370 + 120 + 200 * hash(i * 5 + course.def.seed); if (q < x0 - 8 || q > x1 + 8 || !solid(q, 9) || !solid(q, 5)) continue; const s = 8.5 * k / 24; c.save(); c.translate(px(q), py(land(q) - 15.5)); c.rotate(-0.35 + 0.7 * hash(i * 9)); c.scale(s, s); c.translate(-12, -12); c.fillStyle = shape; c.fill(LOST[Math.floor(hash(i * 3 + course.def.seed) * 4)], 'evenodd'); c.restore(); }
+  }
 
   function ground(c) {
     const { W, H, k, x0, x1, px, py } = v, st = 1.0 * Math.max(1, 7.5 / k), i0 = Math.floor(x0 / st), n = Math.ceil(x1 / st) - i0 + 2;
     if (hs.length < n) hs = new Float32Array(n + 50);
     for (let i = 0; i < n; i++) hs[i] = land((i0 + i) * st);
     // the far wall of each chasm, seen behind the drop
+    const far = mix(S[1], look.pit[0], 0.35);
     for (const g of course.gaps) if (g.lip < x1 && g.far > x0) {
-      const yt = Math.min(py(g.top), py(g.y)), yb = Math.min(H + 60, py(g.top - 26)), q = c.createLinearGradient(0, yt, 0, yb + 10);
-      q.addColorStop(0, look.pit[0]); q.addColorStop(1, look.pit[1]);
-      c.fillStyle = q; c.beginPath(); c.moveTo(px(g.lip) - 1, py(g.top) + 2);
-      const m = 9; for (let j = 1; j < m; j++) c.lineTo(px(lerp(g.lip, g.far, j / m)), py(lerp(g.top, g.y, j / m)) + (j % 2 ? 0.95 : 0.3) * k + hash(g.lip + j) * k * 1.1 * Math.sin(Math.PI * j / m));
-      c.lineTo(px(g.far) + 1, py(g.y) + 2); c.lineTo(px(g.far), Math.max(yb, H) + 30); c.lineTo(px(g.lip), Math.max(yb, H) + 30); c.fill();
-      c.strokeStyle = look.pit[2]; c.lineWidth = 1; c.globalAlpha = 0.5; c.beginPath();
-      for (let j = 1; j < 5; j++) { const f = j / 5, y = lerp(yt + 2.4 * k, yb, f); c.moveTo(px(g.lip + 1.5), y); c.quadraticCurveTo(px(lerp(g.lip, g.far, 0.4)), y + 5 * Math.sin(j * 3), px(lerp(g.lip, g.far, 0.95 - f * 0.55)), y - 3); }
-      c.stroke(); c.globalAlpha = 1;
+      const yt = Math.min(py(g.top), py(g.y)), low = H + 30, m = Math.max(9, Math.round((g.far - g.lip) / 5)), rim = [];
+      for (let j = 0; j <= m; j++) { const e = Math.sin(Math.PI * j / m); rim.push(px(lerp(g.lip, g.far, j / m)) + (j ? j === m ? 1 : 0 : -1), py(lerp(g.top, g.y, j / m)) + 2 + e * ((j % 2 ? 0.95 : 0.3) + hash(g.lip + j) * 1.1) * k); }
+      const edge = () => { c.beginPath(); for (let j = 0; j < rim.length; j += 2) c.lineTo(rim[j], rim[j + 1]); };
+      c.save(); edge(); c.lineTo(px(g.far), low); c.lineTo(px(g.lip), low); c.closePath(); c.fillStyle = look.pit[1]; c.fill(); c.clip();
+      // It stands further off than the edge you ride, so it slides by a little slower.
+      const T = wall(), slip = v.camX * 0.16, tw = 64, top = yt - 1.5 * k; for (let q = Math.floor((Math.max(g.lip, x0) - slip) / tw) * tw + slip; q < Math.min(g.far, x1); q += tw) c.drawImage(T, px(q), top, tw * k + 0.7, 32 * k);
+      c.restore(); edge(); c.strokeStyle = far; c.lineWidth = Math.max(1.6, 0.42 * k); c.lineJoin = 'round'; c.stroke();
     }
     const crest = mix(S[0], GLOW[0][0], glow * 0.3);
     const depth = [0, 0.6, 2.4, 5.6, 10], wob = [0, 0, 0.3, 0.7, 1.1];
     for (let b = 0; b < 5; b++) {
-      c.fillStyle = b === 0 ? crest : b === 1 ? mix(S[1], GLOW[0][1], glow * 0.26) : S[b]; c.beginPath(); c.moveTo(px(i0 * st), H + 20);
+      if (b === 4) { const g = c.createLinearGradient(0, H * 0.62, 0, H); g.addColorStop(0, S[4]); g.addColorStop(1, mix(S[4], look.ink || INK, 0.55)); c.fillStyle = g; } else c.fillStyle = b === 0 ? crest : b === 1 ? mix(S[1], GLOW[0][1], glow * 0.26) : S[b]; c.beginPath(); c.moveTo(px(i0 * st), H + 20);
       for (let i = 0; i < n; i++) { const x = (i0 + i) * st; c.lineTo(px(x), py(hs[i] - depth[b] - (wob[b] ? wob[b] * Math.sin(x / 9 + b * 2) : 0))); }
       c.lineTo(px((i0 + n - 1) * st), H + 20); c.fill();
     }
+    inside(c);
     const line = (a, b, d = 0) => { const s0 = Math.max(a, x0), s1 = Math.min(b, x1); if (s1 <= s0) return false; c.beginPath(); c.moveTo(px(s0), py(land(s0) - d)); for (let q = s0 + st; q < s1; q += st) c.lineTo(px(q), py(land(q) - d)); c.lineTo(px(s1), py(land(s1) - d)); return true; };
     c.lineJoin = 'round'; c.lineCap = 'butt';
     for (const [a, b] of course.glaze) { if (line(a, b, 0.24)) { c.strokeStyle = look.ice[1]; c.lineWidth = 0.52 * k; c.stroke(); } if (line(a, b, 0.02)) { c.strokeStyle = '#f2fdff'; c.lineWidth = 1.5; c.stroke(); } }
     for (const [a, b] of course.powder) if (b > x0 && a < x1) quilt(c, a, b);
+    // the two grooves your skis have cut
+    c.strokeStyle = mix(S[1], S[2], 0.55); c.lineWidth = Math.max(1.1, 0.13 * k); for (const [a, b] of tracks) for (const d of [0.32, 0.62]) if (line(a, Math.min(b, sim.x - 0.8), d)) c.stroke();
     // the landing curve of each chasm, and the edge you jump from
     for (const q of course.thin) if (q.x1 > x0 && q.x0 < x1) thinIce(c, q, line);
     for (const g of course.gaps) if (g.size !== 'slot' && line(g.far - 0.6, g.far + 30, 0.1)) { c.strokeStyle = streakCol; c.globalAlpha = 0.85; c.lineWidth = Math.max(2, 0.26 * k); c.stroke(); c.globalAlpha = 1; }
@@ -402,7 +435,7 @@ export function makeView(sim, look, opt = {}) {
     ghostAt: t => { const o = opt.ghost?.at(t); return o ? o.x : null; },
     get span() { return span; }, get glow() { return glow; },
     /** Cut to a new ride over the same sky. */
-    recast(s, o = {}) { sim = s; course = s.course; land = course.land; drama = makeDrama(course, look); big = null; base = o.at ?? base; wide = o.wide ?? wide; dust.length = chips.length = sparks.length = words.length = trail.length = path.length = 0; land1 = null; camY = course.even(s.x); span = wide; spanV = lag = 0; was = s.vx; veil = 1; },
+    recast(s, o = {}) { sim = s; course = s.course; land = course.land; drama = makeDrama(course, look); big = null; base = o.at ?? base; wide = o.wide ?? wide; tracks.length = dust.length = chips.length = sparks.length = words.length = trail.length = path.length = 0; land1 = null; camY = course.even(s.x); span = wide; spanV = lag = 0; was = s.vx; veil = 1; },
     resize(w, h, scale) { v.W = w; v.H = h; sky.resize(w, h, scale); v.k = w / span; },
     draw(c, dt) {
       step(dt); camera(dt);
