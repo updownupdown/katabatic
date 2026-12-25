@@ -68,7 +68,8 @@ export function makeDrama(course, look) {
       }
       for (const q of course.drafts) if (q.x1 > x0 && q.x0 < x1) {
         const L = px(q.x0 - 4), R = px(q.x1 + 4), T = py(q.top + 26), B = py(q.base); c.globalAlpha = 0.85 + 0.15 * Math.sin(t * 2 + q.x0); c.drawImage(column(), L, T, R - L, B - T); c.globalAlpha = 1;
-        c.strokeStyle = LIT; c.lineCap = 'round'; c.lineWidth = Math.max(1.3, 0.2 * k); c.globalAlpha = 0.6; c.beginPath(); for (let i = 0; i < 16; i++) { const u = (t * (0.32 + 0.3 * hash(i)) + hash(i * 3)) % 1, x = lerp(q.x0 + 4, q.x1 - 4, hash(i * 7)) + Math.sin(u * 8 + i) * 0.8, y = lerp(q.base, q.top + 4, u); c.moveTo(px(x), py(y)); c.lineTo(px(x), py(y + 1.2 + 3.5 * Math.sin(Math.PI * u))); } c.stroke(); c.globalAlpha = 1;
+        // Snow carried up on it, circling as it goes: near flakes are bigger, and pass in front.
+        c.fillStyle = LIT; for (const near of [0, 1]) { c.globalAlpha = near ? 0.75 : 0.35; c.beginPath(); for (let i = near; i < 34; i += 2) { const u = (t * (0.24 + 0.16 * hash(i)) + hash(i * 3)) % 1, a = u * 9 + i * 2.4, z = Math.sin(a) > 0; if (z !== !!near) continue; const x = (q.x0 + q.x1) / 2 + Math.cos(a) * (q.x1 - q.x0) * (0.2 + 0.22 * hash(i * 7)), y = lerp(q.base, q.top + 8, u), r = (0.13 + 0.13 * hash(i * 5)) * k * (near ? 1.3 : 0.8) * Math.min(1, 5 * u, 5 * (1 - u)); c.moveTo(px(x) + r, py(y)); c.arc(px(x), py(y), r, 0, TAU); } c.fill(); } c.globalAlpha = 1;
       }
     },
     /** In front: the roof of a cave with its icicles. */

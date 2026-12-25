@@ -6,6 +6,11 @@ const TILE = 1600;
 const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
 const poly = (c, col, pts) => { c.fillStyle = col; c.beginPath(); for (const p of pts) c.lineTo(p[0], p[1]); c.fill(); };
 
+/** Height of a jagged outline at x. */
+const along = (pts, x) => { for (let i = 1; i < pts.length; i++) if (x <= pts[i][0]) { const a = pts[i - 1], b = pts[i]; return lerp(a[1], b[1], clamp((x - a[0]) / Math.max(0.01, b[0] - a[0]), 0, 1)); } return pts[pts.length - 1][1]; };
+/** A crease that runs down a slope from (x0, y0) to (x1, y1), wandering a little, never straight. */
+const crease = (r, x0, y0, x1, y1, wander, n = 6) => Array.from({ length: n + 1 }, (_, i) => { const f = i / n; return [lerp(x0, x1, f ** 1.25) + (i && i < n ? (r() - 0.5) * wander : 0), lerp(y0, y1, f)]; });
+
 /** Each painter draws elements around (x, base) for one tile. `put` repeats an element across the seam. */
 const PAINT = {
   peaks(c, L, R, put) {
@@ -14,10 +19,16 @@ const PAINT = {
       const r = rng(p.s), y = L.base - p.h, edge = side => { const out = []; for (let k = 1; k <= 6; k++) { const f = k / 6; out.push([x + side * p.w * (f ** 1.15) * (1 + (r() - 0.5) * 0.12), y + p.h * f * (0.92 + r() * 0.16)]); } out.push([x + side * p.w * 1.05, L.base + 60]); return out; };
       const left = edge(-1), right = edge(1), spine = []; let sx = x; for (let k = 1; k <= 6; k++) { sx += (r() - 0.42) * p.w * 0.2; spine.push([sx, y + p.h * k / 6]); } spine.push([sx, L.base + 60]);
       poly(c, L.col, [[x, y], ...right, ...left.slice().reverse()]);
-      // the sunlit side, with ribs of shadow running down it
-      poly(c, L.lit, [[x, y], ...spine.slice(0, 5), ...left.slice(0, 5).reverse()]);
-      for (let k = 1; k < 5; k++) { const a = left[k], b = spine[k], q = 0.25 + r() * 0.5, X = lerp(a[0], b[0], q), Y = lerp(a[1], b[1], q) - p.h * 0.12; poly(c, mix(L.lit, L.col, 0.62), [[X, Y], [X + p.w * 0.1, Y + p.h * 0.34], [X - p.w * 0.07, Y + p.h * 0.36]]); }
-      for (let k = 0; k < 4; k++) { const b = spine[k], q = 0.2 + r() * 0.35; poly(c, mix(L.col, L.lit, 0.4), [[b[0], b[1]], [lerp(b[0], right[k][0], q), b[1] + p.h * 0.06], [b[0] + p.w * 0.05, b[1] + p.h * 0.2]]); }
+      // The sunlit side, then spurs that leave the ridge and run down to the foot: each has a bright face and a shaded one.
+      poly(c, L.lit, [[x, y], ...spine, ...left.slice().reverse()]);
+      const at = (pts, f) => { const q = clamp(f, 0, 1) * 6 - 1; if (q < 0) return [lerp(x, pts[0][0], q + 1), lerp(y, pts[0][1], q + 1)]; const a = pts[Math.floor(q)], b = pts[Math.min(5, Math.floor(q) + 1)], u = q - Math.floor(q); return [lerp(a[0], b[0], u), lerp(a[1], b[1], u)]; };
+      for (const [side, base, tone, n] of [[left, L.lit, mix(L.lit, L.col, 0.5), 3], [right, L.col, mix(L.col, L.lit, 0.3), 3]]) for (let k = 0; k < n; k++) {
+        // Starts on the ridge a little below the top, ends at the foot between the ridge and the outer edge.
+        const f0 = 0.1 + k * 0.2 + r() * 0.07, a = at(spine, f0), q = 0.24 + (n - 1 - k) * 0.27 + r() * 0.08, e = at(side, 1), s = at(spine, 1), foot = [lerp(s[0], e[0], q), L.base + 8], dir = Math.sign(e[0] - s[0]);
+        const spur = crease(r, a[0], a[1], foot[0], foot[1], p.w * 0.07), wide = p.w * (0.09 + 0.07 * r());
+        poly(c, tone, [...spur, ...spur.slice(1).reverse().map((v, m) => { const u = 1 - m / 6; return [v[0] - dir * wide * u * (0.7 + 0.5 * r()), v[1]]; })]);
+        poly(c, mix(base, side === left ? '#ffffff' : L.col, L.hi ?? 0.35), [...spur, ...spur.slice(1).reverse().map((v, m) => { const u = 1 - m / 6; return [v[0] + dir * wide * 0.45 * u, v[1]]; })]);
+      }
       if (L.plume && p.h > L.amp * 0.72) { for (let k = 0; k < 14; k++) { const f = k / 13; c.fillStyle = alpha(L.plume, 0.34 * (1 - f)); c.beginPath(); c.ellipse(x + 6 + f * p.w * 0.95, y + 3 - f * 13 + 4 * Math.sin(k), 6 + f * 24, 2.6 + f * 7, -0.12, 0, TAU); c.fill(); } }
     });
   },
@@ -26,7 +37,9 @@ const PAINT = {
       put(x0, w, x => { const r = rng(s), y = L.base - h, n = 5, top = []; for (let k = 0; k <= n; k++) top.push([x - w / 2 + w * k / n, y + (L.low ? r() * h * 0.6 : r() * h * 0.16)]); const f = 0.3 + r() * 0.3, cut = x - w / 2 + w * f;
         poly(c, L.col, [[x - w / 2 - 3, L.base], ...top, [x + w / 2 + 4, L.base]]);
         poly(c, L.lit, [[cut, L.base], [cut - w * 0.03, y + h * 0.2], ...top.filter(q => q[0] > cut), [x + w / 2 + 4, L.base]]);
-        c.strokeStyle = alpha(L.col, 0.5); c.lineWidth = 1; c.beginPath(); for (let k = 0; k < 5; k++) { const X = lerp(cut, x + w / 2, (k + r()) / 5); c.moveTo(X, y + h * 0.3); c.lineTo(X + (r() - 0.5) * 6, L.base); } c.stroke();
+        // The broken face stands in slabs, each turned a little to or from the light, with a wet foot.
+        const X0 = cut - w * 0.03, X1 = x + w / 2 + 4, slabs = 4 + Math.floor(r() * 3), roofY = X => along(top, X) + h * 0.13; let a = X0; for (let k = 0; k < slabs; k++) { const b = k === slabs - 1 ? X1 : a + (X1 - X0) / slabs * (0.7 + 0.6 * r()), lean = (r() - 0.5) * w * 0.03, dim = [0.24, 0.05, 0.15, 0][k % 4]; if (b > X1 || b <= a) break; poly(c, mix(L.lit, L.col, dim), [[a, roofY(a)], [b, roofY(b)], [b + lean, L.base], [a + (k ? 0 : w * 0.03), L.base]]); a = b; }
+        poly(c, alpha(L.col, 0.4), [[cut, L.base], [cut, L.base - h * 0.1], [X1, L.base - h * 0.13], [X1, L.base]]);
         const g = c.createLinearGradient(0, L.base, 0, L.base + h * 0.8); g.addColorStop(0, alpha(L.col, 0.5)); g.addColorStop(1, alpha(L.col, 0)); c.fillStyle = g; c.fillRect(x - w / 2, L.base, w, h * 0.8); }); }
   },
   domes(c, L, R, put) {
@@ -38,9 +51,16 @@ const PAINT = {
   fjord(c, L, R, put) {
     for (let i = 0; i < L.n; i++) { const w = TILE / L.n * (0.5 + 0.35 * R()), h = L.amp * (0.55 + 0.5 * R()), s = R() * 1e4, x0 = (i + 0.5) * TILE / L.n + (R() - 0.5) * 90;
       put(x0, w * 1.3, x => { const r = rng(s), y = L.base - h, pts = [[x - w * 1.05, L.base + 60]]; for (const [u, v] of [[-0.86, 0.3], [-0.7, 0.42], [-0.55, 0.86], [-0.3, 0.95], [-0.08, 1.04], [0.2, 0.98], [0.44, 0.9], [0.6, 0.5], [0.78, 0.36]]) pts.push([x + u * w + (r() - 0.5) * 10, L.base - h * v + (r() - 0.5) * 9]); pts.push([x + w * 1.05, L.base + 60]); poly(c, L.col, pts);
-        // snow lying on the shoulders and in the gullies
-        c.strokeStyle = L.lit; c.lineCap = 'round'; c.lineJoin = 'round'; c.lineWidth = 2; c.beginPath(); pts.slice(1, -1).forEach((q, k) => (k ? c.lineTo(q[0], q[1] + 1) : c.moveTo(q[0], q[1] + 1))); c.stroke();
-        c.lineWidth = 1.3; c.beginPath(); for (let k = 0; k < 13; k++) { const u = -0.6 + 1.25 * r(), X = x + u * w, Y = y + h * (0.1 + 0.3 * r() + Math.abs(u) * 0.35); c.moveTo(X, Y); c.lineTo(X + (r() - 0.5) * 8, Y + h * (0.12 + 0.3 * r())); } c.stroke(); }); }
+        c.save(); c.beginPath(); for (const q of pts) c.lineTo(q[0], q[1]); c.clip();
+        // Buttresses fan out from the shoulders to the water. Each turns one face to the light and one away, and the gully between them holds the snow.
+        const n = 7, X = k => x + w * lerp(-0.8, 0.72, (k + 0.5 * (r() - 0.5)) / n), rib = [], gully = [], foot = X0 => x + (X0 - x) * 1.34, dark = mix(L.col, '#000000', 0.3), pale = mix(L.col, L.lit, 0.42);
+        for (let k = 0; k <= n; k++) { const a = X(k), b = X(k + 0.5); rib.push(crease(r, a, along(pts, a) - 4, foot(a), L.base + 40, w * 0.05)); gully.push(crease(r, b, along(pts, b) - 4, foot(b) + (r() - 0.5) * w * 0.06, L.base + 40, w * 0.04)); }
+        for (let k = 0; k <= n; k++) { poly(c, mix(dark, L.col, 0.25 + 0.4 * r()), [...rib[k], ...gully[k].slice().reverse()]); if (k) poly(c, mix(L.col, pale, 0.45 + 0.55 * r()), [...gully[k - 1], ...rib[k].slice().reverse()]); }
+        // Snow on the flat tops, reaching down the gullies and thinning to a point.
+        const cap = [], under = q => along(pts, q) + h * (0.05 + 0.04 * r()); for (let k = 0; k <= n; k++) { const g = gully[k], a = rib[k][0][0], b = g[0][0], down = h * (0.2 + 0.34 * r()), at = v => { const f = clamp((v + 4) / Math.max(1, L.base + 40 - g[0][1]), 0, 1) * 6, m = Math.min(5, Math.floor(f)); return [lerp(g[m][0], g[m + 1][0], f - m), lerp(g[m][1], g[m + 1][1], f - m)]; }, tip = at(down), mid = at(down * 0.45), q = w * 0.026; cap.push([a, under(a)], [b - q * 1.5, under(b - q)], [mid[0] - q * 0.7, mid[1]], tip, [mid[0] + q * 0.5, mid[1]], [b + q, under(b + q)]); }
+        poly(c, L.lit, [[x - w * 1.05, L.base - h * 0.2], ...pts.slice(1, -1).map(q => [q[0], q[1] - 6]), [x + w * 1.05, L.base - h * 0.2], ...cap.reverse()]);
+        // The brightest edge, where the top catches the sky.
+        c.strokeStyle = mix(L.lit, '#ffffff', 0.18); c.lineWidth = 2.2; c.lineJoin = 'round'; c.beginPath(); pts.slice(2, -2).forEach(q => c.lineTo(q[0], q[1] + 1)); c.stroke(); c.restore(); }); }
   },
   forest(c, L, R, put) {
     c.fillStyle = L.col; c.beginPath(); c.moveTo(0, L.base + 90); for (let x = 0; x <= TILE; x += 20) c.lineTo(x, L.base + 5 * Math.sin(x / TILE * TAU * 3 + L.par * 9) + 4 * Math.sin(x / TILE * TAU * 7)); c.lineTo(TILE, L.base + 90); c.fill();

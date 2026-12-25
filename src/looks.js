@@ -16,21 +16,21 @@ export const LOOKS = {
     bloom: { x: 0.7, y: 0.63, r: 330, colour: '#ffe6a8' }, aurora: NONE, weather: { streaks: 0.5 },
   },
   /** Blue night: one enormous moon, soft old hills, and now and then a shooting star. */
-  moon: {
+  moon: { scarf: 'gold', rim: '#7f98d8',
     sky: ['#070d2a', '#14235a', '#33508f', '#7d93bf'], stars: 1, moon: { x: 0.63, y: 0.52, r: 78, colour: '#fff2dc' }, meteors: 0.3,
     land: [{ kind: 'domes', par: 0.8, base: 292, amp: 54, n: 6, col: '#3f5a9c', lit: '#8ea9dc', mist: '#7d93bf' }, { kind: 'domes', par: 2, base: 320, amp: 50, n: 7, col: '#2a4080', lit: '#6283c4', mist: '#3f5a9c' }],
     ridges: ['#3f5a9c', '#2a4080', '#1e3068'], snow: ['#eef3ff', '#a3b5e4', '#6379bb', '#3c5196', '#22336b'], ink: '#080f2c', pit: ['#1f2f6a', '#040818', '#4d64a8'], ice: ['#4aa8d8', '#b8f4ff'], fog: '#c9d2ee', streak: '#eaf0ff', mark: '#eaf3ff', light: '#fff0c8',
     bloom: { x: 0.63, y: 0.52, r: 260, colour: '#dfe8ff' }, aurora: NONE, weather: { streaks: 0.3, motes: 1 },
   },
   /** Northern lights over a black fjord. */
-  green: { meteors: 0.08,
+  green: { scarf: 'gold', rim: '#4f9a92', meteors: 0.08,
     sky: ['#020a0d', '#06191f', '#0e3338', '#1c5652'], stars: 1.1, seed: 0,
     land: [{ kind: 'fjord', par: 0.8, base: 286, amp: 96, n: 5, col: '#0f3438', lit: '#2f6f6c', mist: '#1f5a58' }, { kind: 'fjord', par: 1.9, base: 316, amp: 78, n: 6, col: '#08242a', lit: '#1d4f50', mist: '#0f3a3e' }],
     ridges: ['#174a49', '#0f3438', '#08242a'], snow: ['#dcf6ec', '#62aaa2', '#2f7476', '#17505a', '#0b333c'], pit: ['#0d3a3d', '#010707', '#2a6d6f'], ice: ['#3d8f96', '#8ff0f4'], fog: '#9cc9c0', mark: '#eafff4', light: '#d6ffe4',
     aurora: { base: 0.4, full: 1.05, fringe: '#ffc6e6', colours: [['#d4ffd8', '#3fdc98', '#a04fae'], ['#c4ffe4', '#30c0a4', '#6a58d0'], ['#ffd2ea', '#c060c0', '#4a4fd8']] }, weather: { streaks: 0.5 },
   },
   /** Bright, cold, windy day among sharp peaks, with snow smoking off the summits. */
-  day: {
+  day: { scarf: 'gold',
     sky: ['#0f4fae', '#2f82d6', '#7fc1f0', '#d2ecfa'], stars: 0, sun: { x: 0.24, y: 0.17, r: 150, colour: '#ffffff', strength: 0.75, disc: 15, discColour: '#ffffff' },
     clouds: { kind: 'lens', n: 5, y: [0.16, 0.42], colour: '#ffffff', under: '#b9dcf2', a: 0.85 },
     land: [{ kind: 'peaks', par: 0.7, base: 300, amp: 134, n: 7, col: '#6f9fd2', lit: '#eef8ff', mist: '#b9def4', plume: '#ffffff' }, { kind: 'peaks', par: 1.8, base: 326, amp: 92, n: 8, col: '#3f74b4', lit: '#dceefb', mist: '#86b8e0' }],
@@ -38,7 +38,7 @@ export const LOOKS = {
     bloom: { x: 0.24, y: 0.17, r: 300, colour: '#ffffff' }, aurora: NONE, weather: { streaks: 1.6, drift: 1.3 },
   },
   /** Sunset over broken ice, the sea smoking in the cold. */
-  dusk: { meteors: 0.06,
+  dusk: { rim: '#c06a72', meteors: 0.06,
     sky: ['#25123f', '#6b2560', '#cf4358', '#ff8646', '#ffcf78'], stars: 0.18, sun: { x: 0.56, y: 0.6, r: 230, colour: '#ffdf8c', strength: 0.9, disc: 46, discColour: '#fff0b8', cut: true },
     clouds: { kind: 'bands', n: 12, y: [0.1, 0.5], colour: '#ff9a62', under: '#8a2f62', a: 0.7 }, sea: { y: 0.662, top: '#ff9d58', bottom: '#4a1f50', glint: '#ffe6a0' },
     land: [{ kind: 'bergs', par: 0.8, base: 266, amp: 15, n: 9, col: '#7a2f5a', lit: '#ffb070', mist: '#ff9a58', low: true }, { kind: 'bergs', par: 2, base: 290, amp: 30, n: 6, col: '#4f2150', lit: '#e8745a', mist: '#8a3058' }],
@@ -60,9 +60,9 @@ export const LOOKS = {
     bloom: { x: 0.7, y: 0.6, r: 300, colour: '#ffd98a' }, aurora: NONE, weather: { streaks: 1.5, snow: 0.6, drift: 0.8 },
   },
   /** The whole sky alight, red and violet, over a volcano. */
-  solar: {
+  solar: { rim: '#a05a80',
     sky: ['#05020c', '#170822', '#3a1436', '#7a2f48'], stars: 1.1, seed: 31,
-    land: [{ kind: 'volcano', par: 0.6, base: 296, amp: 150, n: 1, col: '#34142f', lit: '#8a3a4c', mist: '#6a2a42', glow: '#ff7a3c' }, { kind: 'peaks', par: 1.8, base: 326, amp: 66, n: 9, col: '#1f0c24', lit: '#5a2640', mist: '#34142f' }],
+    land: [{ kind: 'volcano', par: 0.6, base: 296, amp: 150, n: 1, col: '#34142f', lit: '#8a3a4c', mist: '#6a2a42', glow: '#ff7a3c' }, { kind: 'peaks', par: 1.8, base: 326, amp: 66, n: 9, col: '#1f0c24', lit: '#5a2640', mist: '#34142f', hi: 0.06 }],
     ridges: ['#4b2049', '#34163b', '#1f0c24'], snow: ['#ffe4e6', '#c4849c', '#824a7c', '#4b2a5c', '#28143c'], ink: '#0a0310', pit: ['#34163f', '#060109', '#7a4478'], ice: ['#8a70c8', '#dcd0ff'], fog: '#e0b0c8', streak: '#ffe0dc', mark: '#fff0ea', light: '#ffd9c8',
     aurora: { base: 0.5, full: 1.12, height: 1.25, fringe: '#ffd0f0', colours: [['#ffd8c4', '#f0483c', '#a82470'], ['#d8ffd0', '#44d08c', '#c03a5a'], ['#ffc8e4', '#d83a98', '#5a3ae0'], ['#ffe4c0', '#ec7a48', '#b02a7a']] }, weather: { streaks: 0.5, motes: 0.4 },
   },

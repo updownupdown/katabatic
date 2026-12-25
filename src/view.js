@@ -11,6 +11,9 @@ export const CORAL = '#ff5a43', CREAM = '#ffe9cf', INK = '#04100f';
 const WIDE = 112;                 // metres across the screen on easy ground
 const LEVEL = 0.7, SKIER_AT = 0.25; // where the ground line and the skier sit, as shares of the screen
 
+/** The rider's own colour, for scarf and helmet: never the kite's, never the skis', and clear of the sky it is seen against. The skis stay coral, so one end of the body is always up and the other down. */
+const TEAL = '#1fe0d0', GOLDEN = '#ffd83d', ROSE = '#ff7fd0';
+export const scarfFor = (kite, look) => (look?.scarf === 'gold' ? (kite === 'albatross' ? ROSE : GOLDEN) : TEAL);
 export const WINGS = {
   ember: { top: '#ffb39a', main: '#ff5a43', dull: '#8a4a44', rib: '#6f231c' },
   tern: { top: '#ffffff', main: '#dfe9ea', dull: '#8b9c9c', rib: '#3c4f52' },
@@ -20,7 +23,7 @@ export const WINGS = {
 
 export function makeView(sim, look, opt = {}) {
   let { course } = sim, { land } = course; let base = opt.at ?? SKIER_AT, stand = base, drama = makeDrama(course, look), chasing = 0, big = null; let wide = opt.wide ?? WIDE; const level = opt.level ?? LEVEL;
-  const sky = makeSky(look), weather = makeWeather(look), wing = WINGS[opt.kite] || WINGS.ember;
+  const sky = makeSky(look), weather = makeWeather(look), wing = WINGS[opt.kite] || WINGS.ember, SCARF = scarfFor(opt.kite, look), scarfEdge = mix(SCARF, '#04100f', 0.72);
   const S = look.snow, streakCol = look.streak || CREAM, MARK = look.mark || CREAM, TEXT = look.hud || CREAM;
   // Colours of light: the northern lights where there are any, otherwise the sun's or the moon's.
   const GLOW = look.aurora.colours.length ? look.aurora.colours : [[look.light, look.bloom.colour, S[1]], [look.bloom.colour, look.light, S[1]]];
@@ -324,14 +327,21 @@ export function makeView(sim, look, opt = {}) {
     const u = !sim.ground && Math.abs(sim.turned) > 0.7 ? 1 : 0, rot = -sim.pitch + (tumble ? Math.sin(t * 20) * 0.45 * sim.down : 0);
     c.save(); c.translate(X, Y); if (u > 0) c.translate(0, -13 * s); c.rotate(rot); if (u > 0) c.translate(0, 13 * s); c.scale(s, s); c.lineCap = 'round'; c.lineJoin = 'round';
     const ink = look.ink || INK;
-    c.strokeStyle = CORAL; c.lineWidth = 3; c.beginPath(); c.moveTo(-17, -1.5); c.lineTo(15, -1.5); c.quadraticCurveTo(20, -2, 23, -6); c.stroke();
+    c.beginPath(); c.moveTo(-17, -1.5); c.lineTo(15, -1.5); c.quadraticCurveTo(20, -2, 23, -6); c.globalAlpha = 0.6; c.strokeStyle = ink; c.lineWidth = 5; c.stroke(); c.globalAlpha = 1; c.strokeStyle = CORAL; c.lineWidth = 3.2; c.stroke();
     const leg = 15.5 * (1 - 0.46 * squat), hip = [1 - Math.sin(lean) * leg - squat * 2, -3 - Math.cos(lean) * leg], bend = Math.sqrt(Math.max(1, 68 - leg * leg / 4)), knee = [(1 + hip[0]) / 2 + Math.cos(lean) * bend, (hip[1] - 3) / 2 - Math.sin(lean) * bend * 0.6];
     const back = lean * 0.75 - squat * 0.5 - fwd * 0.55, sh = [hip[0] - Math.sin(back) * 14, hip[1] - Math.cos(back) * 14], head = [sh[0] + 1.5 - Math.sin(back) * 4, sh[1] - 6.3];
-    c.strokeStyle = ink; c.lineWidth = 6; c.beginPath(); c.moveTo(1, -3); c.lineTo(knee[0], knee[1]); c.lineTo(hip[0], hip[1]); c.stroke(); c.lineWidth = 8.5; c.beginPath(); c.moveTo(hip[0], hip[1]); c.lineTo(sh[0], sh[1]); c.stroke();
+    const reach = th + rot, ha = [sh[0] + Math.cos(reach) * 12.5, sh[1] + 2 - Math.sin(reach) * 12.5];
+    const limbs = o => { c.lineWidth = 6 + o; c.beginPath(); c.moveTo(1, -3); c.lineTo(knee[0], knee[1]); c.lineTo(hip[0], hip[1]); c.stroke(); c.lineWidth = 8.5 + o; c.beginPath(); c.moveTo(hip[0], hip[1]); c.lineTo(sh[0], sh[1]); c.stroke(); c.lineWidth = 4 + o; c.beginPath(); c.moveTo(sh[0], sh[1] + 1); c.lineTo(ha[0], ha[1]); c.stroke(); };
+    // The scarf streams from the neck: two tails, wide at the knot and thin at the end, with a dark edge so it shows on any sky.
+    const wave = (f, o) => Math.sin(t * 17 - f * 5.5 + o) * f, fl = 10 + sim.vx * 0.72, nx = sh[0] - 0.5, ny = sh[1] - 1.5;
+    // It trails the way the air goes past, whichever way up the body is.
+    const sp = Math.max(1, Math.hypot(sim.vx, sim.vy)), ax = -sim.vx / sp, ay = sim.vy / sp, cr = Math.cos(rot), sr = Math.sin(rot), dx = ax * cr + ay * sr, dy = ay * cr - ax * sr;
+    const tail = (len, o, drop, w) => { c.beginPath(); for (let i = -6; i <= 6; i++) { const f = 1 - Math.abs(i) / 6, q = drop * f + wave(f, o) * 5 + Math.sign(i || 1) * w * (1 - f * 0.55); c.lineTo(nx + dx * f * len + dy * q, ny + dy * f * len - dx * q); } c.closePath(); };
+    c.lineWidth = 1.5; c.strokeStyle = scarfEdge; tail(fl * 0.72, 1.7, 5, 1.9); c.fillStyle = mix(SCARF, '#04100f', 0.28); c.stroke(); c.fill(); tail(fl, 0, -1, 2.3); c.fillStyle = SCARF; c.stroke(); c.fill();
+    if (look.rim) { c.strokeStyle = look.rim; limbs(2.4); } c.strokeStyle = ink; limbs(0);
     c.strokeStyle = S[0]; c.lineWidth = 1.3; c.beginPath(); c.moveTo(hip[0] - 4, hip[1]); c.lineTo(sh[0] - 4, sh[1]); c.stroke();
-    const reach = th + rot, ha = [sh[0] + Math.cos(reach) * 12.5, sh[1] + 2 - Math.sin(reach) * 12.5]; c.strokeStyle = ink; c.lineWidth = 4; c.beginPath(); c.moveTo(sh[0], sh[1] + 1); c.lineTo(ha[0], ha[1]); c.stroke();
-    c.fillStyle = CORAL; c.beginPath(); c.arc(head[0], head[1], 4.6, 0, TAU); c.fill(); c.fillStyle = CREAM; c.fillRect(head[0] + 1.6, head[1] - 1.8, 3.4, 3);
-    const fl = 8 + sim.vx * 0.7; c.strokeStyle = CORAL; c.lineWidth = 2.6; c.beginPath(); c.moveTo(sh[0] - 1, sh[1] - 1); c.quadraticCurveTo(sh[0] - fl * 0.5, sh[1] - 2 + Math.sin(t * 19) * 3, sh[0] - fl, sh[1] + 1 + Math.sin(t * 19 + 1.4) * 4); c.stroke();
+    c.fillStyle = scarfEdge; c.beginPath(); c.arc(head[0], head[1], 5.9, 0, TAU); c.fill(); c.fillStyle = SCARF; c.beginPath(); c.arc(head[0], head[1], 5.1, 0, TAU); c.fill(); c.fillStyle = ink; c.beginPath(); c.roundRect(head[0] + 0.6, head[1] - 2, 5, 3.4, 1.4); c.fill();
+    c.strokeStyle = SCARF; c.lineWidth = 3.4; c.beginPath(); c.moveTo(sh[0] - 2.6, sh[1] - 1.4); c.lineTo(sh[0] + 3, sh[1] - 0.6); c.stroke();
     c.restore();
     const off = u > 0 ? -13 * s : 0, cb = Math.cos(rot), sb = Math.sin(rot), hx = ha[0] * s, hy = ha[1] * s - off;
     return { hand: [X + hx * cb - hy * sb, Y + off + hx * sb + hy * cb], s, X, Y };

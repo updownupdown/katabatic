@@ -5,7 +5,7 @@
 // corners of 16. Coral is the one thing to press next, gold is what you have won.
 // Nothing you can press is smaller than 46 units on a screen 400 units high.
 import { clamp, lerp, ease, hash, mix, alpha, TAU } from './util.js';
-import { CORAL, CREAM, WINGS } from './view.js';
+import { CORAL, CREAM, WINGS, scarfFor } from './view.js';
 import { makeSky } from './sky.js';
 import { KITE_LIST, NIGHT_NEEDS, OPEN_ALL } from './save.js';
 import { LEVELS } from './levels.js';
@@ -55,6 +55,8 @@ export function makeUI() {
   function medal(c, x, y, r, icon, on) { c.fillStyle = on ? GOLD : alpha(CREAM, 0.1); c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); if (!on) { c.strokeStyle = alpha(CREAM, 0.35); c.lineWidth = 1.3; c.stroke(); } drawIcon(c, icon, x, y, r * 1.25, on ? '#3a2408' : alpha(CREAM, 0.55), 2.3); }
   const toggle = (c, r, y, on) => { box(c, r - 46, y - 13, 46, 26, 13, on ? CORAL : alpha(CREAM, 0.22)); c.fillStyle = CREAM; c.beginPath(); c.arc(on ? r - 13 : r - 33, y, 9.5, 0, TAU); c.fill(); };
   const canopy = (c, r, top, main) => { for (const [o, q, col] of [[0.95, -0.02, main], [0.95, 0.52, top]]) { c.fillStyle = col; c.beginPath(); c.moveTo(-r, r * 0.4); c.bezierCurveTo(-r * 0.95, -r * o, r * 0.95, -r * o, r, r * 0.4); c.bezierCurveTo(r * 0.72, -r * q, -r * 0.72, -r * q, -r, r * 0.4); c.fill(); } };
+  /** The rider hanging from a kite, small: scarf and helmet in their own colour. */
+  const hanger = (c, x, y, own, t) => { c.save(); c.translate(x, y); c.rotate(0.25); c.lineCap = c.lineJoin = 'round'; c.strokeStyle = own; c.lineWidth = 2.6; c.beginPath(); c.moveTo(-1, 7); c.quadraticCurveTo(-9, 4 + 2 * Math.sin(t * 5), -19, 7 + 2 * Math.sin(t * 5 + 1.5)); c.stroke(); c.strokeStyle = ink; c.lineWidth = 6.5; c.beginPath(); c.moveTo(-0.5, 9); c.lineTo(-2, 17); c.stroke(); c.lineWidth = 4.4; c.beginPath(); c.moveTo(-2, 18); c.lineTo(3, 23); c.lineTo(0, 29); c.stroke(); c.lineWidth = 3; c.beginPath(); c.moveTo(0, 9); c.lineTo(0, 0); c.stroke(); c.fillStyle = own; c.beginPath(); c.arc(0, 3.4, 4, 0, TAU); c.fill(); c.strokeStyle = CORAL; c.lineWidth = 2.4; c.beginPath(); c.moveTo(-12, 31); c.lineTo(11, 31); c.lineTo(15, 28.5); c.stroke(); c.restore(); };
   /** One to four small peaks: how hard a crossing is. */
   const peaks = (c, x, y, n) => { for (let i = 0; i < 4; i++) { c.fillStyle = i < n ? CREAM : alpha(CREAM, 0.3); c.beginPath(); c.moveTo(x + i * 13, y); c.lineTo(x + 5.5 + i * 13, y - 10); c.lineTo(x + 11 + i * 13, y); c.fill(); } };
 
@@ -85,7 +87,7 @@ export function makeUI() {
     [0, 8, 26, 50].forEach((d, b) => { c.fillStyle = S[b]; c.beginPath(); c.moveTo(0, H); for (let x = 0; x <= W + 6; x += 6) c.lineTo(x, y(x, b) + d); c.lineTo(W + 6, H); c.fill(); });
     const X = W * 0.3, Y = y(X, 0); c.strokeStyle = CREAM; c.lineWidth = 0.9; c.beginPath(); c.moveTo(X + 48, Y - 78); c.lineTo(X + 4, Y - 15); c.lineTo(X + 74, Y - 46); c.stroke();
     c.fillStyle = CORAL; c.beginPath(); c.moveTo(X + 46, Y - 80); c.bezierCurveTo(X + 72, Y - 88, X + 88, Y - 66, X + 75, Y - 44); c.bezierCurveTo(X + 74, Y - 62, X + 64, Y - 74, X + 46, Y - 80); c.fill();
-    c.strokeStyle = def.look.ink || '#04100f'; c.lineCap = 'round'; c.lineWidth = 5; c.beginPath(); c.moveTo(X, Y - 2); c.lineTo(X + 2, Y - 8); c.lineTo(X - 4, Y - 13); c.lineTo(X - 7, Y - 20); c.stroke(); c.fillStyle = CORAL; c.beginPath(); c.arc(X - 5, Y - 27, 4, 0, TAU); c.fill(); c.strokeStyle = CORAL; c.lineWidth = 2.4; c.beginPath(); c.moveTo(X - 13, Y - 1); c.lineTo(X + 12, Y - 1); c.stroke();
+    c.strokeStyle = def.look.ink || '#04100f'; c.lineCap = 'round'; c.lineWidth = 5; c.beginPath(); c.moveTo(X, Y - 2); c.lineTo(X + 2, Y - 8); c.lineTo(X - 4, Y - 13); c.lineTo(X - 7, Y - 20); c.stroke(); const own = scarfFor('ember', def.look); c.strokeStyle = own; c.lineWidth = 2.8; c.beginPath(); c.moveTo(X - 6, Y - 22); c.quadraticCurveTo(X - 14, Y - 25, X - 24, Y - 21); c.stroke(); c.fillStyle = own; c.beginPath(); c.arc(X - 5, Y - 27, 4.2, 0, TAU); c.fill(); c.strokeStyle = CORAL; c.lineWidth = 2.4; c.beginPath(); c.moveTo(X - 13, Y - 1); c.lineTo(X + 12, Y - 1); c.stroke();
     c.restore(); return cv;
   }
 
@@ -164,7 +166,7 @@ export function makeUI() {
         const x = x0 + i * (w + gap) - at, id = 'kite:' + k.id, free = OPEN_ALL || st.flags >= k.need, on = st.kite === k.id, col = WINGS[k.id], q = KITES[k.id];
         sink(c, id, x, y, w, h, down => {
           box(c, x, y, w, h, PAD, down ? mix(tone, CREAM, 0.2) : alpha(tone, 0.9)); if (on) { ring(c, x, y, w, h, PAD, CORAL, 3); c.fillStyle = CORAL; c.beginPath(); c.arc(x + w - 22, y + 22, 12, 0, TAU); c.fill(); drawIcon(c, 'check', x + w - 22, y + 22, 17, ONCORAL, 3); }
-          const r = [48, 39, 60, 51][i] * Math.min(1, w / 176); c.save(); c.globalAlpha = free ? 1 : 0.35; c.translate(x + w / 2, y + 88); c.rotate(-0.25 + 0.05 * Math.sin((st.now || 0) * 1.4 + i)); c.strokeStyle = CREAM; c.lineWidth = 0.8; c.beginPath(); c.moveTo(-r, r * 0.4); c.lineTo(0, 74); c.lineTo(r, r * 0.4); c.stroke(); canopy(c, r, col.top, col.main); c.restore();
+          const r = [48, 39, 60, 51][i] * Math.min(1, w / 176); c.save(); c.globalAlpha = free ? 1 : 0.35; c.translate(x + w / 2, y + 82); c.rotate(-0.25 + 0.05 * Math.sin((st.now || 0) * 1.4 + i)); c.strokeStyle = CREAM; c.lineWidth = 0.8; c.beginPath(); c.moveTo(-r, r * 0.4); c.lineTo(0, 66); c.lineTo(r, r * 0.4); c.stroke(); canopy(c, r, col.top, col.main); hanger(c, 0, 66, scarfFor(k.id), (st.now || 0) + i); c.restore();
           text(c, k.name, x + 14, y + 203, HEAD); para(c, free ? k.text : `Win ${k.need} medals`, x + 14, y + 224, BODY, w - 24, 18, SOFT);
           if (free) [['speed', (q.pull - 0.84) / 0.33], ['float', (q.lift - 0.92) / 0.38], ['turn', (q.quick - 5) / 16]].forEach(([s, v], j) => { const Y = y + h - 86 + j * 29, bx = x + 86, bw = w - 100; drawIcon(c, s, x + 24, Y, 18, SOFT, 2.1); text(c, ['Speed', 'Float', 'Turn'][j], x + 40, Y + 5, TINY, SOFT); box(c, bx, Y - 3, bw, 6, 3, alpha(CREAM, 0.2)); box(c, bx, Y - 3, bw * clamp(v, 0.12, 1), 6, 3, col.main); });
         }); if (free) hit(id, x, y, w, h);
