@@ -97,7 +97,7 @@ export function makeScenery(look) {
   let H = 400, W = 888, strips = [];
   return {
     resize(w, h, scale) {
-      W = w; H = h; const k = Math.min(scale, 1.5), u = h / 400;
+      W = w; H = h; const k = Math.min(scale, 1.8), u = h / 400;
       strips = look.land.map((L, i) => {
         const top = Math.max(0, L.base - L.amp * (L.kind === 'volcano' ? 1.75 : 1.3) - 24), deep = 400 - top + 46, cv = canvas(TILE * u * k, deep * u * k), c = cv.getContext('2d'); c.scale(u * k, u * k); c.translate(0, -top);
         PAINT[L.kind](c, L, rng(i * 71 + (look.seed || 3) + L.amp), (x, r, fn) => { for (const o of [-TILE, 0, TILE]) if (x + o + r > 0 && x + o - r < TILE) fn(x + o); });

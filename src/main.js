@@ -13,7 +13,7 @@ import { MOVES, snowFor, showMove, makePractice } from './moves.js';
 import { makeRecorder, keepGhost, loadGhost } from './ghost.js';
 import { save, NIGHT_NEEDS, OPEN_ALL } from './save.js';
 
-export const VERSION = '0.14.0';
+export const VERSION = '0.15.0';
 const HELP = [0, 2.2, 5], STEP = 1 / 120;
 const FLOW_GOAL = 0.5;
 const FRESH = ['moves', 'ride', 'result'];   // screens whose landscape isn't the menu's
@@ -199,7 +199,7 @@ function tick(el) {
     if (auto) pilot ||= makeBot(sim, { lag: 0.05, wob: 0.03, time: 0.02, miss: 0, blur: 1, flip: 1 }, 3);
     const c = auto ? pilot(el) : input.read(el); coach?.update(el, c); dt = el * (coach ? coach.slow : 1) * (resume < 1 ? 0.25 + 0.75 * resume * resume : 1) * (1 - 0.55 * hush); hush = Math.max(0, hush - el * 2.6);
     advance(dt, sim.done ? { kite: 1.1, hold: false, lean: 0 } : c);
-    if (sim.done && (over += el) > (sim.won ? 1.5 : 1)) finish();
+    if (sim.done && (over += el) > (sim.won ? 2 : 1)) finish();
   } else if (moving) {
     if (result && screen === 'result') advance(dt, { kite: 1.1, hold: false, lean: 0 });
     else { advance(dt, null); if (screen === 'moves') { if (bot.over()) show(move, true); } else if (sim.done) attract(); }

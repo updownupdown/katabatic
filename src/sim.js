@@ -16,6 +16,7 @@ const SAIL = 0.0177;             // pull per (m/s)^2 of wind in the kite, for ea
 const BODY = 0.0038, SNOW = 0.06; // air drag on you, and how much of your weight the snow holds back
 const LOOSE = 0.55;              // with no edges in the snow there is less to pull against
 
+export const HOME = 56;          // metres past the finish where the ride comes to rest
 export const DRAFT = 26;        // how hard the rising air lifts, m/s^2
 // pull: how hard low, lift: how hard high, quick: how fast it swings, drag: what floating costs,
 // surge: how much a swing adds, loop: how hard a loop pulls, rest: seconds before the next loop.
@@ -140,7 +141,9 @@ export function makeSim(course, opt = {}) {
     if (slick) { mu *= 0.15; k *= 0.95; }
     if (s.down > 0) mu += 8;
     s.load = hold ? Math.min(1 + 0.5 * back, s.load + dt * (2 + 2.2 * back * (0.4 + 0.6 * up))) : s.load;
-    v += (pull * ca + (Math.min(lift, G * 0.9) - G) * sa - drag - mu - k * v * Math.abs(v)) * dt; if (s.done) v -= 9 * dt;
+    v += (pull * ca + (Math.min(lift, G * 0.9) - G) * sa - drag - mu - k * v * Math.abs(v)) * dt; if (s.done && !s.won) v -= 9 * dt;
+    // Home: glide in and come to rest in front of the hut.
+    if (s.won) { const far = Math.max(0, course.len + HOME - s.x), cap = Math.sqrt(26 * far); v = clamp(v, Math.min(7, cap), cap); }
     v = Math.max(v, s.done ? 0 : pit ? 9 : 4); if (!pit) ledge = null;
     const vx = v * ca; let vy = v * sa; const nx = s.x + vx * dt; let h, m2;
     if (D && nx >= D.x1) { s.deck = null; launch(nx, D.top(D.x1), vx, vy, true); return; }
