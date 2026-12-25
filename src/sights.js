@@ -1,5 +1,5 @@
 // One thing to look at in the distance on each crossing, passed slowly in the quiet stretches.
-import { alpha, clamp, lerp, TAU } from './util.js';
+import { alpha, clamp, lerp, mix, TAU } from './util.js';
 
 const line = (c, pts) => { c.beginPath(); for (const p of pts) c.lineTo(p[0], p[1]); };
 const glow = (c, x, y, r, col, a) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, alpha(col, a)); g.addColorStop(1, alpha(col, 0)); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); };
@@ -48,6 +48,6 @@ export function drawSights(c, v, course, look, dt) {
     const at = v.py(course.even(v.wx(clamp(X, 0, v.W)))) - 7; v.sightY = v.sightY == null ? at : lerp(v.sightY, at, 1 - Math.exp(-dt * 1.4));
     const Y = v.sightY;
     if (s !== 'whale') { c.fillStyle = look.ridges[1]; c.beginPath(); c.moveTo(X - 420, Y + 210); c.bezierCurveTo(X - 230, Y + 60, X - 150, Y - 5, X, Y - 5); c.bezierCurveTo(X + 150, Y - 5, X + 230, Y + 60, X + 420, Y + 210); c.fill(); }
-    c.save(); c.translate(X, Y - 2); c.scale(0.92, 0.92); SIGHTS[s](c, v.t, look.ridges[2], look.snow[0]); c.restore();
+    c.save(); c.translate(X, Y - 2); c.scale(0.92, 0.92); SIGHTS[s](c, v.t, s === 'domes' ? mix(look.ridges[2], look.ridges[0], 0.55) : look.ridges[2], look.snow[0]); c.restore();
   }
 }

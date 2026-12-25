@@ -4,7 +4,7 @@
 // panels take their colour from the sky behind. Four sizes of type (26, 19, 15, 13), steps of 8,
 // corners of 16. Coral is the one thing to press next, gold is what you have won.
 // Nothing you can press is smaller than 46 units on a screen 400 units high.
-import { clamp, lerp, ease, hash, mix, alpha, TAU } from './util.js';
+import { clamp, lerp, ease, smooth, hash, mix, alpha, TAU } from './util.js';
 import { CORAL, CREAM, WINGS, drawRider } from './figure.js';
 import { KITE_LIST, NIGHT_NEEDS, OPEN_ALL } from './save.js';
 import { LEVELS } from './levels.js';
@@ -229,30 +229,26 @@ export function makeUI() {
       text(c, String(Math.round(Math.hypot(sim.vx, sim.vy) * 3.6)), x - 48, y + 7, HEAD, T, 'right'); text(c, 'km/h', x - 44, y + 7, TINY, alpha(T, 0.7));
       if (sim.streak) for (let i = 0; i < 6; i++) { const X = x - 66 + i * 9, on = i < sim.streak; c.globalAlpha = (on ? 0.95 : 0.25) * st.show; c.strokeStyle = on ? CORAL : T; c.lineWidth = 2.6; c.lineCap = 'round'; c.beginPath(); c.moveTo(X, y + 20); c.lineTo(X + 3, y + 14); c.stroke(); }
       if (heart.sim !== sim) { Object.assign(heart, { sim, n: sim.ropes, t: 0, d: 0 }); note = null; } if (sim.ropes !== heart.n) { heart.d = sim.ropes - heart.n; heart.n = sim.ropes; heart.t = 1; } heart.t = Math.max(0, heart.t - (st.dt || 0) * 1.1);
-      if (!def.practice) for (let i = 0; i < 3; i++) {
-        const on = i < sim.ropes, X = x + w + 36 + i * 19, u = heart.t, mine = heart.d > 0 ? i === sim.ropes - 1 : i === sim.ropes; c.globalAlpha = (on ? 1 : 0.5) * st.show; drawIcon(c, 'heart', X, y, on && mine && heart.d > 0 ? 16 + 14 * u * Math.abs(Math.sin(u * 9)) : 16, on ? CORAL : T, 2, on);
-        if (u && mine && heart.d < 0) { c.globalAlpha = u * st.show; drawIcon(c, 'heart', X, y + 46 * (1 - u) ** 2, 16 + 9 * (1 - u), CORAL, 2, true); }
+      if (!def.practice) {
+        // u runs from 0 as a heart comes or goes. A lost one jolts, swells and splits where it stood; a new one just settles into its place.
+        const u = heart.t ? 1 - heart.t : 1, gone = heart.d < 0 && u < 1, back = heart.d > 0 && u < 1, at = i => x + w + 36 + i * 19, jolt = gone && u < 0.22 ? Math.sin(u * 150) * 2.2 : 0;
+        if (gone) { const q = c.createRadialGradient(at(1), y, 4, at(1), y, 54); q.addColorStop(0, alpha('#ff2d22', 0.55)); q.addColorStop(1, alpha('#ff2d22', 0)); c.globalAlpha = (1 - u) * st.show; c.fillStyle = q; c.fillRect(at(1) - 54, y - 54, 108, 108); }
+        for (let i = 0; i < 3; i++) { const on = i < sim.ropes, mine = back && i === sim.ropes - 1; c.globalAlpha = (on ? (mine ? clamp(u * 4, 0, 1) : 1) : 0.5) * st.show; drawIcon(c, 'heart', at(i) + jolt, y, on ? 16 * (mine ? 1 + 0.4 * Math.sin(Math.PI * Math.min(1, u * 1.6)) : 1) : 16, on ? CORAL : T, 2, on); }
+        if (gone) { const X = at(sim.ropes) + jolt + 4 * smooth(0, 0.14, u), grow = 16 * (1 + 0.7 * smooth(0, 0.14, u)), f = clamp((u - 0.24) / 0.76, 0, 1); c.globalAlpha = (1 - f * f) * st.show; for (const s of [-1, 1]) { c.save(); c.translate(X + s * 9 * f, y + 30 * f * f); c.rotate(s * 0.7 * f); c.beginPath(); c.moveTo(0, -20); c.lineTo(2.4, -5); c.lineTo(-2.4, 0); c.lineTo(2.4, 5); c.lineTo(0, 20); c.lineTo(s * 22, 20); c.lineTo(s * 22, -20); c.clip(); drawIcon(c, 'heart', 0, 0, grow, u < 0.14 ? '#ffffff' : CORAL, 2, true); c.restore(); } }
+        // Past a shelter: its tent stands beside the hearts for a moment. You can start again from there.
+        if (note?.kind === 'shelter') { c.globalAlpha = 0.95 * clamp(note.t * 4, 0, 1) * clamp((2.4 - note.t) * 2, 0, 1) * st.show; drawIcon(c, 'tent', at(3) + 6, y - 1, 18, '#ffb45e', 2.2); }
       }
       c.globalAlpha = 0.9 * st.show; c.fillStyle = def.look.light; c.beginPath(); c.arc(x + w + 34, y + 20, 3.6, 0, TAU); c.fill(); text(c, String(sim.lights), x + w + 44, y + 25, TINY, T);
       c.globalAlpha = 0.8 * st.show; c.fillStyle = T; c.beginPath(); c.roundRect(W - inset - 18, y - 9, 5, 18, 1.5); c.roundRect(W - inset - 8, y - 9, 5, 18, 1.5); c.fill(); c.globalAlpha = 1; hits.push({ id: 'pause', x: W - inset - 48, y: 0, w: 66 + inset, h: 62 });
     },
 
-    /** Something the rider should not miss: a shelter passed, or a heart gone. */
-    tell(kind, v, def) { if (def.practice) return; note = { kind, v, t: 0, def }; },
-    notice(c, W, H, dt, busy) {
-      const n = note; if (!n) return; n.t += dt; if (n.t > (n.kind === 'heart' ? 2 : 3)) { note = null; return; }
-      if (n.kind === 'shelter') {
-        // Every shelter is a place to start again from; on the gentler crossings it also gives a heart back.
-        const a = clamp(n.t * 5, 0, 1) * clamp((3 - n.t) * 3, 0, 1), s = n.v ? 'Shelter: one heart back' : 'Shelter reached', d = n.def.endless ? (n.v ? 'Rest here did you good' : 'Your hearts are full') : 'Out of hearts later? Ride on from here', y = (busy ? 132 : 56) - 8 * (1 - ease(9, n.t));
-        c.font = HEAD; const w = Math.max(c.measureText(s).width, (c.font = BODY, c.measureText(d).width)) + 76; c.save(); c.globalAlpha = a; box(c, W / 2 - w / 2, y, w, 56, 18, alpha(ink, 0.74)); const X = W / 2 - w / 2; drawIcon(c, 'tent', X + 31, y + 27, 31, '#ffb45e', 2.2);
-        if (n.v) { const q = 1 + 0.35 * Math.max(0, Math.sin(n.t * 7)) * Math.exp(-n.t * 1.5); drawIcon(c, 'heart', X + 45, y + 40, 17 * q, CORAL, 2, true); } text(c, s, X + 60, y + 25, HEAD); text(c, d, X + 60, y + 44, BODY, SOFT); c.restore(); return;
-      }
-      // A heart lost: red closes in from the sides, and the heart breaks in the middle of the screen.
-      const u = n.t, left = Math.max(0, n.v), a = clamp(u * 8, 0, 1) * clamp((2 - u) * 2.5, 0, 1); if (!red || red.W !== W) { red = c.createRadialGradient(W / 2, H / 2, H * 0.42, W / 2, H / 2, W * 0.6); red.addColorStop(0, alpha('#e0201c', 0)); red.addColorStop(1, alpha('#e0201c', 0.8)); red.W = W; }
-      c.save(); c.globalAlpha = a * Math.exp(-Math.max(0, u - 0.35) * 1.9); c.fillStyle = red; c.fillRect(0, 0, W, H); c.globalAlpha = a; const y = 98, gap = 50; box(c, W / 2 - 98, y - 36, 196, 104, 24, alpha(ink, 0.74));
-      for (let i = 0; i < 3; i++) { const X = W / 2 + (i - 1) * gap; if (i < left) drawIcon(c, 'heart', X, y, 38, CORAL, 1.6, true); else { drawIcon(c, 'heart', X, y, 38, alpha(CREAM, 0.4), 1.6);
-        if (i === left) { const f = clamp((u - 0.28) / 1.1, 0, 1), jolt = u < 0.28 ? Math.sin(u * 90) * 2.5 : 0; c.globalAlpha = a * (1 - f * f); for (const s of [-1, 1]) { c.save(); c.translate(X + jolt + s * 15 * f, y + 62 * f * f); c.rotate(s * 0.6 * f); c.beginPath(); c.moveTo(0, -26); c.lineTo(4, -9); c.lineTo(-4, 0); c.lineTo(4, 9); c.lineTo(0, 26); c.lineTo(s * 30, 26); c.lineTo(s * 30, -26); c.clip(); drawIcon(c, 'heart', 0, 0, 38 * (u < 0.28 ? 1.18 : 1), CORAL, 1.6, true); c.restore(); } c.globalAlpha = a; } } }
-      text(c, left ? (left === 1 ? 'Last heart' : `${left} hearts left`) : 'No hearts left', W / 2, y + 54, HEAD, CREAM, 'center'); c.restore();
+    /** A shelter passed, or a heart gone. What changed shows in the row of hearts itself, never in the middle of the ride. */
+    tell(kind, v, def) { if (!def.practice) note = { kind, v, t: 0 }; },
+    /** A heart lost: red closes in from the sides for a moment. */
+    notice(c, W, H, dt) {
+      const n = note; if (!n) return; n.t += dt; if (n.t > 2.4) { note = null; return; } if (n.kind !== 'heart') return; const u = n.t;
+      if (!red || red.W !== W) { red = c.createRadialGradient(W / 2, H / 2, H * 0.42, W / 2, H / 2, W * 0.6); red.addColorStop(0, alpha('#e0201c', 0)); red.addColorStop(1, alpha('#e0201c', 0.8)); red.W = W; }
+      c.globalAlpha = clamp(u * 8, 0, 1) * clamp((2 - u) * 2.5, 0, 1) * Math.exp(-Math.max(0, u - 0.35) * 1.9); c.fillStyle = red; c.fillRect(0, 0, W, H); c.globalAlpha = 1;
     },
 
     /** The first seconds of a crossing: where you are, and which medals are still to be won. */

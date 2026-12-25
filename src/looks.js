@@ -55,7 +55,7 @@ export const LOOKS = {
   /** A storm over an icefall, with one yellow slot of light left under the cloud. */
   storm: {
     sky: ['#1e252d', '#3c4549', '#77766a', '#c9ac70', '#f0d694'], stars: 0, clouds: { kind: 'slabs', n: 12, y: [0, 0.4], colour: '#59615f', under: '#20272d', a: 0.8 },
-    land: [{ kind: 'seracs', par: 0.9, base: 294, amp: 92, n: 26, col: '#6c7470', lit: '#d3c496', mist: '#a89f7c' }, { kind: 'seracs', par: 2.1, base: 324, amp: 92, n: 20, col: '#3d494d', lit: '#a39c80', mist: '#6c7470' }],
+    land: [{ kind: 'seracs', par: 0.9, base: 294, amp: 92, n: 26, col: '#6c7470', lit: '#d3c496', mist: '#a89f7c' }, { kind: 'seracs', par: 2.1, base: 324, amp: 92, n: 20, col: '#586361', lit: '#9b967d', mist: '#7c8278' }],
     ridges: ['#6c7470', '#3d494d', '#2a353a'], snow: ['#f6f0de', '#bdbba8', '#838c8a', '#535f63', '#2f3b41'], ink: '#0e1418', pit: ['#3a464b', '#0a0f13', '#7d857f'], ice: ['#4d9aa6', '#b4f0f0'], fog: '#d8d0b4', storm: ['#4a5558', '#7e8783', '#bcbfb2'], streak: '#fff7e0', mark: '#fff4d2', light: '#ffe08a',
     bloom: { x: 0.7, y: 0.6, r: 300, colour: '#ffd98a' }, aurora: NONE, weather: { streaks: 1.5, snow: 0.6, drift: 0.8 },
   },

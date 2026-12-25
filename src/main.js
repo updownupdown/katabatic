@@ -14,7 +14,7 @@ import { MOVES, snowFor, showMove, makePractice } from './moves.js';
 import { makeRecorder, keepGhost, loadGhost } from './ghost.js';
 import { save, NIGHT_NEEDS, OPEN_ALL } from './save.js';
 
-export const VERSION = '0.19.0';
+export const VERSION = '0.20.0';
 const HELP = [0, 2.2, 5], STEP = 1 / 120;
 const FLOW_GOAL = 0.5;
 const FRESH = ['moves', 'ride', 'result'];   // screens whose landscape isn't the menu's
@@ -225,7 +225,7 @@ function tick(el) {
     ui.begin(inset, view.look);
     if (wait > 0) { ui.hud(cx, W, H, sim, { show: 1, ghost: view.ghostAt(sim.t), dt: el }); ui.ready(cx, W, H, input, save.d.set.swap); }
     else { ui.touches(cx, input, view.look.hud); if (coach && !def.practice && !save.d.learned.jump) ui.zones(cx, W, H, input, sim.t, save.d.set.swap, coach, view.look.hud); if (!sim.done) { ui.hud(cx, W, H, sim, { show: clamp(sim.t * 0.7, 0, 1), ghost: view.ghostAt(sim.t), split, dt: el }); if (coach) ui.coach(cx, W, H, coach, sim.t + now2(), save.d.set.swap); if (!from0 && !def.practice && !coach?.text && sim.t < 4) ui.intro(cx, W, H, def, sim.t, save.d.best[def.id]?.flags || []); } }
-    if (wait <= 0) ui.notice(cx, W, H, el, !!coach?.text);
+    if (wait <= 0) ui.notice(cx, W, H, el);
     if (dim > 0) blink(cx, el);
   }
 }
