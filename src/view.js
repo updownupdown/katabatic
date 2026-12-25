@@ -128,7 +128,7 @@ export function makeView(sim, look, opt = {}) {
   const lens = mix(S[3], S[4], 0.45), crack = mix(S[4], look.ink || INK, 0.4), shape = mix(S[3], S[4], 0.62), tracks = [];
   function inside(c) {
     const { k, px, py, x0, x1, t } = v, solid = (q, w) => q > 6 && !course.gapAt(q - w) && !course.gapAt(q + w) && !course.gapAt(q), cells = [];
-    for (let i = Math.floor(x0 / 17); i * 17 < x1 + 8; i++) { const q = i * 17 + 9 * hash(i * 3 + 1); if (solid(q, 7)) cells.push([i, q]); }
+    for (let i = Math.floor((x0 - 16) / 17) - 1; i * 17 < x1 + 16; i++) { const q = i * 17 + 9 * hash(i * 3 + 1); if (solid(q, 7)) cells.push([i, q]); }
     c.fillStyle = lens; c.beginPath(); for (const [i, q] of cells) if (hash(i * 5) > 0.35) { const w = 3 + 4 * hash(i * 7), d = 11.6 + 7 * hash(i * 9), h = 0.35 + 0.6 * hash(i * 11), Y = o => py(land(q + o) * 0.55 + course.even(q + o) * 0.45 - d); c.moveTo(px(q - w), Y(-w)); c.quadraticCurveTo(px(q - w * 0.2), Y(0) - h * 2 * k, px(q + w), Y(w)); c.quadraticCurveTo(px(q + w * 0.2), Y(0) + h * k, px(q - w), Y(-w)); } c.fill();
     if (look.vein) {
       // Under the volcano: each crack is wide and bright below, and closes to nothing on the way up.
@@ -452,9 +452,9 @@ export function makeView(sim, look, opt = {}) {
     draw(c, dt) {
       step(dt); camera(dt);
       const j = shake * shake * 7; v.camX += Math.sin(v.t * 57) * j / v.k; v.camY += Math.cos(v.t * 43) * j / v.k;
-      let low = 0; for (let i = 0; i <= 12; i++) { const x = lerp(v.x0, v.x1, i / 12), g = course.gapAt(x); low = Math.max(low, v.py(g ? Math.min(g.top, g.y) : land(x))); } const seen = drama.lost(sim) > v.x0 ? v.H : low + 40; sky.draw(c, dt, v.t, v.camX, sim.flow, opt.saver, seen);
+      let low = 0; for (let i = 0; i <= 12; i++) { const x = lerp(v.x0, v.x1, i / 12), g = course.gapAt(x); low = Math.max(low, v.py(g ? Math.min(g.top, g.y) : land(x))); } const seen = drama.lost(sim) > v.x0 ? v.H : low + 40; const ice = drama.sealed(v); if (!ice) sky.draw(c, dt, v.t, v.camX, sim.flow, opt.saver, seen);
       const lift = clamp((v.camY + course.def.fall * v.camX) * 1.4, -24, 40);
-      sky.ridges(c, v.camX, lift, () => drawSights(c, v, course, look, dt), seen);
+      if (!ice) sky.ridges(c, v.camX, lift, () => drawSights(c, v, course, look, dt), seen);
       weather.fog(c, v, 0); weather.streaks(c, v, dt, sim);
       drama.behind(c, v); decks(c, true);
       const cut = drama.lost(sim), broken = cut > v.x0; if (broken) { c.save(); c.beginPath(); c.rect(v.px(cut) - 1, -10, v.W + 20, v.H + 20); c.clip(); }
