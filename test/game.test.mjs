@@ -74,3 +74,9 @@ test('a shelter says what it gives, truthfully, and every lost heart is announce
   for (const i of [1, 5]) { const def = LEVELS[i], c = strewLights(buildCourse(def)), s = makeSim(c), a = c.rests.find(r => r[0] > 150)[0]; s.ropes = 1; s.x = a + 15; s.y = c.land(s.x); let said = null; for (let k = 0; k < 120; k++) { s.step(DT, { kite: 0.3, hold: false, lean: 0, loop: 0 }); said ??= s.events.filter(e => e.type === 'shelter')[0]?.v ?? null; s.events.length = 0; } assert.equal(said, def.bare ? 0 : 1, def.id); assert.equal(s.ropes, def.bare ? 1 : 2); }
   const c = strewLights(buildCourse(LEVELS[3])), s = makeSim(c), b = makeBot(s, { lag: 0.33, wob: 0.19, time: 0.115, miss: 0.3, blur: 14 }, 5); let told = 0, lost = 0; while (!s.done && s.t < 300) { const n = s.ropes; s.step(DT, b(DT)); if (s.ropes < n) lost++; told += s.events.filter(e => e.type === 'heart').length; s.events.length = 0; } assert.ok(lost > 0 && told === lost, `${told} of ${lost}`);
 });
+
+test('the line on every card is the course you ride', async () => {
+  const { readFileSync } = await import('node:fs'), { file, routeOf } = await import('../tools/routes.mjs'), { ROUTES } = await import('../src/routes.js');
+  assert.equal(readFileSync(new URL('../src/routes.js', import.meta.url), 'utf8'), file(), 'run node tools/routes.mjs');
+  for (const d of LEVELS) { const r = ROUTES[d.id], c = buildCourse(d); assert.deepEqual(r, routeOf(d)); assert.equal(r.rests.length, c.rests.filter(q => q[0] > 150 && q[0] < c.len - 220).length); assert.ok(r.wide.every(([a, b]) => a > 0 && b < 1 && c.gapAt((a + b) / 2 * c.len)), d.id); }
+});

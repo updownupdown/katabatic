@@ -4,6 +4,7 @@
 // panels take their colour from the sky behind. Four sizes of type (26, 19, 15, 13), steps of 8,
 // corners of 16. Coral is the one thing to press next, gold is what you have won.
 // Nothing you can press is smaller than 46 units on a screen 400 units high.
+import { ROUTES } from './routes.js';
 import { clamp, lerp, ease, smooth, hash, mix, alpha, TAU } from './util.js';
 import { CORAL, CREAM, WINGS, drawRider } from './figure.js';
 import { KITE_LIST, NIGHT_NEEDS, OPEN_ALL } from './save.js';
@@ -80,6 +81,15 @@ export function makeUI() {
     c.drawImage(q.cv, x, y, w, h);
   }
 
+  /** The way ahead, start to hut, as the ground really runs: a tent for each shelter, and a break with the red sign of the ride wherever a wide chasm waits. */
+  function route(c, r, x, y, w, h, dk) {
+    const n = r.rise.length - 1, lo = Math.min(...r.rise), hi = Math.max(...r.rise), k = h / Math.max(58, hi - lo), mid = y + h / 2 + (hi + lo) / 2 * k, X = u => x + w * u, Y = u => { const i = clamp(u * n, 0, n - 0.001), j = Math.floor(i); return mid - lerp(r.rise[j], r.rise[j + 1], i - j) * k; };
+    const cuts = r.wide.map(([a, b]) => { const m = (a + b) / 2, q = Math.max((b - a) / 2, 4.8 / w); return [m - q, m + q, m]; }); c.save(); c.lineCap = c.lineJoin = 'round'; c.beginPath(); let from = 0; for (const [a, b] of [...cuts, [1, 1]]) { c.moveTo(X(from), Y(from)); for (let i = Math.ceil(from * n); i < a * n; i++) c.lineTo(X(i / n), Y(i / n)); c.lineTo(X(a), Y(a)); from = b; }
+    c.strokeStyle = alpha(dk, 0.7); c.lineWidth = 5; c.stroke(); c.strokeStyle = CREAM; c.lineWidth = 1.9; c.stroke();
+    c.fillStyle = CORAL; for (const [, , m] of cuts) { const a = X(m), b = Y(m); c.beginPath(); c.moveTo(a, b - 3.4); c.lineTo(a + 3.4, b); c.lineTo(a, b + 3.4); c.lineTo(a - 3.4, b); c.fill(); }
+    for (const u of r.rests) { const a = X(u), b = Math.min(Y(u - 0.02), Y(u), Y(u + 0.02)) - 5; c.beginPath(); c.moveTo(a - 5, b); c.lineTo(a, b - 8.5); c.lineTo(a + 5, b); c.closePath(); c.strokeStyle = alpha(dk, 0.7); c.lineWidth = 3; c.stroke(); c.fillStyle = '#ffb45e'; c.fill(); } c.restore();
+  }
+
   /** The ride just gone, start to hut: brighter where you were in flow, a mark where you fell, a light for a find. */
   function strip(c, r, x, y, w, h, show) {
     let lo = 1e9, hi = -1e9; for (const v of r.land) { lo = Math.min(lo, v); hi = Math.max(hi, v); } const Y = i => y + h - 4 - (r.land[i] - lo) / Math.max(12, hi - lo) * (h - 12), n = 100 * show; c.lineCap = 'round'; c.lineJoin = 'round';
@@ -119,6 +129,7 @@ export function makeUI() {
         sink(c, id, x, y, cw, ch, () => card(c, id, [d.def.id, !!img, d.open, got, d.flags, d.best].join(), x, y, cw, ch, c => {
           box(c, 0, 0, cw, ch, PAD, d.def.look.snow[4]); if (img) c.drawImage(img, 0, 0, cw, ch); if (!d.open) { box(c, 0, 0, cw, ch, PAD, alpha(dk, 0.55)); drawIcon(c, 'lock', cw / 2, 130, 40, CREAM); }
           if (!d.def.endless) { box(c, 10, 10, 70, 26, 13, alpha(dk, 0.5)); peaks(c, 20, 28, Math.ceil((i + 1) / 2)); box(c, cw - 72, 10, 62, 26, 13, alpha(dk, 0.5)); drawIcon(c, 'finds', cw - 58, 23, 17, got ? GOLD : CREAM); text(c, `${got}/3`, cw - 20, 28, TINY, got ? GOLD : CREAM, 'right'); }
+          if (d.open && ROUTES[d.def.id]) route(c, ROUTES[d.def.id], 14, ch - 122, cw - 28, 38, dk);
           text(c, d.def.name, 14, ch - 54, HEAD);
           if (!d.open) para(c, d.why, 14, ch - 34, TINY, cw - 28, 16, SOFT); else if (d.def.endless) text(c, d.best ? `Best ${d.best}` : 'A new road every day', 14, ch - 24, TINY, SOFT); else MEDALS.forEach(([icon], j) => medal(c, 27 + j * 31, ch - 26, 13, icon, d.flags[j]));
           if (d.best && !d.def.endless) { text(c, d.best, cw - 14, ch - 21, BOLD, CREAM, 'right'); c.font = BOLD; drawIcon(c, 'clock', cw - 25 - c.measureText(d.best).width, ch - 26, 15, SOFT, 2.2); }
