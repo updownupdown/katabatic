@@ -174,6 +174,6 @@ export function makeSky(look) {
       paintAurora(dt, t, camX * 0.0007, quiet ? 0.09 : 0.048);
       if (aur.shown) c.drawImage(aur.cv, 0, 0, W, H * 0.8);
     },
-    ridges(c, camX, lift, between) { land.draw(c, camX, lift, between); },
+    ridges(c, camX, lift, between, low) { land.draw(c, camX, lift, between, low); },
   };
 }

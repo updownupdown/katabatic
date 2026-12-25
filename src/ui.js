@@ -24,7 +24,7 @@ const relicHow = (d, j) => d.phrases.filter(p => p[0] === 'relic')[j]?.[1];
 
 export function makeUI() {
   let hits = [], pressed = null, owner = null, box0 = null, drag = null, moved = 0, fade = 0, edge = 0, inset = 30, tone = '#10242c', ink = '#040c10', deep = '#10242c', tallest = null, pale = false, shadeH = null;
-  const zoneA = {}, slides = {};             // each scrolling list keeps its own place
+  const zoneA = {}, slides = {}, heart = {};             // each scrolling list keeps its own place
 
   const text = (c, s, x, y, font, col = CREAM, align = 'left') => { c.font = font; c.fillStyle = col; c.textAlign = align; c.textBaseline = 'alphabetic'; c.fillText(s, x, y); };
   const box = (c, x, y, w, h, r, col) => { c.fillStyle = col; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); };
@@ -109,10 +109,11 @@ export function makeUI() {
 
     title(c, W, H, dt, st) {
       fade = Math.min(1, fade + dt * 1.6);
-      const g = c.createLinearGradient(W * 0.36, 0, W * 0.8, 0); g.addColorStop(0, alpha(ink, 0)); g.addColorStop(1, alpha(ink, pale ? 0.8 : 0.5)); if (pale) g.addColorStop(0.45, alpha(ink, 0.62)); c.fillStyle = g; c.fillRect(W * 0.36, 0, W * 0.64, H);
+      const g0 = W * (pale ? 0.16 : 0.36), g = c.createLinearGradient(g0, 0, W * 0.8, 0); g.addColorStop(0, alpha(ink, 0)); g.addColorStop(1, alpha(ink, pale ? 0.8 : 0.5)); if (pale) g.addColorStop(0.6, alpha(ink, 0.62)); c.fillStyle = g; c.fillRect(g0, 0, W - g0, H);
       const q = c.createLinearGradient(0, H - 116, 0, H); q.addColorStop(0, alpha(ink, 0)); q.addColorStop(0.45, alpha(ink, 0.62)); q.addColorStop(1, alpha(ink, 0.85)); c.fillStyle = q; c.fillRect(0, H - 116, W, 116);
       const size = Math.min(68, W * 0.094), w = size * 4.62, x = W - inset - w - 8 - Math.max(0, W - 760) * 0.12; c.save(); c.globalAlpha = fade; text(c, 'Katabatic', x - 3, 124, F(700, size)); text(c, 'The wind that runs down off the ice', x + 1, 151, F(400, Math.min(15, w / 18))); c.restore();
       button(c, 'play', 'Ride', x, 178, Math.min(236, w), { main: true, h: 66, icon: 'play', big: 30, sub: st.next });
+      const won = Object.values(st.finds).reduce((n, f) => n + f.filter(Boolean).length, 0), all = LEVELS.length * 3; if (st.flags || won) { let X = x + 14; for (const [icon, n] of [['whole', st.flags], ['finds', won]]) { drawIcon(c, icon, X, 267, 19, GOLD, 2.1); text(c, `${n}/${all}`, X + 15, 272, BOLD, CREAM); c.font = BOLD; X += c.measureText(`${n}/${all}`).width + 48; } }
       const tw = Math.min(136, (W - inset * 2) / PAGES.length), x0 = W / 2 - tw * PAGES.length / 2;
       PAGES.forEach(([id, name], i) => { const X = x0 + i * tw; sink(c, id, X, H - 74, tw, 66, down => { if (down) box(c, X + 8, H - 74, tw - 16, 66, PAD, alpha(CREAM, 0.18)); drawIcon(c, id, X + tw / 2, H - 49, 29, CREAM); text(c, name, X + tw / 2, H - 18, TINY, CREAM, 'center'); }); hit(id, X, H - 82, tw, 82); });
     },
@@ -130,7 +131,7 @@ export function makeUI() {
           text(c, d.def.name, x + 14, y + ch - 54, HEAD);
           if (!d.open) para(c, d.why, x + 14, y + ch - 34, TINY, cw - 28, 16, SOFT); else if (d.def.endless) text(c, d.best ? `Best ${d.best}` : 'A new road every day', x + 14, y + ch - 24, TINY, SOFT); else MEDALS.forEach(([icon], j) => medal(c, x + 27 + j * 31, y + ch - 26, 13, icon, d.flags[j]));
           if (d.best && !d.def.endless) { text(c, d.best, x + cw - 14, y + ch - 21, BOLD, CREAM, 'right'); c.font = BOLD; drawIcon(c, 'clock', x + cw - 25 - c.measureText(d.best).width, y + ch - 26, 15, SOFT, 2.2); }
-          c.restore();
+          c.restore(); if (got === 3 && d.flags.filter(Boolean).length === 3) ring(c, x, y, cw, ch, PAD, GOLD, 3);
         }); if (d.open) hit(id, x, y, cw, ch);
       });
       shut(c);
@@ -152,12 +153,13 @@ export function makeUI() {
     },
     /** Two small thumbs, doing what the rider's thumbs do. */
     pads(c, x, y, w, k, swap) {
-      const left = swap ? x + w - 34 : x + 34, right = swap ? x + 34 : x + w - 34, my = y + 44, u = clamp((k.kite - 0.12) / 1.2, 0, 1);
+      const left = swap ? x + w - 50 : x + 50, right = swap ? x + 38 : x + w - 38, my = y + 44, u = clamp((k.kite - 0.12) / 1.2, 0, 1);
+      box(c, left - 56, y - 2, 112, 98, PAD, alpha(ink, 0.55)); box(c, right - 34, y - 10, 68, 126, PAD, alpha(ink, 0.55));
       c.lineCap = 'round'; c.strokeStyle = alpha(CREAM, 0.4); c.lineWidth = 3; c.beginPath(); c.moveTo(right, my + 34); c.lineTo(right, my - 34); if (k.hold) { c.moveTo(left - 28, my); c.lineTo(left + 28, my); } c.stroke();
       const thumb = (X, Y, on) => { c.fillStyle = on ? CORAL : alpha(CREAM, 0.28); c.beginPath(); c.arc(X, Y, on ? 15 : 12, 0, TAU); c.fill(); c.strokeStyle = CREAM; c.lineWidth = 1.8; c.stroke(); };
       if (k.loop > 0) { c.strokeStyle = CORAL; c.lineWidth = 3; c.beginPath(); c.moveTo(right - 24, my + 34 - 68 * u); c.lineTo(right + 24, my + 34 - 68 * u); c.stroke(); }
       thumb(right + (k.loop > 0 ? 18 : 0), my + 34 - 68 * u, true); thumb(left + 26 * (k.hold ? k.lean : 0), my, k.hold);
-      text(c, 'Kite', right, my + 66, F(600, 14), CREAM, 'center'); text(c, k.hold ? (k.lean > 0.3 ? 'Hold, forward' : k.lean < -0.3 ? 'Hold, back' : 'Hold') : 'Skis', left + (k.hold && Math.abs(k.lean) > 0.3 ? (swap ? -14 : 14) : 0), my + 40, F(600, 14), CREAM, 'center');
+      text(c, 'Kite', right, my + 66, F(600, 14), CREAM, 'center'); text(c, k.hold ? (k.lean > 0.3 ? 'Hold, forward' : k.lean < -0.3 ? 'Hold, back' : 'Hold') : 'Skis', left, my + 40, F(600, 14), CREAM, 'center');
     },
 
     kites(c, W, H, dt, st) {
@@ -178,8 +180,9 @@ export function makeUI() {
     finds(c, W, H, dt, st) {
       const cw = 272, gap = 12, y = PAD, ch = H - PAD * 2, x0 = page(c, W, H, dt, 'finds'), room = W - x0 - inset, at = slide('finds', LEVELS.length * (cw + gap) - gap - room, dt, x0 - PAD, 0, W, H); open(c, railW(), 0, W, H);
       LEVELS.forEach((d, i) => {
-        const x = x0 + i * (cw + gap) - at, own = st.finds[d.id] || [], n = own.filter(Boolean).length; if (x > W || x + cw < railW()) return; box(c, x, y, cw, ch, PAD, alpha(tone, 0.9)); text(c, d.name, x + 14, y + 29, HEAD); drawIcon(c, 'finds', x + cw - 52, y + 23, 18, n ? GOLD : SOFT); text(c, `${n}/3`, x + cw - 14, y + 28, TINY, n ? GOLD : SOFT, 'right');
-        RELICS[d.id].forEach((r, j) => { const Y = y + 46 + j * 108, on = own[j]; box(c, x + 12, Y, 58, 58, PAD, alpha(CREAM, on ? 0.15 : 0.06)); if (on) drawIcon(c, r.icon, x + 41, Y + 29, 38, GOLD, 1.6); else drawIcon(c, 'finds', x + 41, Y + 29, 28, alpha(CREAM, 0.3), 1.6); if (on) text(c, r.name, x + 82, Y + 15, BOLD); para(c, on ? r.note : HOW[relicHow(d, j)] || '', x + 82, Y + (on ? 34 : 24), F(400, 14), cw - 94, 17, SOFT); });
+        const x = x0 + i * (cw + gap) - at, own = st.finds[d.id] || [], n = own.filter(Boolean).length; if (x > W || x + cw < railW()) return; const L = d.look, dk = L.ink || '#04100f'; box(c, x, y, cw, ch, PAD, alpha(mix(dk, L.snow[4], 0.55), 0.95));
+        c.save(); c.beginPath(); c.roundRect(x, y, cw, 42, [PAD, PAD, 0, 0]); c.clip(); const g = c.createLinearGradient(x, 0, x + cw, 0); L.sky.forEach((s, j) => g.addColorStop(j / (L.sky.length - 1), mix(s, dk, 0.42))); c.fillStyle = g; c.fillRect(x, y, cw, 42); c.restore(); if (n === 3) ring(c, x, y, cw, ch, PAD, GOLD, 3); text(c, d.name, x + 14, y + 29, HEAD); drawIcon(c, 'finds', x + cw - 52, y + 23, 18, n ? GOLD : SOFT); text(c, `${n}/3`, x + cw - 14, y + 28, TINY, n ? GOLD : SOFT, 'right');
+        RELICS[d.id].forEach((r, j) => { const Y = y + 56 + j * 105, on = own[j]; box(c, x + 12, Y, 58, 58, PAD, alpha(CREAM, on ? 0.15 : 0.06)); if (on) drawIcon(c, r.icon, x + 41, Y + 29, 38, GOLD, 1.6); else drawIcon(c, 'finds', x + 41, Y + 29, 28, alpha(CREAM, 0.3), 1.6); if (on) text(c, r.name, x + 82, Y + 15, BOLD); para(c, on ? r.note : HOW[relicHow(d, j)] || '', x + 82, Y + (on ? 34 : 24), F(400, 14), cw - 94, 17, SOFT); });
       });
       shut(c);
     },
@@ -223,16 +226,26 @@ export function makeUI() {
       if (!shadeH || shadeH.ink !== ink) { shadeH = c.createLinearGradient(0, 0, 0, 70); const k = pale ? def.look.snow[0] : ink; shadeH.addColorStop(0, alpha(k, pale ? 0.45 : 0.34)); shadeH.addColorStop(1, alpha(k, 0)); shadeH.ink = ink; } c.globalAlpha = st.show; c.fillStyle = shadeH; c.fillRect(0, 0, W, 70);
       c.globalAlpha = 0.9 * st.show;
       if (def.endless) text(c, `${Math.floor(sim.x)} m`, W / 2, y + 7, HEAD, T, 'center');
-      else { const u = clamp(sim.x / len, 0, 1); box(c, x, y - 1.5, w, 3, 1.5, alpha(T, 0.28)); box(c, x, y - 1.5, w * u, 3, 1.5, alpha(T, 0.85)); if (def.storm) box(c, x, y - 3.5, w * clamp(sim.storm / len, 0, 1), 7, 3.5, '#93b1ab'); if (st.ghost != null) { c.strokeStyle = T; c.lineWidth = 1.6; c.beginPath(); c.arc(x + w * clamp(st.ghost / len, 0, 1), y, 4, 0, TAU); c.stroke(); } if (!def.practice) drawIcon(c, 'hut', x + w + 1, y - 4, 16, T, 2.3); c.fillStyle = CORAL; c.beginPath(); c.arc(x + w * u, y, 5, 0, TAU); c.fill(); }
+      else { const u = clamp(sim.x / len, 0, 1); box(c, x, y - 1.5, w, 3, 1.5, alpha(T, 0.28)); box(c, x, y - 1.5, w * u, 3, 1.5, alpha(T, 0.85)); if (def.storm) box(c, x, y - 3.5, w * clamp(sim.storm / len, 0, 1), 7, 3.5, '#93b1ab'); c.fillStyle = T; for (const [a] of sim.course.rests) if (a > 150 && a < len - 220) { c.globalAlpha = (sim.x > a ? 0.95 : 0.55) * st.show; c.beginPath(); c.roundRect(x + w * a / len - 1.5, y - 5, 3, 10, 1.5); c.fill(); } c.globalAlpha = 0.9 * st.show; if (st.ghost != null) { c.strokeStyle = T; c.lineWidth = 1.6; c.beginPath(); c.arc(x + w * clamp(st.ghost / len, 0, 1), y, 4, 0, TAU); c.stroke(); } if (!def.practice) drawIcon(c, 'hut', x + w + 1, y - 4, 16, T, 2.3); c.fillStyle = CORAL; c.beginPath(); c.arc(x + w * u, y, 5, 0, TAU); c.fill(); }
       if (st.split) { const a = clamp((sim.t - st.split.at) * 5, 0, 1) * clamp((3.4 - sim.t + st.split.at) * 2, 0, 1); if (a > 0) { c.globalAlpha = a * st.show; c.font = BOLD; const q = c.measureText(st.split.text).width + 24; box(c, W / 2 - q / 2, y + 11, q, 24, 12, alpha(ink, 0.6)); text(c, st.split.text, W / 2, y + 28, BOLD, st.split.good ? GOLD : CREAM, 'center'); c.globalAlpha = 0.9 * st.show; } }
       // left: speed, and the streak that feeds it. Right: hearts, one for each fall you can still afford, and lights.
       text(c, String(Math.round(Math.hypot(sim.vx, sim.vy) * 3.6)), x - 48, y + 7, HEAD, T, 'right'); text(c, 'km/h', x - 44, y + 7, TINY, alpha(T, 0.7));
       if (sim.streak) for (let i = 0; i < 6; i++) { const X = x - 66 + i * 9, on = i < sim.streak; c.globalAlpha = (on ? 0.95 : 0.25) * st.show; c.strokeStyle = on ? CORAL : T; c.lineWidth = 2.6; c.lineCap = 'round'; c.beginPath(); c.moveTo(X, y + 20); c.lineTo(X + 3, y + 14); c.stroke(); }
-      if (!def.practice) for (let i = 0; i < 3; i++) { const on = i < sim.ropes; c.globalAlpha = (on ? 1 : 0.5) * st.show; drawIcon(c, 'heart', x + w + 36 + i * 19, y, 16, on ? CORAL : T, 2, on); }
+      if (heart.sim !== sim) Object.assign(heart, { sim, n: sim.ropes, t: 0, d: 0 }); if (sim.ropes !== heart.n) { heart.d = sim.ropes - heart.n; heart.n = sim.ropes; heart.t = 1; } heart.t = Math.max(0, heart.t - 1 / 55);
+      if (!def.practice) for (let i = 0; i < 3; i++) {
+        const on = i < sim.ropes, X = x + w + 36 + i * 19, u = heart.t, mine = heart.d > 0 ? i === sim.ropes - 1 : i === sim.ropes; c.globalAlpha = (on ? 1 : 0.5) * st.show; drawIcon(c, 'heart', X, y, on && mine && heart.d > 0 ? 16 + 14 * u * Math.abs(Math.sin(u * 9)) : 16, on ? CORAL : T, 2, on);
+        if (u && mine && heart.d < 0) { c.globalAlpha = u * st.show; drawIcon(c, 'heart', X, y + 46 * (1 - u) ** 2, 16 + 9 * (1 - u), CORAL, 2, true); }
+      }
       c.globalAlpha = 0.9 * st.show; c.fillStyle = def.look.light; c.beginPath(); c.arc(x + w + 34, y + 20, 3.6, 0, TAU); c.fill(); text(c, String(sim.lights), x + w + 44, y + 25, TINY, T);
       c.globalAlpha = 0.8 * st.show; c.fillStyle = T; c.beginPath(); c.roundRect(W - inset - 18, y - 9, 5, 18, 1.5); c.roundRect(W - inset - 8, y - 9, 5, 18, 1.5); c.fill(); c.globalAlpha = 1; hits.push({ id: 'pause', x: W - inset - 48, y: 0, w: 66 + inset, h: 62 });
     },
 
+    /** The first seconds of a crossing: where you are, and which medals are still to be won. */
+    intro(c, W, H, def, t, flags) {
+      const a = clamp((t - 0.25) * 2.6, 0, 1) * clamp((3.3 - t) * 2, 0, 1); if (a <= 0) return; const T = def.look.hud || CREAM, up = 8 * (1 - ease(3, t)), edge = q => { c.lineWidth = 3.5; c.lineJoin = 'round'; c.strokeStyle = alpha(pale ? def.look.snow[0] : ink, 0.45); c.strokeText(q[0], W / 2, q[1]); };
+      c.save(); c.globalAlpha = a; c.textAlign = 'center'; c.font = F(700, 34); edge([def.name, 98 + up]); text(c, def.name, W / 2, 98 + up, F(700, 34), T, 'center'); c.font = BOLD; edge([def.sub, 121 + up]); text(c, def.sub, W / 2, 121 + up, BOLD, T, 'center');
+      if (!def.endless) MEDALS.forEach(([icon], j) => { const X = W / 2 + (j - 1) * 34; if (!flags[j]) { c.fillStyle = alpha(ink, 0.5); c.beginPath(); c.arc(X, 146 + up, 13, 0, TAU); c.fill(); } medal(c, X, 146 + up, 13, icon, flags[j]); }); c.restore();
+    },
     /** After a pause: the ride holds still until your kite thumb is back on the glass. */
     ready(c, W, H, input, swap) { const s = 'Put your kite thumb down to ride', y = H * 0.3; c.font = HEAD; const w = c.measureText(s).width + 44; box(c, W / 2 - w / 2, y - 28, w, 44, 22, alpha(ink, 0.62)); text(c, s, W / 2, y + 1, HEAD, CREAM, 'center'); self.zones(c, W, H, input, 2, swap, { left: null, right: null }); },
 

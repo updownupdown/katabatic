@@ -13,7 +13,7 @@ import { MOVES, snowFor, showMove, makePractice } from './moves.js';
 import { makeRecorder, keepGhost, loadGhost } from './ghost.js';
 import { save, NIGHT_NEEDS, OPEN_ALL } from './save.js';
 
-export const VERSION = '0.13.0';
+export const VERSION = '0.14.0';
 const HELP = [0, 2.2, 5], STEP = 1 / 120;
 const FLOW_GOAL = 0.5;
 const FRESH = ['moves', 'ride', 'result'];   // screens whose landscape isn't the menu's
@@ -30,6 +30,7 @@ let W = 888, H = 400, css = 1, scale = 1, turned = false, inset = 0, resCap = 1.
 let screen = 'title', from = 'title', sim, view, bot, coach, def, result = null, resume = 1, paused = false, over = 0, forgot = false, best = '';
 let taped = null, trace = [], marks = [], hush = 0, from0 = 0, rival = null, split = null, quarter = 1, wait = 0;   // the ride so far: for the ghost, and for the line on the result
 let move = 0, held = null, kept = null;          // the guide's page, and the paused ride it was opened from
+let dim = 0;                        // a short blink of dark when one landscape gives way to another
 let stale = false, last = 0, touched = 0, frames = 0, seconds = 0;
 const day = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
 const cards = LEVELS.map(d => ({ def: d }));
@@ -63,7 +64,7 @@ const done = () => LEVELS.filter(l => save.d.best[l.id]?.flags[0]).length;
 
 function go(to) {
   if (to !== 'ride') awake(false); if (!['moves', 'ride'].includes(to)) kept = null;
-  if (to === 'crossings') refresh(); from = screen; screen = to; touched = performance.now(); ui.enter(); forgot = false; swap();
+  if (to === 'crossings') refresh(); if (screen !== to && (FRESH.includes(screen) || FRESH.includes(to))) dim = 1; from = screen; screen = to; touched = performance.now(); ui.enter(); forgot = false; swap();
 }
 function refresh() {
   cards.forEach((c, i) => { const b = save.d.best[c.def.id]; c.open = isOpen(i); c.km ||= buildCourse(c.def).len; c.flags = b?.flags || []; c.finds = save.d.finds[c.def.id] || []; c.best = b?.t ? clockText(b.t) : ''; c.why = i ? `Finish ${LEVELS[i - 1].name} first` : ''; });
@@ -135,7 +136,7 @@ function act(id) {
 function ride(d) { start(d); }
 /** To the front page. A ride or its result leaves its own snow behind. */
 function home() { if (screen === 'title') return; if (FRESH.includes(screen)) attract(); go('title'); }
-function pause() { if (screen === 'ride' && !paused && !sim.done) { paused = true; awake(false); touched = performance.now(); input.clear(); ui.enter(); } }
+function pause() { if (auto && stats) return; if (screen === 'ride' && !paused && !sim.done) { paused = true; awake(false); touched = performance.now(); input.clear(); ui.enter(); } }
 function apply() { const s = save.d.set; audio.set(s); input.set(s); fit(); }
 /** Full screen, wherever you are in the game: asked for on any tap that finds the phone's own bars back, and never given up by the game. */
 let backAt = -1e9, shownAt = -1e9, was = false;
@@ -210,8 +211,9 @@ function tick(el) {
   if (screen === 'ride') {
     if (paused) ui.pause(cx, W, H, el, s);
     else if (wait > 0) { ui.hud(cx, W, H, sim, { show: 1, ghost: view.ghostAt(sim.t) }); ui.ready(cx, W, H, input, save.d.set.swap); }
-    else { ui.touches(cx, input, view.look.hud); if (coach && !def.practice && !save.d.learned.jump) ui.zones(cx, W, H, input, sim.t, save.d.set.swap, coach, view.look.hud); if (!sim.done) { ui.hud(cx, W, H, sim, { show: clamp(sim.t * 0.7, 0, 1), ghost: view.ghostAt(sim.t), split }); if (coach) ui.coach(cx, W, H, coach, sim.t + now2(), save.d.set.swap); } }
+    else { ui.touches(cx, input, view.look.hud); if (coach && !def.practice && !save.d.learned.jump) ui.zones(cx, W, H, input, sim.t, save.d.set.swap, coach, view.look.hud); if (!sim.done) { ui.hud(cx, W, H, sim, { show: clamp(sim.t * 0.7, 0, 1), ghost: view.ghostAt(sim.t), split }); if (coach) ui.coach(cx, W, H, coach, sim.t + now2(), save.d.set.swap); if (!from0 && !def.practice && !coach?.text && sim.t < 4) ui.intro(cx, W, H, def, sim.t, save.d.best[def.id]?.flags || []); } }
   } else ui[screen](cx, W, H, el, screen === 'result' ? result : s);
+  if (dim > 0) { dim = Math.max(0, dim - el * 4.5); cx.globalAlpha = dim * dim; cx.fillStyle = view.look.ink || '#04100f'; cx.fillRect(0, 0, W, H); cx.globalAlpha = 1; }
 }
 let real = 0; const now2 = () => (real += 0.016);
 

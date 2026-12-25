@@ -137,10 +137,8 @@ export function makeView(sim, look, opt = {}) {
     for (let i = Math.floor(x0 / 17); i * 17 < x1 + 8; i++) { const q = i * 17 + 9 * hash(i * 3 + 1); if (solid(q, 7)) cells.push([i, q]); }
     c.fillStyle = lens; c.beginPath(); for (const [i, q] of cells) if (hash(i * 5) > 0.35) { const w = 3 + 4 * hash(i * 7), d = 11.6 + 7 * hash(i * 9), h = 0.35 + 0.6 * hash(i * 11), Y = o => py(land(q + o) * 0.55 + course.even(q + o) * 0.45 - d); c.moveTo(px(q - w), Y(-w)); c.quadraticCurveTo(px(q - w * 0.2), Y(0) - h * 2 * k, px(q + w), Y(w)); c.quadraticCurveTo(px(q + w * 0.2), Y(0) + h * k, px(q - w), Y(-w)); } c.fill();
     if (look.vein) {
-      // Under the volcano the cracks still glow.
-      const g = c.createLinearGradient(0, py(course.even(v.camX)) + 7 * k, 0, v.H); g.addColorStop(0, alpha(look.vein, 0)); g.addColorStop(1, alpha(look.vein, 0.2 + 0.05 * Math.sin(t * 1.1))); c.fillStyle = g; c.fillRect(0, v.H * 0.6, v.W, v.H * 0.4);
-      // (kept inside the deep ice: each crack is wide and bright below, and closes to nothing on the way up)
-      for (const [grow, a] of [[1, 0.3], [0.42, 0.95]]) { const f = c.createLinearGradient(0, v.H * 0.8, 0, v.H + 10); f.addColorStop(0, alpha(look.vein, 0.25 * a)); f.addColorStop(1, alpha(grow < 1 ? '#ffc27a' : look.vein, a)); c.fillStyle = f; c.beginPath(); for (const [i, q] of cells) if (hash(i * 13) > 0.62) { const top = land(q) - 10.8 - 2 * hash(i), n = 5, L = [], R = []; let X = q; for (let j = 0; j <= n; j++) { const y = top - j * 3, w = (0.1 + j * 0.34) * grow; L.push([X - w, y]); R.push([X + w * 0.8, y]); X += (hash(i * 17 + j) - 0.45) * 4; } c.moveTo(px(q), py(top + 1)); for (const p of R) c.lineTo(px(p[0]), py(p[1])); for (const p of L.reverse()) c.lineTo(px(p[0]), py(p[1])); } c.fill(); }
+      // Under the volcano: each crack is wide and bright below, and closes to nothing on the way up.
+      for (const [grow, col] of [[1, mix(S[4], look.vein, 0.5)], [0.42, '#ffa65c']]) { c.fillStyle = col; c.beginPath(); for (const [i, q] of cells) if (hash(i * 13) > 0.62) { const top = land(q) - 10.8 - 2 * hash(i), n = 5, L = [], R = []; let X = q; for (let j = 0; j <= n; j++) { const y = top - j * 3, w = (0.1 + j * 0.34) * grow; L.push([X - w, y]); R.push([X + w * 0.8, y]); X += (hash(i * 17 + j) - 0.45) * 4; } c.moveTo(px(q), py(top + 1)); for (const p of R) c.lineTo(px(p[0]), py(p[1])); for (const p of L.reverse()) c.lineTo(px(p[0]), py(p[1])); } c.fill(); }
     } else { c.fillStyle = crack; c.beginPath(); for (const [i, q] of cells) if (hash(i * 13) > 0.6) { const h = 5 + 6 * hash(i * 3), w = 0.5 + 0.5 * hash(i), o = (hash(i * 7) - 0.5) * 5, y = land(q) - 10.4; c.moveTo(px(q - w), py(y)); c.lineTo(px(q + o * 0.5 - w * 0.2), py(y - h * 0.5)); c.lineTo(px(q + o), py(y - h)); c.lineTo(px(q + o * 0.5 + w * 0.7), py(y - h * 0.45)); c.lineTo(px(q + w), py(y)); } c.fill(); }
     for (let i = Math.floor(x0 / 370); i * 370 < x1; i++) { const q = i * 370 + 120 + 200 * hash(i * 5 + course.def.seed); if (q < x0 - 8 || q > x1 + 8 || !solid(q, 9) || !solid(q, 5)) continue; const s = 8.5 * k / 24; c.save(); c.translate(px(q), py(land(q) - 15.5)); c.rotate(-0.35 + 0.7 * hash(i * 9)); c.scale(s, s); c.translate(-12, -12); c.fillStyle = shape; c.fill(LOST[Math.floor(hash(i * 3 + course.def.seed) * 4)], 'evenodd'); c.restore(); }
   }
@@ -163,9 +161,9 @@ export function makeView(sim, look, opt = {}) {
     const crest = mix(S[0], GLOW[0][0], glow * 0.3);
     const depth = [0, 0.6, 2.4, 5.6, 10], wob = [0, 0, 0.3, 0.7, 1.1];
     for (let b = 0; b < 5; b++) {
-      if (b === 4) { const g = c.createLinearGradient(0, H * 0.62, 0, H); g.addColorStop(0, S[4]); g.addColorStop(1, mix(S[4], look.ink || INK, 0.55)); c.fillStyle = g; } else c.fillStyle = b === 0 ? crest : b === 1 ? mix(S[1], GLOW[0][1], glow * 0.26) : S[b]; c.beginPath(); c.moveTo(px(i0 * st), H + 20);
+      if (b === 4) { const g = c.createLinearGradient(0, H * 0.62, 0, H); g.addColorStop(0, S[4]); g.addColorStop(1, look.vein ? mix(S[4], look.vein, 0.2 + 0.05 * Math.sin(v.t * 1.1)) : mix(S[4], look.ink || INK, 0.55)); c.fillStyle = g; } else c.fillStyle = b === 0 ? crest : b === 1 ? mix(S[1], GLOW[0][1], glow * 0.26) : S[b]; c.beginPath(); if (b === 4) c.moveTo(px(i0 * st), H + 20);   // each layer is only a strip: what lies under the next one is never painted
       for (let i = 0; i < n; i++) { const x = (i0 + i) * st; c.lineTo(px(x), py(hs[i] - depth[b] - (wob[b] ? wob[b] * Math.sin(x / 9 + b * 2) : 0))); }
-      c.lineTo(px((i0 + n - 1) * st), H + 20); c.fill();
+      if (b === 4) c.lineTo(px((i0 + n - 1) * st), H + 20); else for (let i = n; i--;) c.lineTo(px((i0 + i) * st), py(hs[i] - depth[b + 1] - 1.6)); c.fill();
     }
     inside(c);
     const line = (a, b, d = 0) => { const s0 = Math.max(a, x0), s1 = Math.min(b, x1); if (s1 <= s0) return false; c.beginPath(); c.moveTo(px(s0), py(land(s0) - d)); for (let q = s0 + st; q < s1; q += st) c.lineTo(px(q), py(land(q) - d)); c.lineTo(px(s1), py(land(s1) - d)); return true; };
@@ -173,7 +171,7 @@ export function makeView(sim, look, opt = {}) {
     for (const [a, b] of course.glaze) { if (line(a, b, 0.24)) { c.strokeStyle = look.ice[1]; c.lineWidth = 0.52 * k; c.stroke(); } if (line(a, b, 0.02)) { c.strokeStyle = '#f2fdff'; c.lineWidth = 1.5; c.stroke(); } }
     for (const [a, b] of course.powder) if (b > x0 && a < x1) quilt(c, a, b);
     // the two grooves your skis have cut
-    c.strokeStyle = mix(S[1], S[2], 0.55); c.lineWidth = Math.max(1.1, 0.13 * k); for (const [a, b] of tracks) for (const d of [0.32, 0.62]) if (line(a, Math.min(b, sim.x - 0.8), d)) c.stroke();
+    c.strokeStyle = mix(S[1], S[2], 0.55); c.lineWidth = Math.max(1.1, 0.13 * k); c.beginPath(); for (const [a, b] of tracks) { const s0 = Math.max(a, x0), s1 = Math.min(b, sim.x - 0.8, x1); if (s1 > s0) for (const d of [0.32, 0.62]) { c.moveTo(px(s0), py(land(s0) - d)); for (let q = s0 + 2; q < s1; q += 2) c.lineTo(px(q), py(land(q) - d)); } } c.stroke();
     // the landing curve of each chasm, and the edge you jump from
     for (const q of course.thin) if (q.x1 > x0 && q.x0 < x1) thinIce(c, q, line);
     for (const g of course.gaps) if (g.size !== 'slot' && line(g.far - 0.6, g.far + 30, 0.1)) { c.strokeStyle = streakCol; c.globalAlpha = 0.85; c.lineWidth = Math.max(2, 0.26 * k); c.stroke(); c.globalAlpha = 1; }
@@ -412,7 +410,7 @@ export function makeView(sim, look, opt = {}) {
 
   function specks(c, body) {
     const { k, px, py, t } = v;
-    c.fillStyle = S[0]; for (const p of dust) { c.globalAlpha = Math.min(0.85, p.l * 1.8); c.beginPath(); c.arc(px(p.x), py(p.y), (1.4 + (0.8 - p.l) * 8) * p.r * k / 10, 0, TAU); c.fill(); }
+    c.fillStyle = S[0]; for (const [lo, hi, a] of [[0, 0.16, 0.16], [0.16, 0.34, 0.45], [0.34, 9, 0.8]]) { c.globalAlpha = a; c.beginPath(); for (const p of dust) if (p.l >= lo && p.l < hi) { const X = px(p.x), Y = py(p.y), r = (1.4 + (0.8 - p.l) * 8) * p.r * k / 10; c.moveTo(X + r, Y); c.arc(X, Y, Math.max(0.1, r), 0, TAU); } c.fill(); }
     c.fillStyle = look.light; for (const p of sparks) { c.globalAlpha = p.l * 1.8; c.fillRect(px(p.x) - 1.2, py(p.y) - 1.2, 2.4, 2.4); }
     c.globalAlpha = 1; c.fillStyle = look.ice[1]; for (const p of chips) { const X = px(p.x), Y = py(p.y), q = t * 9 + p.a; c.beginPath(); for (const j of [0, 2.2, 4]) c.lineTo(X + Math.cos(q + j) * p.r, Y + Math.sin(q + j) * p.r); c.fill(); }
     // crouching winds up a ring; full means let go
@@ -440,9 +438,9 @@ export function makeView(sim, look, opt = {}) {
     draw(c, dt) {
       step(dt); camera(dt);
       const j = shake * shake * 7; v.camX += Math.sin(v.t * 57) * j / v.k; v.camY += Math.cos(v.t * 43) * j / v.k;
-      let low = 0; for (let i = 0; i <= 12; i++) { const x = lerp(v.x0, v.x1, i / 12), g = course.gapAt(x); low = Math.max(low, v.py(g ? Math.min(g.top, g.y) : land(x))); } sky.draw(c, dt, v.t, v.camX, sim.flow, opt.saver, drama.lost(sim) > v.x0 ? v.H : low + 40);
+      let low = 0; for (let i = 0; i <= 12; i++) { const x = lerp(v.x0, v.x1, i / 12), g = course.gapAt(x); low = Math.max(low, v.py(g ? Math.min(g.top, g.y) : land(x))); } const seen = drama.lost(sim) > v.x0 ? v.H : low + 40; sky.draw(c, dt, v.t, v.camX, sim.flow, opt.saver, seen);
       const lift = clamp((v.camY + course.def.fall * v.camX) * 1.4, -24, 40);
-      sky.ridges(c, v.camX, lift, () => drawSights(c, v, course, look, dt));
+      sky.ridges(c, v.camX, lift, () => drawSights(c, v, course, look, dt), seen);
       weather.fog(c, v, 0); weather.streaks(c, v, dt, sim);
       drama.behind(c, v); decks(c, true);
       const cut = drama.lost(sim), broken = cut > v.x0; if (broken) { c.save(); c.beginPath(); c.rect(v.px(cut) - 1, -10, v.W + 20, v.H + 20); c.clip(); }

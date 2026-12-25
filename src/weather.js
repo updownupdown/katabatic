@@ -64,10 +64,10 @@ export function makeWeather(look) {
       if (glints.length) {
         // Fine frost hanging in still air: soft points that brighten and fade as they turn.
         c.fillStyle = '#ffffff';
-        for (const g of glints) {
+        for (const band of [0, 1, 2]) { c.globalAlpha = [0.12, 0.28, 0.5][band]; c.beginPath(); for (const g of glints) {
           const b = 0.5 + 0.5 * Math.sin(t * g.s * 1.1 + g.p), x = ((g.x * W * 1.2 - v.camX * k * 0.1 * g.s + t * 5) % (W + 20) + W + 20) % (W + 20) - 10, y = g.y * H * 0.8 + Math.sin(t * 0.5 + g.p) * 9;
-          c.globalAlpha = 0.08 + 0.5 * b * b; c.beginPath(); c.arc(x, y, 0.6 + 0.75 * g.s, 0, TAU); c.fill();
-        }
+          if (Math.min(2, Math.floor(b * 3)) !== band) continue; const r = (0.6 + 0.75 * g.s) * (0.7 + 0.4 * b); c.moveTo(x + r, y); c.arc(x, y, r, 0, TAU);
+        } c.fill(); }
         c.globalAlpha = 1;
       }
     },

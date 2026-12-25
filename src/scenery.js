@@ -106,11 +106,11 @@ export function makeScenery(look) {
         return { cv, L, top: top * u, h: deep * u, tw: TILE * u };
       });
     },
-    draw(c, camX, lift, between) {
+    draw(c, camX, lift, between, low = 1e4) {
       strips.forEach((s, i) => {
         if (i === strips.length - 1) between?.();
         const o = ((camX * s.L.par) % s.tw + s.tw) % s.tw, y = s.top + lift * (0.2 + 0.25 * s.L.par);
-        for (let x = -o; x < W; x += s.tw) { const a = Math.max(0, -x), b = Math.min(s.tw, W - x), q = s.cv.width / s.tw; if (b > a) c.drawImage(s.cv, a * q, 0, (b - a) * q, s.cv.height, x + a, y, b - a + 0.5, s.h); }
+        for (let x = -o; x < W; x += s.tw) { const a = Math.max(0, -x), b = Math.min(s.tw, W - x), q = s.cv.width / s.tw, sh = Math.min(s.cv.height, Math.round(s.cv.height * (low - y) / s.h)); if (b > a && sh > 1) c.drawImage(s.cv, a * q, 0, (b - a) * q, sh, x + a, y, b - a + 0.5, s.h * sh / s.cv.height); }
       });
     },
   };
