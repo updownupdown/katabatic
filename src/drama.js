@@ -52,27 +52,63 @@ export function makeDrama(course, look) {
     c.fillStyle = WALL[3]; c.beginPath(); for (let i = 0; i < 16; i++) { const u = (t * (0.9 + hash(i) * 0.7) + hash(i * 3)) % 1, x = X + 1 + u * (4 + 9 * hash(i * 5)), y = land(x) + Math.sin(Math.PI * u) * (2 + 6 * hash(i * 7)), r = (0.25 + 0.5 * hash(i * 9)) * k * (1 - u * 0.5); c.moveTo(px(x) + r, py(y)); c.arc(px(x), py(y), r, 0, TAU); } c.fill(); c.globalAlpha = 1;
   }
 
-  /** The ice letting go: slabs tip over and slide into black water. */
-  function breaking(c, v, ch, fade) {
-    const { px, py, k, t, x0, H } = v, X = ch.x; if (X < x0 - 14) return; const from = Math.max(x0 - 4, ch.start), size = 8.5, wet = look.pit;
-    if (X > from) {
-      const q = c.createLinearGradient(0, py(even(X)) - 6, 0, H); q.addColorStop(0, wet[0]); q.addColorStop(1, wet[1]); c.fillStyle = q; c.beginPath(); c.moveTo(px(X), py(land(X)) - 3);
-      for (let x = X; x > from; x -= 3) c.lineTo(px(x), py(even(x) - 3.4 * smooth(0, 9, X - x)) + Math.sin(x * 0.9 + t * 2.4) * 0.12 * k - 2); c.lineTo(px(from), py(even(from) - 3.4)); c.lineTo(px(from), H + 30); c.lineTo(px(X) - 0.8 * k, H + 30); c.lineTo(px(X) - 0.8 * k, py(land(X) - 6)); c.fill();
-      for (let i = Math.floor(X / size); i * size > from - size; i--) {
-        const cx = i * size - 0.5, age = clamp((X - cx) / 24, 0, 3); if (age <= 0 || cx < ch.start) continue; const h = hash(i * 7 + 2), dir = h > 0.5 ? 1 : -1, tilt = dir * (0.15 + 0.85 * h) * smooth(0, 1.5, age) + 0.06 * Math.sin(t * 2 + i), sink = 0.4 + 3.6 * smooth(0, 1, age) + 1.6 * smooth(1.2, 3, age);
-        const w = size * (0.42 + 0.12 * h), th = 2.3 + h, Y = py(even(cx) - sink + 0.25 * Math.sin(t * 1.7 + i * 2)), Q = px(cx), co = Math.cos(tilt), si = Math.sin(tilt), P = (a, b) => [Q + (a * co - b * si) * k, Y + (a * si + b * co) * k];
-        c.fillStyle = look.ice[1]; c.beginPath(); for (const [a, b] of [[-w, 0], [w, 0], [w * 0.9, th], [w * 0.3, th * 1.25], [-w * 0.75, th * 0.95]]) c.lineTo(...P(a, b)); c.fill(); c.fillStyle = S[0]; c.beginPath(); for (const [a, b] of [[-w, 0], [w, 0], [w, 0.75], [-w * 0.98, 0.65]]) c.lineTo(...P(a, b)); c.fill();
-      }
+  /**
+   * The shelf breaking up behind you. It goes in whole blocks: a crack runs down, the block leans out, slumps into the sea with its snow still on, and wallows there.
+   * Each block remembers when it let go, so it moves in its own time however fast you leave it behind.
+   */
+  const SHELF = { calving: { w: 12, thick: 16, sea: 10, drop: 8, om: 2, fade: 0.8, spray: 5 }, breakup: { w: 8, thick: 4.6, sea: 3, drop: 2.2, om: 2.6, fade: 1, spray: 2.6 } };
+  let shelf = null, blocks = [], next = 0, lastX = 0, brk = null, sea = 0;
+  const bound = i => shelf.start + (i + 0.36 * (hash(i * 3 + 1) - 0.5)) * brk.w, height = x => (course.gapAt(x) ? null : land(x));
+  const JAG = [0, 1.4, 3, 4.8, 7.2, 10, 14, 22], jag = (i, n) => (n ? (hash(i * 11 + n) - 0.5) * 1.7 + (hash(i * 7) - 0.5) * JAG[n] * 0.14 : 0);
+  /** Down a broken face from its top, as points in metres. */
+  const face = (i, deep) => { const x = bound(i), y = height(x) ?? even(x), out = []; for (let n = 0; n < JAG.length; n++) { const d = Math.min(JAG[n], deep); out.push([x + jag(i, n), y - d]); if (d === deep) break; } return out; };
+  const swell = (x, t) => 0.16 * Math.sin(x * 0.55 + t * 2.1) + 0.1 * Math.sin(x * 1.3 - t * 1.6);
+  function advance(sim, v, dt) {
+    const ch = sim.chase; if (!ch || !SHELF[ch.kind]) { shelf = null; return; }
+    if (ch !== shelf || ch.x < lastX - 5) { shelf = ch; brk = SHELF[ch.kind]; blocks = []; next = Math.max(0, Math.floor((ch.x - ch.start) / brk.w)); sea = even(ch.x + 5) - brk.sea; } lastX = ch.x;
+    while (bound(next + 1) - 1.5 < ch.x) { blocks.push({ i: next, a: bound(next), b: bound(next + 1), t: 0 }); next++; if (blocks.length > 9) blocks.shift(); }
+    for (const b of blocks) b.t += dt; if (next) sea = lerp(sea, even(bound(next) + 5) - brk.sea, 1 - Math.exp(-dt * 3.5));
+  }
+  const INNER = mix(S[2], look.ice[1], 0.42), CORE = mix(S[3], look.ice[0], 0.4), FRESH = mix(S[0], look.ice[1], 0.35), DEEPSEA = look.sea ? mix(look.sea.bottom, look.pit[0], 0.35) : look.pit[0];
+  function breaking(c, v, ch) {
+    if (!shelf || !next || bound(next) < v.x0 - 6) return; const { px, py, k, t, x0, H } = v, R = px(bound(next)) + 2, top = py(sea), left = -20;
+    // open water where the ice was, with its far edge a little higher up the screen
+    const far = top - 1.5 * k; c.fillStyle = mix(DEEPSEA, look.sea ? look.sea.top : S[2], 0.4); c.beginPath(); c.moveTo(left, H + 20); for (let x = x0 - 3; px(x) < R; x += 3) c.lineTo(px(x), far + swell(x, t) * 0.4 * k); c.lineTo(R, far); c.lineTo(R, H + 20); c.fill();
+    c.fillStyle = mix(DEEPSEA, look.sea ? look.sea.top : S[1], 0.62); for (let i = 0; i < 9; i++) { const x = x0 + ((hash(i) * 60 - v.camX * 0.1 + i * 7) % 60 + 60) % 60, w = (1 + 3 * hash(i * 5)) * k; if (px(x) + w < R) c.fillRect(px(x), far + (0.3 + 1 * hash(i * 3)) * k, w, Math.max(1, 0.09 * k)); }
+    for (const b of blocks) {
+      if (b.b < x0 - 14) continue; const mid = (b.a + b.b) / 2, my = height(mid); if (my == null) continue; const xs = []; for (let n = 0; n <= 6; n++) { const x = lerp(b.a, b.b, n / 6); if (height(x) != null && Math.abs(land(x) - my) < 9) xs.push(x); } if (xs.length < 4) continue;
+      const u = Math.max(0, b.t - 0.12), dir = hash(b.i * 5 + 2) < 0.72 ? 1 : -1, e = Math.exp(-brk.fade * u), s = 1 - e * (Math.cos(brk.om * u) + brk.fade / brk.om * Math.sin(brk.om * u)), lean = dir * (0.24 + 0.34 * hash(b.i * 9)) * (1 - Math.exp(-0.8 * u) * (Math.cos(1.7 * u) + 0.47 * Math.sin(1.7 * u))) + 0.012 * Math.sin(t * 50) * (1 - smooth(0, 0.2, b.t)), cy = my - brk.thick * 0.42;
+      // it settles by how far it stands out of the sea, not by a set amount
+      const drop = s * Math.max(brk.drop, my - sea - brk.thick * 0.16) + 0.25 * Math.sin(t * 1.3 + b.i) * smooth(1, 2.5, u); c.save(); c.translate(px(mid), py(cy - drop)); c.rotate(-lean); c.scale(k, k);
+      const L = face(b.i, brk.thick), Q = face(b.i + 1, brk.thick), P = ([x, y]) => c.lineTo(x - mid, cy - y), yAt = x => land(clamp(x, xs[0], xs[xs.length - 1]));
+      const slab = (col, d0) => { c.fillStyle = col; c.beginPath(); if (!d0) { for (const x of xs) P([x, land(x)]); for (const q of Q) P(q); P([mid + 1.2, my - brk.thick * 1.12]); for (const q of L.slice().reverse()) P(q); } else { const w = brk.w * 0.02; for (const x of xs) P([x, yAt(x) - d0 - 0.25 * Math.sin(x)]); for (const q of Q) if (q[1] < yAt(b.b) - d0 - 0.4) P([q[0] - w, q[1]]); P([mid + 1.2, my - brk.thick * 1.12]); for (const q of L.slice().reverse()) if (q[1] < yAt(b.a) - d0 - 0.4) P([q[0] + w, q[1]]); } c.fill(); };
+      slab(S[0], 0); slab(S[1], 0.6); slab(INNER, 2); if (brk.thick > 8) slab(CORE, 6);
+      // the fresh broken side catches the light
+      c.fillStyle = FRESH; c.beginPath(); for (const q of Q) P(q); for (const [n, q] of [...Q.entries()].reverse()) P([q[0] - 0.35 - 0.6 * hash(b.i * 13 + n), q[1] - (n ? 0 : 0.2)]); c.fill(); c.restore();
     }
-    // spray at the edge, and cracks racing ahead of it
-    c.globalAlpha = 0.85 * fade; c.fillStyle = S[0]; c.beginPath(); for (let i = 0; i < 18; i++) { const u = (t * (1 + hash(i)) + hash(i * 3)) % 1, x = X - 5 + 7 * hash(i * 5) + u * 2, y = even(X) - 1 + Math.sin(Math.PI * u) * (3 + 8 * hash(i * 7)), r = (0.2 + 0.42 * hash(i * 9)) * k * (1.15 - u); c.moveTo(px(x) + r, py(y)); c.arc(px(x), py(y), r, 0, TAU); } c.fill();
-    if (!ch.out) { c.strokeStyle = wet[0]; c.lineWidth = Math.max(1.4, 0.2 * k); c.lineCap = c.lineJoin = 'round'; c.beginPath(); for (let j = 0; j < 3; j++) { let x = X + 1 + j * 5 + 2 * Math.sin(t * 3 + j); c.moveTo(px(x), py(land(x))); for (let i = 1; i < 5; i++) { x += (hash(j * 9 + i) - 0.2) * 1.5; c.lineTo(px(x), py(land(x) - i * 1.1)); } } c.stroke(); }
-    c.globalAlpha = 1;
+    // the near water: blocks stand in it, and show dimly through
+    const g = c.createLinearGradient(0, top, 0, Math.max(top + 10, H)); g.addColorStop(0, alpha(DEEPSEA, 0.8)); g.addColorStop(1, look.pit[1]); c.fillStyle = g; c.beginPath(); c.moveTo(left, H + 20); for (let x = x0 - 3; px(x) < R; x += 2) c.lineTo(px(x), top + swell(x + 9, t) * k); c.lineTo(R, top); c.lineTo(R, H + 20); c.fill();
+    // foam round each block, spray where it goes in, and snow shaken off the edge as it lets go
+    for (const b of blocks) {
+      if (b.b < x0 - 14 || height((b.a + b.b) / 2) == null) continue; const u = b.t - 0.3, w = brk.w;
+      if (u > 0 && u < 2.6) { c.fillStyle = S[0]; c.globalAlpha = 0.6 * (1 - u / 2.6); for (const [o, l] of [[-0.55, 0.42], [0, 0.6], [0.5, 0.4]]) { c.beginPath(); c.ellipse(px((b.a + b.b) / 2 + o * w * (1 + 0.25 * u)), top + 0.12 * k + swell(b.a + o, t) * k, l * w * k * (0.6 + 0.25 * u), 0.26 * k, 0, 0, TAU); c.fill(); } }
+      if (u > 0 && u < 1.5) for (const [side, x] of [[-1, b.a], [1, b.b]]) {
+        // a heap of white water that swells up and falls back, with drops thrown out of it
+        const q = u / 1.5, up = Math.sin(Math.PI * Math.min(1, q * 1.1 + 0.05)); c.fillStyle = S[0]; for (const [al, grow] of [[0.35, 1.35], [0.85, 1]]) { c.globalAlpha = al * (1 - q ** 3); c.beginPath(); for (let j = 0; j < 7; j++) { const n = hash(b.i * 17 + j * 3 + side), f = (j - 3) / 3, X = px(x + side * 0.8 * q + f * (1.1 + 1.5 * q)), Y = top - brk.spray * (1 - f * f * 0.8) * (0.55 + 0.45 * n) * up * k, r = (0.55 + 0.6 * n) * (0.7 + 0.5 * q) * k * grow * (0.35 + 0.65 * up); c.moveTo(X + r, Y); c.arc(X, Y, r, 0, TAU); c.rect(X - r * 0.8, Y, r * 1.6, Math.max(0, top - Y + 2)); } c.fill(); }
+        c.globalAlpha = 0.9 * (1 - q); c.beginPath(); for (let j = 0; j < 8; j++) { const n = hash(b.i * 23 + j * 3 + side), X = px(x + side * q * (1 + 6 * n) - side), Y = top - (brk.spray * (0.9 + 0.9 * n) * 4 * q * (1 - q) + 0.4) * k, r = (0.12 + 0.2 * n) * k * (1.1 - q); c.moveTo(X + r, Y); c.arc(X, Y, r, 0, TAU); } c.fill();
+      }
+      if (b.t < 0.9) { const q = b.t / 0.9; c.fillStyle = S[0]; c.globalAlpha = 0.55 * (1 - q); c.beginPath(); for (let j = 0; j < 6; j++) { const n = hash(b.i * 31 + j), X = px(b.b - 0.6 + (n - 0.5) * 3), Y = py((height(b.b) ?? even(b.b)) - 0.5 - (1 + 5 * n) * q), r = (0.5 + 1.1 * n) * k * (0.4 + 0.8 * q); c.moveTo(X + r, Y); c.arc(X, Y, r, 0, TAU); } c.fill(); }
+    } c.globalAlpha = 1;
+    // the face that is left standing, and the next crack running down it
+    const F = face(next, 22).filter(q => q[1] > sea - 1.5); F.push([F[F.length - 1][0] + 0.3, sea - 0.6]); c.fillStyle = FRESH; c.beginPath(); for (const q of F) c.lineTo(px(q[0]), py(q[1])); for (const [n, q] of [...F.entries()].reverse()) c.lineTo(px(q[0] + (n ? 0.4 + 0.8 * hash(next * 13 + n) : 0.4)), py(q[1] - (n ? 0 : 0.1))); c.fill();
+    if (!ch.out) { const go = clamp((ch.x - bound(next) + 6) / (brk.w + 4), 0, 1), D = Math.min(brk.thick, 13) * go, N = face(next + 1, Math.max(0.5, D)); if (go > 0.05 && height(bound(next + 1)) != null) { c.fillStyle = look.pit[0]; c.beginPath(); for (const [n, q] of N.entries()) c.lineTo(px(q[0] - 0.34 * (1 - n / N.length) * (0.4 + go)), py(q[1])); for (const [n, q] of [...N.entries()].reverse()) c.lineTo(px(q[0] + 0.34 * (1 - n / N.length) * (0.4 + go)), py(q[1])); c.fill(); } }
   }
 
   return {
     /** Where the ice has gone already, so there is nothing left to draw. */
-    lost: sim => (sim.chase && sim.chase.kind !== 'avalanche' ? sim.chase.x : -1e9),
+    lost: () => (shelf && next ? bound(next) : -1e9), advance,
+    /** The broken edge itself, as a path round everything that still stands. */
+    edge(c, v) { const F = face(next, 22), { px, py } = v; c.beginPath(); c.moveTo(px(F[0][0]), -20); for (const q of F) c.lineTo(px(q[0]), py(q[1])); c.lineTo(px(F[F.length - 1][0]), v.H + 30); c.lineTo(v.W + 30, v.H + 30); c.lineTo(v.W + 30, -20); c.closePath(); },
     /** Behind the ice: the inside of a cave, and warm air rising out of a rift. */
     behind(c, v) {
       const { px, py, k, t, x0, x1, H } = v;
@@ -118,7 +154,7 @@ export function makeDrama(course, look) {
       }
     },
     chase(c, v, sim) {
-      const ch = sim.chase; if (!ch) return; if (ch.kind !== 'avalanche') return breaking(c, v, ch, clamp(1 - ch.out, 0, 1)); const fade = clamp(1 - (ch.out - 1.6) / 1.4, 0, 1); if (fade <= 0) return;
+      const ch = sim.chase; if (!ch) return; if (ch.kind !== 'avalanche') return breaking(c, v, ch); const fade = clamp(1 - (ch.out - 1.6) / 1.4, 0, 1); if (fade <= 0) return;
       avalanche(c, v, ch, fade);
     },
     /** `found` marks the ones you already have at home: they are still there, but faint. */

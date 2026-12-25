@@ -15,17 +15,17 @@ export const LEVELS = [
     ],
   },
   {
-    id: 'moonrise', sight: 'domes', name: 'Moonrise', sub: 'Thin ice under a low moon', look: LOOKS.moon, seed: 8, grade: 0.058, key: 5,
+    id: 'moonrise', sight: 'domes', name: 'Moonrise', sub: 'Black ice under a low moon', look: LOOKS.moon, seed: 8, grade: 0.058, key: 5,
     phrases: [
-      ['glide', 80], ['gap', 'S'], ['thinice', 56], ['hills', 2], ['relic', 'far'], ['arch'], ['gap', 'M'], ['rest', 90], ['glaze', 90], ['ice', { count: 2 }], ['high', 3], ['thinice', 64], ['gap', 'M'], ['rest', 90],
+      ['glide', 80], ['gap', 'S'], ['blackice', 56], ['hills', 2], ['relic', 'far'], ['arch'], ['gap', 'M'], ['rest', 90], ['glaze', 90], ['ice', { count: 2 }], ['high', 3], ['blackice', 64], ['gap', 'M'], ['rest', 90],
       ['title', 'Under the ice'], ['cave', 220], ['relic', 'roof'], ['gap', 'S'], ['cave', 240], ['drop', 18], ['title', 'Out under the stars', 'shower'], ['hills', 3, { size: 12 }],
-      ['rest', 80], ['thinice', 70], ['gap', 'M'], ['ice', { flat: true }], ['slots', 3], ['gap', 'L'], ['relic', 'ledge'], ['drop', 16], ['glide', 90],
+      ['rest', 80], ['blackice', 70], ['gap', 'M'], ['ice', { flat: true }], ['slots', 3], ['gap', 'L'], ['relic', 'ledge'], ['drop', 16], ['glide', 90],
     ],
   },
   {
     id: 'green-road', wide: 5, sight: 'ship', name: 'The green road', sub: 'Northern lights from edge to edge', look: LOOKS.green, seed: 15, grade: 0.06, key: 2,
     phrases: [
-      ['glide', 70], ['hills', 2], ['gap', 'M'], ['gap', 'M'], ['relic', 'ledge'], ['high', 3], ['relic', 'deck'], ['ice'], ['rest', 100], ['slots', 3], ['drop', 18], ['arch'], ['gap', 'L'], ['rest', 90], ['hills', 3], ['thinice', 60], ['ice', { count: 2 }], ['gap', 'M'], ['glaze', 90], ['gap', 'L'],
+      ['glide', 70], ['hills', 2], ['gap', 'M'], ['gap', 'M'], ['relic', 'ledge'], ['high', 3], ['relic', 'deck'], ['ice'], ['rest', 100], ['slots', 3], ['drop', 18], ['arch'], ['gap', 'L'], ['rest', 90], ['hills', 3], ['blackice', 60], ['ice', { count: 2 }], ['gap', 'M'], ['glaze', 90], ['gap', 'L'],
       ['rest', 110], ['title', 'Warm air over black water'], ['rift', 92], ['glide', 40], ['rift', 104], ['relic', 'sky'], ['hills', 1], ['rift', 160], ['rest', 90], ['bridge', 80], ['gap', 'M'], ['glide', 70],
     ],
   },
@@ -40,8 +40,8 @@ export const LEVELS = [
   {
     id: 'sea-smoke', bare: true, hard: true, wide: 10, sight: 'whale', name: 'Sea smoke', sub: 'Broken ice in the fog', look: LOOKS.dusk, seed: 37, grade: 0.058, key: 10,
     phrases: [
-      ['rest', 90], ['gap', 'M'], ['thinice', 64], ['slots', 4], ['gap', 'M'], ['arch'], ['bridge', 90], ['relic', 'low'], ['gap', 'L'], ['rest', 90], ['thinice', 72], ['hills', 2], ['ice', { count: 2 }], ['gap', 'M'], ['gap', 'L'], ['relic', 'sky'], ['rest', 90], ['high', 3, { len: 38, gap: 34 }], ['slots', 4], ['arch'], ['thinice', 64], ['gap', 'L'], ['rest', 90],
-      ['chase', 'breakup', 27, 'The floe is splitting'], ['thinice', 60], ['slots', 4], ['gap', 'M'], ['thinice', 60], ['slots', 5], ['relic', 'far'], ['ice', { flat: true }], ['gap', 'L'], ['slots', 3], ['gap', 'M'], ['glide', 50], ['safe'], ['rest', 110],
+      ['rest', 90], ['gap', 'M'], ['blackice', 64], ['slots', 4], ['gap', 'M'], ['arch'], ['bridge', 90], ['relic', 'low'], ['gap', 'L'], ['rest', 90], ['blackice', 72], ['hills', 2], ['ice', { count: 2 }], ['gap', 'M'], ['gap', 'L'], ['relic', 'sky'], ['rest', 90], ['high', 3, { len: 38, gap: 34 }], ['slots', 4], ['arch'], ['blackice', 64], ['gap', 'L'], ['rest', 90],
+      ['chase', 'breakup', 27, 'The floe is splitting'], ['blackice', 60], ['slots', 4], ['gap', 'M'], ['blackice', 60], ['slots', 5], ['relic', 'far'], ['ice', { flat: true }], ['gap', 'L'], ['slots', 3], ['gap', 'M'], ['glide', 50], ['safe'], ['rest', 110],
     ],
   },
   {
@@ -54,14 +54,14 @@ export const LEVELS = [
   {
     id: 'whiteout', bare: true, wide: 17, hard: true, sight: 'mast', name: 'Whiteout', sub: 'A storm is coming up behind you', look: LOOKS.storm, seed: 52, grade: 0.064, key: 8, storm: { head: 110, speed: 30 },
     phrases: [
-      ['glide', 90], ['gap', 'M'], ['arch'], ['hills', 2], ['ice', { count: 2 }], ['high', 2], ['relic', 'deck'], ['gap', 'L'], ['rest', 90], ['slots', 3], ['glaze', 90], ['ice', { flat: true }], ['drop', 18], ['gap', 'M'], ['relic', 'ledge'], ['arch'], ['gap', 'L'], ['rest', 80], ['hills', 3], ['thinice', 64], ['bridge', 80], ['gap', 'XL'],
+      ['glide', 90], ['gap', 'M'], ['arch'], ['hills', 2], ['ice', { count: 2 }], ['high', 2], ['relic', 'deck'], ['gap', 'L'], ['rest', 90], ['slots', 3], ['glaze', 90], ['ice', { flat: true }], ['drop', 18], ['gap', 'M'], ['relic', 'ledge'], ['arch'], ['gap', 'L'], ['rest', 80], ['hills', 3], ['blackice', 64], ['bridge', 80], ['gap', 'XL'],
       ['rest', 80], ['hills', 2, { size: 13 }], ['slots', 4], ['drop', 22], ['gap', 'L'], ['title', 'It has caught your scent'], ['plunge', 200, 56], ['gap', 'M'], ['ice', { count: 2 }], ['gap', 'L'], ['relic', 'sky'], ['drop', 20], ['gap', 'XL'], ['glide', 80],
     ],
   },
   {
     id: 'solar-storm', bare: true, wide: 20, hard: true, sight: 'observatory', name: 'Solar storm', sub: 'The whole sky is moving', look: LOOKS.solar, seed: 66, grade: 0.068, key: 1,
     phrases: [
-      ['rest', 90], ['drop', 16], ['hills', 2, { size: 12 }], ['gap', 'L'], ['bridge', 90], ['slots', 4], ['drop', 22], ['gap', 'XL'], ['relic', 'sky'], ['rest', 90], ['arch'], ['thinice', 72], ['ice', { flat: true, count: 2 }], ['gap', 'L'], ['hills', 3, { size: 14, wide: 104 }], ['relic', 'far'], ['rest', 90], ['chase', 'avalanche', 28, 'The mountain is waking'], ['glaze', 100], ['gap', 'XL'], ['arch'], ['high', 3, { len: 38, gap: 36 }], ['gap', 'L'], ['drop', 22], ['gap', 'XL'], ['safe'],
+      ['rest', 90], ['drop', 16], ['hills', 2, { size: 12 }], ['gap', 'L'], ['bridge', 90], ['slots', 4], ['drop', 22], ['gap', 'XL'], ['relic', 'sky'], ['rest', 90], ['arch'], ['blackice', 72], ['ice', { flat: true, count: 2 }], ['gap', 'L'], ['hills', 3, { size: 14, wide: 104 }], ['relic', 'far'], ['rest', 90], ['chase', 'avalanche', 28, 'The mountain is waking'], ['glaze', 100], ['gap', 'XL'], ['arch'], ['high', 3, { len: 38, gap: 36 }], ['gap', 'L'], ['drop', 22], ['gap', 'XL'], ['safe'],
       ['rest', 120], ['title', 'The Rift'], ['plunge', 220, 62], ['rift', 250, { drafts: 3, drop: 14 }], ['relic', 'ledge'], ['drop', 22], ['hills', 2, { size: 13 }], ['rest', 120],
     ],
   },
@@ -73,7 +73,7 @@ export function longNight(day) {
   const names = ['green', 'moon', 'day', 'dusk', 'snow', 'solar', 'dawn', 'storm'], look = LOOKS[names[day % names.length]], phrases = [['glide', 100]];
   let last = '';
   for (let i = 0; i < 62; i++) {
-    const hard = Math.min(1, i / 40), bag = ['glide', 'hills', 'hills', 'rollers', 'ice', 'ice', 'gap', 'gap', 'gap', 'bridge', 'high', 'arch', 'slots', 'drop', 'thinice', 'powder', 'glaze', 'plunge', 'rift'];
+    const hard = Math.min(1, i / 40), bag = ['glide', 'hills', 'hills', 'rollers', 'ice', 'ice', 'gap', 'gap', 'gap', 'bridge', 'high', 'arch', 'slots', 'drop', 'blackice', 'powder', 'glaze', 'plunge', 'rift'];
     let p = pick(bag); while (p === last) p = pick(bag); last = p; if (i % 9 === 8) p = 'rest';
     if (p === 'gap') phrases.push([p, pick(hard < 0.2 ? ['S', 'M'] : hard < 0.55 ? ['M', 'M', 'L'] : ['M', 'L', 'L', 'XL'])]);
     else if (p === 'ice') phrases.push([p, { count: R() < hard * 0.6 ? 2 : 1, flat: R() < hard * 0.5 }]);

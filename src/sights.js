@@ -1,5 +1,5 @@
 // One thing to look at in the distance on each crossing, passed slowly in the quiet stretches.
-import { alpha, clamp, lerp, mix, TAU } from './util.js';
+import { alpha, clamp, mix, TAU } from './util.js';
 
 const line = (c, pts) => { c.beginPath(); for (const p of pts) c.lineTo(p[0], p[1]); };
 const glow = (c, x, y, r, col, a) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, alpha(col, a)); g.addColorStop(1, alpha(col, 0)); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); };
@@ -38,16 +38,22 @@ const SIGHTS = {
   observatory(c, t, col, lit) { c.fillStyle = col; c.fillRect(-26, -30, 52, 36); c.beginPath(); c.arc(0, -30, 28, Math.PI, 0); c.fill(); c.save(); c.translate(0, -34); c.rotate(-0.9 + 0.14 * Math.sin(t * 0.2)); c.fillStyle = lit; c.globalAlpha = 0.85; c.fillRect(6, -4.5, 34, 9); c.restore(); c.fillStyle = '#ffcf9a'; c.fillRect(-6, -10, 7, 13); c.fillStyle = col; c.fillRect(26, -14, 34, 20); c.fillStyle = '#ffcf9a'; c.fillRect(38, -8, 5, 5); c.fillRect(48, -8, 5, 5); },
 };
 
-/** Draws whatever stands near here, a long way back. */
-export function drawSights(c, v, course, look, dt) {
-  const s = course.def.sight; if (!s || !SIGHTS[s]) return;
-  const par = 2.5;
+/**
+ * Whatever stands near here, a long way back. It belongs to the painted country: out at sea it is on the water between the two rows of icebergs, on land it is on the flat
+ * in front of the last hills. It slides and rises exactly as anything at that distance does, so it never seems to float.
+ */
+export function drawSights(c, v, course, look, lift) {
+  const s = course.def.sight; if (!s || !SIGHTS[s]) return; const u = v.H / 400, far = look.land[look.land.length - 2], near = look.land[look.land.length - 1], sea = near.kind === 'bergs';
+  const par = sea ? (far.par + near.par) / 2 : near.par * 1.12, Y = sea ? (far.base + near.base) / 2 * u : (near.base + 9 - (look.knoll || 0)) * u + lift * (0.2 + 0.25 * near.par);
   for (const [a, b] of course.sightsAt) {
-    const X = v.W * 0.62 + ((a + b) / 2 - v.camX) * par; if (X < -160 || X > v.W + 200) continue;
-    // Stand it just behind the ground line, moving gently so it never bobs with every roller.
-    const at = v.py(course.even(v.wx(clamp(X, 0, v.W)))) - 7; v.sightY = v.sightY == null ? at : lerp(v.sightY, at, 1 - Math.exp(-dt * 1.4));
-    const Y = v.sightY;
-    if (s !== 'whale') { c.fillStyle = look.ridges[1]; c.beginPath(); c.moveTo(X - 420, Y + 210); c.bezierCurveTo(X - 230, Y + 60, X - 150, Y - 5, X, Y - 5); c.bezierCurveTo(X + 150, Y - 5, X + 230, Y + 60, X + 420, Y + 210); c.fill(); }
-    c.save(); c.translate(X, Y - 2); c.scale(0.92, 0.92); SIGHTS[s](c, v.t, s === 'domes' ? mix(look.ridges[2], look.ridges[0], 0.55) : look.ridges[2], look.snow[0]); c.restore();
+    const X = v.W * 0.6 + ((a + b) / 2 - v.camX) * par; if (X < -160 || X > v.W + 200) continue; c.save(); c.translate(X, Y); c.scale(0.92 * u, 0.92 * u);
+    const col = s === 'domes' ? mix(look.ridges[2], look.ridges[0], 0.55) : s === 'ship' ? mix(look.ridges[0], look.snow[1], 0.6) : look.ridges[2];
+    if (sea && s !== 'whale') { // a low black skerry with the swell breaking on it, and its shadow on the water
+      c.fillStyle = alpha(col, 0.28); for (let i = 0; i < 7; i++) c.fillRect(-46 + 9 * Math.sin(i * 2.6 + v.t * 0.9) + i * 3, 8 + i * 4.2, 100 - i * 9, 1.6);
+      c.fillStyle = col; line(c, [[-64, 7], [-52, 0], [-34, -3], [-22, -1], [-8, -7], [30, -7], [44, -2], [58, 1], [76, 7]]); c.fill(); c.fillStyle = alpha(look.snow[0], 0.75); for (const [x, w] of [[-66, 26], [-18, 34], [38, 40]]) c.fillRect(x + 2 * Math.sin(v.t * 0.8 + x), 6, w, 1.6);
+      c.translate(8, -8);
+    } else if (!sea) { c.fillStyle = mix(near.mist, look.snow[1], 0.22); c.beginPath(); c.moveTo(-150, 9); c.bezierCurveTo(-90, 7, -70, 0, 0, 0); c.bezierCurveTo(80, 0, 100, 7, 170, 9); c.fill();
+      if (look.knoll) { const h = look.knoll + 40; c.beginPath(); c.moveTo(-420, h); c.bezierCurveTo(-250, h * 0.5, -170, 0, 0, 0); c.bezierCurveTo(170, 0, 260, h * 0.5, 440, h); c.fill(); } }
+    SIGHTS[s](c, v.t, col, look.snow[0]); c.restore();
   }
 }

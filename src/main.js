@@ -14,7 +14,7 @@ import { MOVES, snowFor, showMove, makePractice } from './moves.js';
 import { makeRecorder, keepGhost, loadGhost } from './ghost.js';
 import { save, NIGHT_NEEDS, OPEN_ALL } from './save.js';
 
-export const VERSION = '0.22.0';
+export const VERSION = '0.23.0';
 const HELP = [0, 2.2, 5], STEP = 1 / 120;
 const FLOW_GOAL = 0.5;
 const FRESH = ['moves', 'ride', 'result'];   // screens whose landscape isn't the menu's
@@ -115,7 +115,7 @@ const shelterAt = x => { let at = 0; for (const [a] of sim.course.rests) if (a >
 
 /** After a run that ended early: the one move that would have helped most. */
 function advice() {
-  const n = sim.woes, worst = Object.keys(n).sort((a, b) => n[b] - n[a])[0], say = { fall: ['big', 'For a wide chasm, come in low and fast, then swing the kite right up as you let go.'], hard: ['soft', 'Swing the kite up just before you touch down. It takes the weight out of the landing.'], tumble: ['slope', 'Hold your left thumb and slide it in the air, until the mark on the snow lights up.'], ice: ['jump', 'Hold your left thumb early, and let go at the arrow sign before the ice.'], water: ['light', 'Cross thin ice fast, or raise the kite so your skis barely touch.'], swept: ['fast', 'With something coming down behind you, keep the kite low and jump only when you must.'], tips: ['tuck', 'Slide your thumb back to the middle before deep snow. A tuck catches your tips there.'], snag: ['under', 'Bring the kite right down well before low ice.'] }[worst];
+  const n = sim.woes, worst = Object.keys(n).sort((a, b) => n[b] - n[a])[0], say = { fall: ['big', 'For a wide chasm, come in low and fast, then swing the kite right up as you let go.'], hard: ['soft', 'Swing the kite up just before you touch down. It takes the weight out of the landing.'], tumble: ['slope', 'Hold your left thumb and slide it in the air, until the mark on the snow lights up.'], ice: ['jump', 'Hold your left thumb early, and let go at the arrow sign before the ice.'], swept: ['fast', 'With something coming down behind you, keep the kite low and jump only when you must.'], tips: ['tuck', 'Slide your thumb back to the middle before deep snow. A tuck catches your tips there.'], snag: ['under', 'Bring the kite right down well before low ice.'] }[worst];
   return say ? { move: MOVES.findIndex(m => m.id === say[0]), text: say[1] } : null;
 }
 

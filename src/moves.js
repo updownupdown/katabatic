@@ -7,7 +7,7 @@ import { LEVELS } from './levels.js';
 
 const LOW = 0.12, HIGH = 1.3;
 const landed = e => ['silk', 'land', 'heavy', 'sloppy'].includes(e.type);
-/** Seconds until the snow, as the dots see it. */
+/** Seconds until the snow. */
 const toGo = s => (s.aim ? s.aim.t : 9);
 const level = s => (!s.aim || s.air < 0.25 ? 0 : wrapAngle(s.pitch - Math.atan(s.aim.slope)));
 
@@ -24,11 +24,11 @@ export const MOVES = [
     snow: [['rest', 90], ['gap', 'L']], back: 85, end: 130, ride: (s, d, m) => { if (s.ground && d < 5) m.up = 1; const hold = s.ground && d < s.vx * 0.75 && d > 1.6; return { kite: m.up && !(s.ground && s.x > m.x + 40) ? HIGH : (m.x = s.x, LOW), hold }; }, ok: (s, e) => e && landed(e) && s.x - s.jumpX > 62 },
   { id: 'soft', name: 'Soft landing', how: 'Keep the kite low to drop, then swing it up just before the snow.', when: 'After a high jump or a cliff. A heavy landing scrubs off your speed.', look: 3, need: 2,
     snow: [['rest', 70], ['drop', 24]], back: 50, end: 130, ride: (s, d, m) => { if (!s.ground && s.air > 0.3 && toGo(s) < 0.95) m.up = s.t; return { kite: s.t - (m.up ?? -9) < 0.9 ? HIGH : LOW }; }, ok: (s, e, m) => { if (!s.ground) { m.low = Math.min(m.low ?? 9, s.want); } if (e && landed(e)) { const good = s.air > 0.9 && e.v < 12 && m.low < 0.5 && s.want > 0.8; m.low = 9; return good; } } },
-  { id: 'slope', name: 'Match slope', how: 'In the air, hold your left thumb and slide it: forward tips you down, back tips you up.', when: 'Every landing. Lean the way the ground goes, like the wands, and you keep your speed.', look: 2, need: 3,
+  { id: 'slope', name: 'Match slope', how: 'In the air, hold your left thumb and slide it: forward tips you down, back tips you up.', when: 'Every landing. Lean the way the ground goes and you keep your speed. The flags after big jumps lean the same way.', look: 2, need: 3,
     snow: [['rest', 70], ['gap', 'M']], back: 65, end: 120, ride: (s, d, m) => { if (s.ground) return { kite: d < 5 ? 1 : 0.2, hold: d < s.vx * 0.75 && d > 1.6 }; if (s.air < 0.6) return { kite: 1, hold: true, lean: -0.75, fixed: true }; return { kite: 0.9 }; }, ok: (s, e) => e?.type === 'silk' && s.air > 0.7 },
-  { id: 'tuck', name: 'Tuck', how: 'Downhill, hold your left thumb and slide it forward.', when: 'Wherever the wands lean forward. It is your highest speed, but in deep snow your tips catch.', look: 5, need: 1,
+  { id: 'tuck', name: 'Tuck', how: 'Downhill, hold your left thumb and slide it forward.', when: 'On any long way down. It is your highest speed, but in deep snow your tips catch.', look: 5, need: 1,
     snow: [['glaze', 140], ['rest', 60]], back: 0, end: 175, ride: s => ({ kite: LOW, hold: s.t > 1.3, lean: s.t > 1.3 ? 1 : 0 }), ok: (s, e, m, dt) => (m.t = (m.t || 0) + (s.ground && s.lean > 0.6 ? dt : 0)) > 2.5 && !m.did && (m.did = true) },
-  { id: 'dig', name: 'Dig in', how: 'Up a ramp, hold your left thumb and slide it back, then let go at the edge.', when: 'Wherever the wands lean back. The jump springs much higher. On flat snow it only brakes you.', look: 4, need: 2,
+  { id: 'dig', name: 'Dig in', how: 'Up a ramp, hold your left thumb and slide it back, then let go at the edge.', when: 'Before any edge you want to clear. The jump springs much higher. On flat snow it only brakes you.', look: 4, need: 2,
     snow: [['rest', 90], ['ice', { count: 2, tall: 3.6 }], ['gap', 'S']], back: 75, end: 110, ride: (s, d) => ({ kite: s.ground && d > 5 ? LOW : 1.1, hold: s.ground && d < s.vx * 0.8 && d > 1.6, lean: s.ground && d < s.vx * 0.55 ? -1 : 0 }), ok: (s, e, m) => { if (s.ground) m.load = Math.max(s.load, (m.load || 0) * 0.98); if (e?.type === 'pop' && m.load > 1.2) { m.load = 0; return true; } } },
   { id: 'loop', name: 'Kite loop', how: 'Flick your right thumb sideways. The kite whips round and hauls you.', when: 'When a jump is falling short. The kite needs five seconds before the next one.', look: 7, need: 2,
     snow: [['rest', 80], ['gap', 'L']], back: 75, end: 130, ride: (s, d, m) => { const go = !s.ground && s.air > 0.75 && !m.go; if (go) m.go = 1; return { kite: s.ground && d > 6 ? 0.3 : 1, hold: s.ground && d < s.vx * 0.7 && d > 1.6, loop: go ? 1 : 0 }; }, ok: (s, e) => e?.type === 'loop' && !s.ground },
@@ -36,8 +36,8 @@ export const MOVES = [
     snow: [['rest', 80], ['gap', 'M'], ['drop', 24]], back: 70, end: 260, ride: (s, d, m) => { if (s.ground) return { kite: d < 5 ? HIGH : 0.15, hold: d < s.vx * 0.75 && d > 1.6 }; if (s.air < 0.1) m.go = toGo(s) > 1.9; if (m.go && s.turned < 5.4) return { kite: HIGH, hold: true, lean: -1, fixed: true }; return { kite: 0.9 }; }, ok: (s, e) => e?.type === 'flipped' },
   { id: 'under', name: 'Duck under', how: 'Bring the kite right down before low ice.', when: 'For arches, and to shoot the fast ice under a bridge.', look: 1, need: 2,
     snow: [['rest', 90], ['arch'], ['rest', 40]], back: -10, end: 190, ride: s => { const D = s.course.decks.find(q => q.x1 > s.x - 14); return { kite: D && D.x0 - s.x < 48 ? LOW : 0.95 }; }, ok: (s, e) => e?.type === 'under' },
-  { id: 'light', name: 'Ride light', how: 'Raise the kite until your skis barely touch.', when: 'Over thin ice and deep snow. With enough speed you can just run for it instead.', look: 1, need: 2,
-    snow: [['rest', 80], ['thinice', 64], ['rest', 60]], back: -10, end: 235, ride: s => { const q = s.course.thin.find(z => z.x1 > s.x); return { kite: q && q.x0 - s.x < 10 ? 1.05 : LOW }; }, ok: (s, e, m) => { const q = s.course.thin.find(z => s.x > z.x0 && s.x < z.x1); if (q) m.on = q; else if (m.on && s.x > m.on.x1) { m.on = null; return s.lost <= 0; } } },
+  { id: 'light', name: 'Ride light', how: 'Raise the kite until your skis barely touch.', when: 'Over deep snow, which drags at your skis. The less you weigh, the less speed it takes.', look: 1, need: 2,
+    snow: [['rest', 80], ['powder', 64], ['rest', 60]], back: -10, end: 235, ride: s => { const q = s.course.powder.find(z => z[1] > s.x); return { kite: q && q[0] - s.x < 10 ? 1.05 : LOW }; }, ok: (s, e, m, dt) => { const q = s.course.powder.find(z => s.x > z[0] && s.x < z[1]); if (q) { if (m.on !== q) { m.on = q; m.w = m.n = 0; } m.w += (s.ground ? s.weight : 0) * dt; m.n += dt; } else if (m.on && s.x > m.on[1]) { m.on = null; return s.lost <= 0 && m.w / m.n < 0.5; } } },
 ];
 
 const made = new Map();

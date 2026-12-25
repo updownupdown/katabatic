@@ -8,8 +8,9 @@ A kite-skiing game for phones. A katabatic wind is one that runs down off an ice
 
 - **Right thumb, the kite.** Low, it pulls you along and you hug the snow. High, it lifts your weight and you fly, slowing down all the while. The kite feels your own speed, so speed gathered low is what buys a big lift when you swing it up: over a chasm, over a hill, onto a bridge. Flick sideways to loop the kite for a burst.
 - **Left thumb, the skis.** Hold to press down, let go to jump. While you hold, slide forward to tuck and go faster, or back to dig in: slower, but a higher jump. In the air the same slide turns you, so your skis can meet the slope.
-- **Faint dots** show where you would land with the kite where it is now.
-- **Trouble.** Chasms, crevasses and thin ice each cost a rope, and you have three. The far side of a chasm has a ledge or two, so a near miss costs speed and nothing else. Arches and icicles catch a high kite.
+- **Signs.** Arrows stand where you jump. A flag stands where you come down from a wide chasm or a high cliff. Loose flakes go as fast as the wind, which pulls a little harder in a gust.
+- **Trouble.** Chasms, crevasses and standing ice each cost a rope, and you have three. The far side of a chasm has a ledge or two, so a near miss costs speed and nothing else. Arches and icicles catch a high kite.
+- **Ice underfoot.** Blue ice is the fastest, black ice is half as slippery. Neither ever breaks. Deep snow drags.
 - **Flow.** Speed, clean landings and lights build it. The northern lights and the music grow with it, and a full measure earns a rope back.
 
 On a computer: up and down arrows fly the kite, left and right loop it, space is the left thumb, A and D lean.
@@ -26,7 +27,7 @@ Plain JavaScript modules and one 2D canvas. No framework, no build step for deve
 
 | File | What it does |
 | --- | --- |
-| `src/course.js` | Turns a list of phrases (hills, gap, bridge, thin ice…) into ground and trouble |
+| `src/course.js` | Turns a list of phrases (hills, gap, bridge, black ice…) into ground and trouble |
 | `src/levels.js` | The crossings: colours, weather and phrases |
 | `src/sim.js` | The physics, with no drawing in it |
 | `src/bot.js` | Riders that lay out the lights, play the title screen and test each crossing |

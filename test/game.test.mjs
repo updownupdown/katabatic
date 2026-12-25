@@ -84,3 +84,7 @@ test('the line on every card is the course you ride', async () => {
 test('the kite catches at most once on one long ramp', () => {
   for (const def of LEVELS) { const co = strewLights(buildCourse(def)), first = co.decks.filter((d, i, a) => d.kind !== 'arch' && (!i || a[i - 1].run !== d.run)); for (const d of first) { const end = Math.max(...co.decks.filter(q => q.run === d.run).map(q => q.x1)), s = makeSim(co, { from: d.x0 - 3, ropes: 99 }); let n = 0; for (let k = 0; k < 4000 && s.x < end && !s.lost; k++) { s.step(DT, { kite: 1.1, hold: false, lean: 0 }); n += s.events.filter(e => e.type === 'snag').length; s.events.length = 0; } assert.ok(n <= 1, `${def.id}: ${n} times`); } }
 });
+
+test('black ice holds, however slowly and heavily you cross it', () => {
+  for (const def of LEVELS) { const co = strewLights(buildCourse(def)); for (const [a, b] of co.black) { const s = makeSim(co, { from: a - 4, ropes: 99 }); s.vx = 6; for (let k = 0; k < 6000 && s.x < b; k++) { s.step(DT, { kite: 0.75, hold: true, lean: -1 }); assert.ok(!s.lost || s.how === 'swept', `${def.id} at ${a}`); s.events.length = 0; } } }
+});

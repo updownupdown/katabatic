@@ -20,7 +20,7 @@ const CHASMS = {
 
 export function buildCourse(def) {
   const R = rng(def.seed || 1), rnd = (a, b) => a + (b - a) * R();
-  const pts = [], gaps = [], ice = [], powder = [], glaze = [], thin = [], decks = [], drops = [], lips = [], arcs = [], rests = [], safe = [], drafts = [], chases = [], moments = [], wants = [];
+  const pts = [], gaps = [], ice = [], powder = [], glaze = [], black = [], decks = [], drops = [], lips = [], arcs = [], rests = [], safe = [], drafts = [], chases = [], moments = [], wants = [];
   let X = -80, Y = 6, stood = false;
   const grade = def.grade ?? 0.06;
   const at = (dx, dy, m) => { X += dx; Y += dy; pts.push({ x: X, y: Y, m }); };
@@ -97,8 +97,8 @@ export function buildCourse(def) {
       mark(); at(34, -3.2, -0.07); const x0 = X, y0 = Y; at(26, -1.8, -0.06); at(16, -1, -0.05);
       const base = y0 - 0.6; decks.push({ x0: x0 + 4, x1: x0 + 12, y0: base + 11.6, m: 0, thick: 2.6, kind: 'arch', foot: base - 2, top: () => base + 11.6 });
     },
-    /** Thin ice over black water. Cross it fast, or keep your weight off it. */
-    thinice(len = 64) { mark(); at(16, -2, -0.08); const x0 = X; at(len * 0.5, -len * 0.012, -0.012); at(len * 0.5, -len * 0.012, -0.012); thin.push({ x0, x1: X, crack: 0 }); at(18, -1.3, -0.07); },
+    /** Black ice: a frozen pool, smooth and fast. It holds. */
+    blackice(len = 64) { mark(); at(16, -2, -0.08); const x0 = X; at(len * 0.5, -len * 0.012, -0.012); at(len * 0.5, -len * 0.012, -0.012); black.push([x0, X]); at(18, -1.3, -0.07); },
     /** The ground simply stops, and starts again lower down. */
     drop(h = 16) { mark(); at(30, -3.4, -0.1); at(14, 0.2, 0.08); lips.push({ x: X, kind: 'drop' }); const lip = X; drops.push({ x: X, h }); at(2.4, -h, -0.7); at(34, -15, -0.36); at(44, -7, -0.06); arcs.push([lip - 1, lip + 44]); },
     /** Deep snow. It drags at you unless the kite holds you up, and it catches your tips if you tuck. */
@@ -160,7 +160,7 @@ export function buildCourse(def) {
   for (const [name, ...args] of def.phrases) phrases[name](...args);
   const len = X + 40;
   at(50, -1.6, -0.02); at(60, -1, 0); at(240, -2, 0);
-  return finish(def, { pts, gaps, ice, powder, glaze, thin, decks, drops, lips, arcs, rests, safe, drafts, chases, moments, wants, len });
+  return finish(def, { pts, gaps, ice, powder, glaze, black, decks, drops, lips, arcs, rests, safe, drafts, chases, moments, wants, len });
 }
 
 function finish(def, c) {

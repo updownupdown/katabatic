@@ -1,47 +1,24 @@
 // Weather drawn over the ice: blowing snow, flakes, ground drift, fog and glitter.
-import { clamp, lerp, hash, alpha, TAU } from './util.js';
+import { lerp, hash, alpha, TAU } from './util.js';
+import { windAt } from './sim.js';
 
 export function makeWeather(look) {
-  const w = look.weather || {}, streaks = [], flakes = [], glints = [], drifts = [];
-  const nS = Math.round(34 * (w.streaks ?? 1)), nF = Math.round(120 * (w.snow ?? 0)), nG = Math.round(46 * (w.motes ?? 0)), nD = Math.round(26 * (w.drift ?? 0));
-  for (let i = 0; i < nS; i++) streaks.push({ x: hash(i) * 1100, y: hash(i + 50) * 460, z: 0.45 + hash(i + 99) * 0.75, a: 0.5 });
+  const w = look.weather || {}, loose = [], flakes = [], glints = [];
+  const nL = Math.round(16 * (w.wind ?? 1)), nF = Math.round(120 * (w.snow ?? 0)), nG = Math.round(46 * (w.motes ?? 0));
+  // half of them low over the snow, the rest up where the kite is
+  for (let i = 0; i < nL; i++) loose.push({ x: hash(i * 5) * 200, h: i % 4 < 2 ? 0.5 + 2.2 * hash(i * 9) : 3 + 15 * hash(i * 9), z: 0.8 + 0.4 * hash(i * 3), s: 1.2 + 1.6 * hash(i * 7), p: hash(i) * 6 });
   for (let i = 0; i < nF; i++) flakes.push({ x: hash(i * 2 + 5) * 1100, y: hash(i * 3 + 50) * 460, z: 0.4 + hash(i + 9) * 0.9, p: hash(i) * 6 });
   for (let i = 0; i < nG; i++) glints.push({ x: hash(i * 7 + 3), y: hash(i * 11 + 8), p: hash(i + 1) * 6, s: 0.6 + hash(i + 77) * 1.5 });
-  for (let i = 0; i < nD; i++) drifts.push({ x: hash(i * 5) * 200, h: 0.15 + hash(i * 9) * 1.5, l: 6 + hash(i * 4) * 12, v: 1.15 + hash(i) * 0.5, p: hash(i * 3) * 6 });
-  let fogBand = null;
-  const snowCol = look.snow[0], cream = look.streak || '#ffe9cf';
+  let fogBand = null, blow = 27;
+  const snowCol = look.snow[0];
 
   return {
-    /** Snow on the wind, faint. It follows the shape of the ground, so it lifts where the hills do. */
-    streaks(c, v, dt, sim) {
-      const { W, H, k } = v, w2 = W + 220, h2 = H + 160, { even } = sim.course;
-      for (const far of [true, false]) {
-        c.strokeStyle = far ? snowCol : cream; c.lineWidth = far ? 0.9 : 1.2; c.globalAlpha = far ? 0.15 : 0.2; c.beginPath();
-        for (let i = far ? 0 : 1; i < streaks.length; i += 2) {
-          const p = streaks[i], wx = v.wx(p.x), rise = Math.atan((even(wx + 9) - even(wx - 9)) / 18) * 0.9;
-          p.a = lerp(p.a, 0.05 + rise, 1 - Math.exp(-dt * 5));
-          const sp = 240 * p.z, ca = Math.cos(p.a), sa = Math.sin(p.a);
-          p.x += (sp * ca - sim.vx * k * 0.6 * p.z) * dt; p.y -= sp * sa * dt;
-          p.x = ((p.x + 110) % w2 + w2) % w2 - 110; p.y = ((p.y + 80) % h2 + h2) % h2 - 80;
-          const l = 14 + 26 * p.z; c.moveTo(p.x, p.y); c.lineTo(p.x - l * ca, p.y + l * sa);
-        }
-        c.stroke();
-      }
-      c.globalAlpha = 1;
-    },
-    /** Drift running along the ground like water. */
-    ground(c, v, dt, sim) {
-      if (!drifts.length) return;
-      const span = v.x1 - v.x0 + 40;
-      c.strokeStyle = snowCol; c.lineCap = 'round';
-      drifts.forEach((d, i) => {
-        d.x += (sim.vx * d.v + 9) * dt;
-        const x = v.x0 - 20 + (((d.x - v.x0) % span) + span) % span;
-        c.globalAlpha = 0.2 + 0.4 * hash(i); c.lineWidth = (0.09 + 0.17 * hash(i + 4)) * v.k; c.beginPath();
-        for (let j = 0; j <= 7; j++) { const q = x + d.l * j / 7; c.lineTo(v.px(q), v.py(sim.course.even(q) + d.h * (0.4 + 0.6 * Math.sin(Math.PI * j / 7)) + 0.22 * Math.sin(q * 0.7 + v.t * 5 + d.p))); }
-        c.stroke();
-      });
-      c.globalAlpha = 1;
+    /** The wind, shown by a few loose flakes and nothing else. They go as fast as the wind does: left behind in a lull, streaming past you in a gust. */
+    wind(c, v, dt, sim) {
+      if (!loose.length) return; const { k, t } = v, gust = windAt(sim.x), from = v.x0 - 12, span = v.x1 - v.x0 + 24; c.fillStyle = snowCol; blow = lerp(blow, 27 + 21 * gust, 1 - Math.exp(-dt * 2.5));
+      for (const near of [0, 1]) { c.globalAlpha = near ? 0.85 : 0.5; c.beginPath(); for (let i = near; i < loose.length; i += 2) {
+        const p = loose[i]; p.x += blow * p.z * dt; const x = from + (((p.x - from) % span) + span) % span, y = sim.course.even(x) + p.h + 0.7 * Math.sin(t * p.s + p.p) + 0.3 * Math.sin(t * p.s * 2.3 + p.p * 3), r = (0.1 + 0.11 * p.z) * Math.min(k, 9) * (near ? 1.25 : 0.9); const X = v.px(x), Y = v.py(y); c.moveTo(X + r, Y); c.arc(X, Y, r, 0, TAU);
+      } c.fill(); } c.globalAlpha = 1;
     },
     front(c, v, dt, sim) {
       const { W, H, k, t } = v;
@@ -52,7 +29,7 @@ export function makeWeather(look) {
           c.globalAlpha = layer ? 0.85 : 0.5; c.beginPath();
           for (let i = layer; i < flakes.length; i += 2) {
             const p = flakes[i], z = p.z * (layer ? 1.25 : 0.7);
-            p.x += (55 - sim.vx * k * 0.42 * z + Math.sin(t * 1.4 + p.p) * 14) * dt;
+            p.x += (55 + 45 * windAt(sim.x) - sim.vx * k * 0.42 * z + Math.sin(t * 1.4 + p.p) * 14) * dt;
             p.y += 46 * z * dt;
             p.x = ((p.x + 30) % w2 + w2) % w2 - 30; p.y = ((p.y + 30) % h2 + h2) % h2 - 30;
             const r = 1 + z * 1.7; c.moveTo(p.x + r, p.y); c.arc(p.x, p.y, r, 0, TAU);

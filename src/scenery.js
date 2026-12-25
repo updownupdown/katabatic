@@ -114,13 +114,15 @@ export function makeScenery(look) {
       painted.unshift({ look, k, h, strips }); painted.length = Math.min(painted.length, 2);
     },
     draw(c, camX, lift, between, low = 1e4) {
+      const wet = strips.length && strips[0].L.kind === 'bergs';
       strips.forEach((s, i) => {
-        if (i === strips.length - 1) between?.();
-        const o = ((camX * s.L.par) % s.tw + s.tw) % s.tw, y = s.top + lift * (0.2 + 0.25 * s.L.par);
+        if (wet && i === strips.length - 1) between?.();
+        const o = ((camX * s.L.par) % s.tw + s.tw) % s.tw, y = s.top + (wet ? 0 : lift * (0.2 + 0.25 * s.L.par));   // what floats stays on its water, whatever the hills do
         for (let x = -o; x < W; x += s.tw) { const a = Math.max(0, -x), b = Math.min(s.tw, W - x), q = s.cv.width / s.tw, sh = Math.min(s.cv.height, Math.round(s.cv.height * (low - y) / s.h)); if (b > a && sh > 1) c.drawImage(s.cv, a * q, 0, (b - a) * q, sh, x + a, y, b - a + 0.5, s.h * sh / s.cv.height); }
         // from the top of a high hill you can see past the bottom of the picture: carry its last colour on down
         if (s.L.kind !== 'bergs' && y + s.h < Math.min(low, H)) { c.fillStyle = s.L.mist; c.fillRect(0, y + s.h - 1, W, Math.min(low, H) - y - s.h + 2); }
       });
+      if (!wet) between?.();
     },
   };
 }
