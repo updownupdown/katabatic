@@ -19,7 +19,7 @@ test('the game never leaves full screen by itself, and asks for it back on the n
 });
 
 test('the back gesture pauses a ride and closes a page, and nothing freezes', async () => {
-  const g = await openGame({ w: 915, h: 412, dpr: 1 }); g.frames(5); const alive = () => { const t = g.s.sim.t; g.frames(40); assert.ok(g.s.sim.t !== t, 'the scene still moves'); };
+  const g = await openGame({ w: 915, h: 412, dpr: 1 }); g.frames(5); const alive = () => { g.frames(40); assert.ok(g.s.flat && g.K.back.moving, 'the landscape still moves'); g.tap('kites'); assert.equal(g.s.screen, 'kites', 'and the page still answers'); g.tap('back'); };
   for (const full of [true, false]) {
     g.tap('play'); g.frames(40); if (!full) document.fullscreenElement = null; g.back(); g.frames(5); assert.equal(g.s.screen, 'ride'); assert.equal(g.s.paused, true);
     g.tap('leave'); g.frames(5); if (!full) document.fullscreenElement = null; g.back(); g.frames(5); assert.equal(g.s.screen, 'title'); alive();

@@ -112,7 +112,7 @@ export function makeSim(course, opt = {}) {
     gain(dt * (v > 27 ? 0.02 : v < 17 ? -0.05 : -0.008) - dt * 0.012 * s.flow);
     if (s.flow > 0.88 && !brim) { brim = true; say('full'); if (s.ropes < ROPES && (!course.def.bare || s.streak >= 6)) { s.ropes++; say('rope'); } } else if (s.flow < 0.6) brim = false;
     if (s.flow > IN_FLOW) s.flowTime += dt; s.chainT -= dt; if (s.chainT < 0) s.chain = 0; s.top = Math.max(s.top, v);
-    while (restI < course.rests.length && s.x > course.rests[restI][0] + 20) { restI++; if (s.ropes < ROPES && !course.def.bare) { s.ropes++; say('rope'); } }
+    while (restI < course.rests.length && s.x > course.rests[restI][0] + 20) { const a = course.rests[restI++][0], tent = a > 150 && a < course.len - 220; let heart = 0; if (s.ropes < ROPES && !course.def.bare) { s.ropes++; heart = 1; } if (tent && !course.def.practice) say('shelter', heart); else if (heart) say('rope'); }
     if (st && !s.done) { const d = s.x - s.storm; s.storm += (st.speed + s.t * (st.gain || 0) * (1 + s.t / 380) + clamp((d - st.head) * 0.2, -2, 16)) * dt; s.taken = s.storm > s.x - 2 ? s.taken + dt : Math.max(0, s.taken - dt * 2); if (s.taken > 1.2) { s.done = true; say('caught'); } }
     if (s.x > course.len && !s.done) { s.done = true; s.won = true; say('home'); }
   };
@@ -220,14 +220,14 @@ export function makeSim(course, opt = {}) {
 
   function crash(why) { woe(why); stumble(); s.crashes++; s.down = 0.9; s.load = 0; const v = Math.max(7, speed() * 0.42), k = v / Math.max(1, speed()); s.vx *= k; s.vy *= k; gain(-0.4); say('crash', why);
     // Tumbling toward a chasm costs you once, not twice.
-    if (course.gaps.some(g => g.lip > s.x - 1 && g.lip < s.x + 36)) { s.lost = 1; s.how = 'crash'; s.lostAt = s.x; return; } if (s.ropes > 0 && why !== 'tips' && !course.def.gentle) { s.ropes--; if (s.ropes <= 0) { s.done = true; say('over'); } } }
+    if (course.gaps.some(g => g.lip > s.x - 1 && g.lip < s.x + 36)) { s.lost = 1; s.how = 'crash'; s.lostAt = s.x; return; } if (s.ropes > 0 && why !== 'tips' && !course.def.gentle) { s.ropes--; say('heart', s.ropes); if (s.ropes <= 0) { s.done = true; say('over'); } } }
   function lose(why) { woe(why); stumble(); s.falls++; s.lost = why === 'water' ? 1.15 : 0.95; s.how = why; s.lostAt = s.x; gain(-0.5); say(why); }
   /** Down a hole. The rope brings you back to the last good ground, while you have rope left. */
   function fallen(dt) {
     if (s.done) return;
     s.lost -= dt; s.t += dt; if (s.how === 'crash') { s.vx *= 1 - ease(5, dt); s.x += s.vx * dt; const g = course.gaps.find(q => q.lip > s.lostAt - 1); if (g) s.x = Math.min(s.x, g.lip - 0.5); s.y = land(s.x); } else if (s.how === 'fall') { s.vy -= G * dt; s.y += s.vy * dt; s.x += s.vx * dt * 0.25; } else { s.x += 3 * dt; s.y -= 2.2 * dt; }
     s.pitch -= dt * 1.4; if (st) s.storm += st.speed * 0.4 * dt; if (s.lost > 0) return;
-    s.ropes--; if (s.ropes <= 0) { s.lost = 0.0001; s.done = true; s.dead = true; say('over'); return; }
+    s.ropes--; say('heart', s.ropes); if (s.ropes <= 0) { s.lost = 0.0001; s.done = true; s.dead = true; say('over'); return; }
     let x = 0; for (const q of course.safe) if (q < s.lostAt - 24) x = q;
     s.lost = 0; s.x = x; s.y = land(x); s.vx = 21; s.vy = 21 * slope(x); s.ground = true; s.deck = null; s.pitch = Math.atan(slope(x)); s.th = 0.45; s.tv = 0; s.om = 0; s.snag = 0; s.scrub = s.surge = s.sway = s.sv = 0; s.load = 0; was = false; ledge = null; lightI = 0; if (st) s.storm = Math.min(s.storm, x - 45); if (s.chase && !s.chase.out) s.chase.x = Math.min(s.chase.x, x - 62);
     for (const q of course.thin) { q.crack = 0; q.broke = 0; } for (const b of course.ice) if (b.x > x) { b.broken = 0; } say('back');

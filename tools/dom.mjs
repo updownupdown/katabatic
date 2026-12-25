@@ -16,5 +16,7 @@ if (lib) for (const w of [400, 600, 700]) {
   if (existsSync(f)) lib.GlobalFonts.registerFromPath(f, 'Archivo');
 }
 globalThis.Path2D ??= lib ? lib.Path2D : class {};
+// Pictures load from the repository, at once.
+if (lib && !globalThis.Image) { const { readFileSync } = await import('node:fs'); globalThis.Image = class extends lib.Image { set src(p) { super.src = readFileSync(fileURLToPath(new URL('../' + p, import.meta.url))); } get src() { return super.src; } }; }
 globalThis.document ??= { createElement: () => createCanvas(1, 1) };
 export { createCanvas };

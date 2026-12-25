@@ -6,24 +6,15 @@ import { makeSky } from './sky.js';
 import { makeWeather } from './weather.js';
 import { drawSights } from './sights.js';
 import { makeDrama } from './drama.js';
+import { CORAL, CREAM, INK, WINGS, scarfFor, figureSize, kiteSize, drawSkier, drawKite } from './figure.js';
 
-export const CORAL = '#ff5a43', CREAM = '#ffe9cf', INK = '#04100f';
+export { CORAL, CREAM, INK, WINGS, scarfFor };
 const WIDE = 112;                 // metres across the screen on easy ground
 const LEVEL = 0.7, SKIER_AT = 0.25; // where the ground line and the skier sit, as shares of the screen
 
-/** The rider's own colour, for scarf and helmet: never the kite's, never the skis', and clear of the sky it is seen against. The skis stay coral, so one end of the body is always up and the other down. */
-const TEAL = '#1fe0d0', GOLDEN = '#ffd83d', ROSE = '#ff7fd0';
-export const scarfFor = (kite, look) => (look?.scarf === 'gold' ? (kite === 'albatross' ? ROSE : GOLDEN) : TEAL);
-export const WINGS = {
-  ember: { top: '#ffb39a', main: '#ff5a43', dull: '#8a4a44', rib: '#6f231c' },
-  tern: { top: '#ffffff', main: '#dfe9ea', dull: '#8b9c9c', rib: '#3c4f52' },
-  albatross: { top: '#ffd98c', main: '#f2a32c', dull: '#8a6c3b', rib: '#6a4210' },
-  gale: { top: '#d3b8ff', main: '#8c62e8', dull: '#5a4b7c', rib: '#33206b' },
-};
-
 export function makeView(sim, look, opt = {}) {
   let { course } = sim, { land } = course; let base = opt.at ?? SKIER_AT, stand = base, drama = makeDrama(course, look), chasing = 0, big = null; let wide = opt.wide ?? WIDE; const level = opt.level ?? LEVEL;
-  const sky = makeSky(look), weather = makeWeather(look), wing = WINGS[opt.kite] || WINGS.ember, SCARF = scarfFor(opt.kite, look), scarfEdge = mix(SCARF, '#04100f', 0.72);
+  const sky = makeSky(look), weather = makeWeather(look), wing = WINGS[opt.kite] || WINGS.ember, SCARF = scarfFor(opt.kite, look);
   const S = look.snow, streakCol = look.streak || CREAM, MARK = look.mark || CREAM, TEXT = look.hud || CREAM;
   // Colours of light: the northern lights where there are any, otherwise the sun's or the moon's.
   const GLOW = look.aurora.colours.length ? look.aurora.colours : [[look.light, look.bloom.colour, S[1]], [look.bloom.colour, look.light, S[1]]];
@@ -399,32 +390,13 @@ export function makeView(sim, look, opt = {}) {
   }
 
   function skier(c) {
-    const { k, px, py, t } = v, X = px(sim.x), Y = py(sim.y), s = k / 11 * 1.42 * Math.pow(9.3 / k, 0.42), tumble = sim.down > 0.35;
-    const fwd = Math.max(0, sim.lean), dig = Math.max(0, -sim.lean), air = !sim.ground, th = sim.th, g = 25;
+    const { k, px, py, t } = v, X = px(sim.x), Y = py(sim.y), s = figureSize(k), tumble = sim.down > 0.35;
+    const fwd = Math.max(0, sim.lean), dig = Math.max(0, -sim.lean), air = !sim.ground, g = 25;
     // The body answers the forces: sat back against a low kite, squashed in a dip, stretched out and swinging under a high one.
     squash = lerp(squash, air ? 0.04 : clamp((sim.weight - 0.35) * 0.3, 0, 0.75), 0.25);
     const squat = clamp(squash + sim.crouch * (air ? 0.55 : 0.6) + fwd * 0.12 + kick * 0.1, 0, 1), lean = air ? clamp(sim.sway * 1.5, -0.45, 0.7) + dig * 0.15 - fwd * 0.2 : clamp(Math.atan2(sim.pull, g * Math.max(0.5, sim.weight)) * 1.3, 0, 0.85) + dig * 0.3 - fwd * 0.5;
-    const u = !sim.ground && Math.abs(sim.turned) > 0.7 ? 1 : 0, rot = -sim.pitch + (tumble ? Math.sin(t * 20) * 0.45 * sim.down : 0);
-    c.save(); c.translate(X, Y); if (u > 0) c.translate(0, -13 * s); c.rotate(rot); if (u > 0) c.translate(0, 13 * s); c.scale(s, s); c.lineCap = 'round'; c.lineJoin = 'round';
-    const ink = look.ink || INK;
-    c.beginPath(); c.moveTo(-17, -1.5); c.lineTo(15, -1.5); c.quadraticCurveTo(20, -2, 23, -6); c.globalAlpha = 0.6; c.strokeStyle = ink; c.lineWidth = 5; c.stroke(); c.globalAlpha = 1; c.strokeStyle = CORAL; c.lineWidth = 3.2; c.stroke();
-    const leg = 15.5 * (1 - 0.46 * squat), hip = [1 - Math.sin(lean) * leg - squat * 2, -3 - Math.cos(lean) * leg], bend = Math.sqrt(Math.max(1, 68 - leg * leg / 4)), knee = [(1 + hip[0]) / 2 + Math.cos(lean) * bend, (hip[1] - 3) / 2 - Math.sin(lean) * bend * 0.6];
-    const back = lean * 0.75 - squat * 0.5 - fwd * 0.55, sh = [hip[0] - Math.sin(back) * 14, hip[1] - Math.cos(back) * 14], head = [sh[0] + 1.5 - Math.sin(back) * 4, sh[1] - 6.3];
-    const reach = th + rot, ha = [sh[0] + Math.cos(reach) * 12.5, sh[1] + 2 - Math.sin(reach) * 12.5];
-    const limbs = o => { c.lineWidth = 6 + o; c.beginPath(); c.moveTo(1, -3); c.lineTo(knee[0], knee[1]); c.lineTo(hip[0], hip[1]); c.stroke(); c.lineWidth = 8.5 + o; c.beginPath(); c.moveTo(hip[0], hip[1]); c.lineTo(sh[0], sh[1]); c.stroke(); c.lineWidth = 4 + o; c.beginPath(); c.moveTo(sh[0], sh[1] + 1); c.lineTo(ha[0], ha[1]); c.stroke(); };
-    // The scarf streams from the neck: two tails, wide at the knot and thin at the end, with a dark edge so it shows on any sky.
-    const wave = (f, o) => Math.sin(t * 17 - f * 5.5 + o) * f, fl = 10 + sim.vx * 0.72, nx = sh[0] - 0.5, ny = sh[1] - 1.5;
-    // It trails the way the air goes past, whichever way up the body is.
-    const sp = Math.max(1, Math.hypot(sim.vx, sim.vy)), ax = -sim.vx / sp, ay = sim.vy / sp, cr = Math.cos(rot), sr = Math.sin(rot), dx = ax * cr + ay * sr, dy = ay * cr - ax * sr;
-    const tail = (len, o, drop, w) => { c.beginPath(); for (let i = -6; i <= 6; i++) { const f = 1 - Math.abs(i) / 6, q = drop * f + wave(f, o) * 5 + Math.sign(i || 1) * w * (1 - f * 0.55); c.lineTo(nx + dx * f * len + dy * q, ny + dy * f * len - dx * q); } c.closePath(); };
-    c.lineWidth = 1.5; c.strokeStyle = scarfEdge; tail(fl * 0.72, 1.7, 5, 1.9); c.fillStyle = mix(SCARF, '#04100f', 0.28); c.stroke(); c.fill(); tail(fl, 0, -1, 2.3); c.fillStyle = SCARF; c.stroke(); c.fill();
-    if (look.rim) { c.strokeStyle = look.rim; limbs(2.4); } c.strokeStyle = ink; limbs(0);
-    c.strokeStyle = S[0]; c.lineWidth = 1.3; c.beginPath(); c.moveTo(hip[0] - 4, hip[1]); c.lineTo(sh[0] - 4, sh[1]); c.stroke();
-    c.fillStyle = scarfEdge; c.beginPath(); c.arc(head[0], head[1], 5.9, 0, TAU); c.fill(); c.fillStyle = SCARF; c.beginPath(); c.arc(head[0], head[1], 5.1, 0, TAU); c.fill(); c.fillStyle = ink; c.beginPath(); c.roundRect(head[0] + 0.6, head[1] - 2, 5, 3.4, 1.4); c.fill();
-    c.strokeStyle = SCARF; c.lineWidth = 3.4; c.beginPath(); c.moveTo(sh[0] - 2.6, sh[1] - 1.4); c.lineTo(sh[0] + 3, sh[1] - 0.6); c.stroke();
-    c.restore();
-    const off = u > 0 ? -13 * s : 0, cb = Math.cos(rot), sb = Math.sin(rot), hx = ha[0] * s, hy = ha[1] * s - off;
-    return { hand: [X + hx * cb - hy * sb, Y + off + hx * sb + hy * cb], s, X, Y };
+    const hand = drawSkier(c, { X, Y, s, rot: -sim.pitch + (tumble ? Math.sin(t * 20) * 0.45 * sim.down : 0), squat, lean, th: sim.th, t, vx: sim.vx, vy: sim.vy, fwd, spin: air && Math.abs(sim.turned) > 0.7 ? 1 : 0, look, kite: opt.kite });
+    return { hand, s, X, Y };
   }
 
   function kite(c, body) {
@@ -433,16 +405,7 @@ export function makeView(sim, look, opt = {}) {
     if (sim.loop > 0) { const u = 1 - sim.loop / 0.55; turn = sim.loopDir * u * TAU; const r = 3.4; wx += Math.cos(th) * r - Math.cos(th - turn) * r; wy += Math.sin(th) * r - Math.sin(th - turn) * r; }
     const KX = px(wx), KY = py(wy);
     if ((trailT += 1) % 2 === 0) { const q = trail[trail.length - 1]; if (!q || Math.hypot(wx - q[0], wy - q[1]) > 40) trail.push([wx, wy]); else if (Math.hypot(wx - q[0], wy - q[1]) > 0.7) trail.push([lerp(q[0], wx, 0.75), lerp(q[1], wy, 0.55)]); if (trail.length > 54) trail.shift(); }
-    const flap = (1 - on) * Math.sin(t * 40) * 0.13, q0 = -th + flap + sim.tv * 0.02 + turn, cq = Math.cos(q0), sq = Math.sin(q0);
-    const r = k * 3.5 * Math.pow(9.3 / k, 0.3) * (0.8 + 0.22 * on + 0.1 * g * on + 0.1 * kick), deep = 0.5 + 0.4 * on, loc = (a, b) => [KX + a * cq - b * sq, KY + a * sq + b * cq], A = [-r * 0.45, -r * 1.02], B = [-r * 0.45, r * 1.02];
-    const rope = 0.7 + 0.55 * on * load; c.beginPath();
-    for (const p of [A, B]) { const e = loc(...p); c.moveTo(hand[0], hand[1]); c.quadraticCurveTo((hand[0] + e[0]) / 2, (hand[1] + e[1]) / 2 + (1 - on) * 22 + Math.max(0, 0.75 - load) * 13 + Math.sin(t * 70 + p[1]) * 2.2 * hum, e[0], e[1]); }
-    // Thin lines, so on a pale sky they get a faint dark edge to be seen by.
-    if (look.hud) { c.strokeStyle = look.hud; c.globalAlpha = 0.3; c.lineWidth = rope + 1.3; c.stroke(); }
-    c.strokeStyle = on > 0.5 ? CREAM : mix(CREAM, look.ridges[0], 0.45); c.globalAlpha = 0.6 + 0.2 * on + 0.2 * on * Math.min(1, load); c.lineWidth = rope; c.stroke(); c.globalAlpha = 1;
-    const draw = (o, i, col) => { c.fillStyle = col; c.beginPath(); c.moveTo(...loc(...A)); c.bezierCurveTo(...loc(r * o, -r * 0.95), ...loc(r * o, r * 0.95), ...loc(...B)); c.bezierCurveTo(...loc(r * i, r * 0.72), ...loc(r * i, -r * 0.72), ...loc(...A)); c.fill(); };
-    draw(deep * 0.88, 0.02, mix(wing.dull, wing.main, on)); draw(deep * 0.88, deep * 0.6, mix(wing.dull, wing.top, 0.35 + 0.65 * on));
-    c.strokeStyle = wing.rib; c.lineWidth = 1.2; c.beginPath(); for (const f of [-0.55, -0.2, 0.2, 0.55]) { const b = 1 - f * f; c.moveTo(...loc(r * (deep * 0.58 * b - 0.02), r * f)); c.lineTo(...loc(r * 0.02 * b - r * 0.3 * f * f, r * f * 0.86)); } c.stroke();
+    const r = kiteSize(k, on, g, kick); drawKite(c, { x: KX, y: KY, r, q0: -th + (1 - on) * Math.sin(t * 40) * 0.13 + sim.tv * 0.02 + turn, hand, look, kite: opt.kite, on, load, hum, t });
     if (kick > 0.05) { c.strokeStyle = CREAM; c.globalAlpha = kick * 0.6; c.lineWidth = 2.5 * kick; c.beginPath(); c.arc(KX, KY, r * (1.2 + (1 - kick) * 1.5), 0, TAU); c.stroke(); c.globalAlpha = 1; }
   }
 

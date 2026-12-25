@@ -14,14 +14,18 @@
 @font-face{font-family:Archivo;font-weight:600;src:url(fonts/archivo-600.woff2) format("woff2")}
 @font-face{font-family:Archivo;font-weight:700;src:url(fonts/archivo-700.woff2) format("woff2")}
 html,body{margin:0;height:100%;background:#04100f;overflow:hidden;overscroll-behavior:none;position:fixed;inset:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-#game{position:absolute;left:0;top:0;transform-origin:0 0;touch-action:none;display:block;outline:none;opacity:0;transition:opacity .5s}
-.ready #game{opacity:1}
+#stage{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;touch-action:none;opacity:0;transition:opacity .5s}
+.ready #stage{opacity:1}
+#stage>*{position:absolute;left:0;top:0;width:100%;height:100%;display:block;outline:none}
+#back,#menu{pointer-events:none}
+#back *{will-change:transform}
+#stats{position:absolute;left:34px;top:auto;bottom:0;font:12px system-ui;color:#fff;background:#000a;z-index:9}
 #safe{position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 noscript{color:#ffe9cf;font:16px system-ui;position:absolute;inset:auto 0 50%;text-align:center}
 </style>
 </head>
 <body>
-<canvas id="game" aria-label="Katabatic, a kite-skiing game"></canvas>
+<div id="stage"><div id="back"></div><canvas id="game" aria-label="Katabatic, a kite-skiing game"></canvas><canvas id="menu"></canvas></div>
 <div id="safe"></div>
 <noscript>Katabatic needs JavaScript to run.</noscript>
 <script type="module" src="src/main.js"></script>

@@ -4,7 +4,7 @@ import { cpSync, mkdirSync, readFileSync, writeFileSync, readdirSync, statSync, 
 import { join } from 'node:path';
 const version = (process.env.GITHUB_SHA || String(Date.now())).slice(0, 7), out = 'dist';
 rmSync('dist', { recursive: true, force: true }); mkdirSync(out);
-for (const f of ['index.html', 'manifest.webmanifest', 'sw.js', 'src', 'fonts', 'icons']) cpSync(f, join(out, f), { recursive: true });
+for (const f of ['index.html', 'manifest.webmanifest', 'sw.js', 'src', 'fonts', 'icons', 'posters']) cpSync(f, join(out, f), { recursive: true });
 const walk = d => readdirSync(d).flatMap(f => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : [join(d, f)]));
 const files = walk(out).map(f => f.slice(out.length + 1)).filter(f => !['sw.js', 'index.html', 'fonts/OFL.txt'].includes(f));
 const edit = (f, fn) => writeFileSync(join(out, f), fn(readFileSync(join(out, f), 'utf8')));

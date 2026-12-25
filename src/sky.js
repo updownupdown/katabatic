@@ -10,6 +10,7 @@ const canvas = (w, h) => {
 
 const NOISE = Float32Array.from({ length: 512 }, (_, i) => hash(i * 1.37 + 5));
 
+const painted = [];   // the last skies, ready to be used again
 export function makeSky(look) {
   let W = 0, H = 0, still = null, halo = null, glow = 0, starIn = 3, showerT = 0; const stars = [];
   const A = look.aurora, land = makeScenery(look);
@@ -26,7 +27,7 @@ export function makeSky(look) {
   });
 
   function paintStill(w, h, scale) {
-    W = w; H = h;
+    W = w; H = h; const old = painted.find(p => p.look === look && p.w === w && p.h === h && p.scale === scale); if (old) { still = old.still; land.resize(w, h, scale); return lay(w, h); }
     const m = canvas(w * scale, h * scale), c = m.getContext('2d');
     c.scale(scale, scale);
     const g = c.createLinearGradient(0, 0, 0, h * 0.86);
@@ -59,7 +60,9 @@ export function makeSky(look) {
     }
     if (look.clouds) clouds(c, w, h, look.clouds);
     if (look.sea) sea(c, w, h, look.sea);
-    still = m; land.resize(w, h, scale);
+    still = m; painted.unshift({ look, w, h, scale, still }); painted.length = Math.min(painted.length, 2); land.resize(w, h, scale); lay(w, h);
+  }
+  function lay(w, h) {
     if (look.bloom) { halo = canvas(128, 128); const x = halo.getContext('2d'), q = x.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, alpha(look.bloom.colour, 0.85)); q.addColorStop(0.3, alpha(look.bloom.colour, 0.4)); q.addColorStop(1, alpha(look.bloom.colour, 0)); x.fillStyle = q; x.fillRect(0, 0, 128, 128); }
     aur.w = Math.round(w / 3); aur.h = Math.round(h * 0.8 / 3);
     aur.cv = canvas(aur.w, aur.h); aur.cx = aur.cv.getContext('2d'); aur.img = aur.cx.createImageData(aur.w, aur.h); aur.sum = new Float32Array(aur.w * 4 * aur.h); aur.soft = new Float32Array(aur.w * 4 * aur.h); aur.tmp = new Float32Array(aur.w * 4 * aur.h); aur.at = 0; aur.wait = 0; aur.shown = false;
@@ -174,6 +177,11 @@ export function makeSky(look) {
       paintAurora(dt, t, camX * 0.0007, quiet ? 0.09 : 0.048);
       if (aur.shown) c.drawImage(aur.cv, 0, 0, W, H * 0.8);
     },
+    /** The sky without anything that moves, with the sun or moon warmed a little. */
+    picture(c, warm = 0) { c.drawImage(still, 0, 0, W, H); if (halo && warm) { const { x, y, r } = look.bloom, R = r * (0.8 + 0.35 * warm); c.globalAlpha = warm; c.drawImage(halo, x * W - R * 1.4, y * H - R, R * 2.8, R * 2); c.globalAlpha = 1; } },
+    /** One moment of the northern lights, as a picture of its own. Null where there are none. */
+    lights(level, t) { if (!A.colours.length || level < 0.05) return null; aur.level = level; aur.at = aur.wait = 0; aur.shown = false; paintAurora(1, t, 0.9 + t * 0.004, 0); const cv = canvas(aur.w, aur.h); cv.getContext('2d').drawImage(aur.cv, 0, 0); return cv; },
+    strips: () => land.strips,
     ridges(c, camX, lift, between, low) { land.draw(c, camX, lift, between, low); },
   };
 }

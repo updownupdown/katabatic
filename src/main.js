@@ -9,11 +9,12 @@ import { makeInput } from './input.js';
 import { makeAudio } from './audio.js';
 import { makeCoach } from './coach.js';
 import { makeUI, clockText } from './ui.js';
+import { makeBackdrop } from './backdrop.js';
 import { MOVES, snowFor, showMove, makePractice } from './moves.js';
 import { makeRecorder, keepGhost, loadGhost } from './ghost.js';
 import { save, NIGHT_NEEDS, OPEN_ALL } from './save.js';
 
-export const VERSION = '0.17.0';
+export const VERSION = '0.18.0';
 const HELP = [0, 2.2, 5], STEP = 1 / 120;
 const FLOW_GOAL = 0.5;
 const FRESH = ['moves', 'ride', 'result'];   // screens whose landscape isn't the menu's
@@ -24,9 +25,12 @@ const times = [];
 let bad = 0, cost = 0, lastError = '', pilot = null;
 if (stats) for (const n of ['error', 'unhandledrejection']) addEventListener(n, e => { lastError = String(e.message || e.reason).slice(0, 90); });
 
-const cv = document.getElementById('game'), cx = cv.getContext('2d', { alpha: false });
+// Three sheets, one on another: the slow landscape behind the menus, the ride, and the words of the menus.
+const stage = document.getElementById('stage'), cv = document.getElementById('game'), cx = cv.getContext('2d', { alpha: false }), mv = document.getElementById('menu'), mx = mv.getContext('2d'), back = makeBackdrop(document.getElementById('back'));
+const FLAT = ['title', 'crossings', 'kites', 'finds', 'settings'], place = LEVELS[Math.floor(Math.random() * LEVELS.length)].look;   // pages with no ride in them, and the country behind them this time
 const ui = makeUI(), input = makeInput(), audio = makeAudio();
-let W = 888, H = 400, css = 1, scale = 1, turned = false, inset = 0, resCap = 1.8;
+let dirty = true, still = true, since = 0, paints = 0;   // the menu needs drawing; the scene behind a pause needs drawing once; seconds on this page
+let W = 888, H = 400, css = 1, scale = 1, sharp = 2, turned = false, inset = 0, resCap = 1.8;
 let screen = 'title', from = 'title', sim, view, bot, coach, def, result = null, resume = 1, paused = false, over = 0, forgot = false, best = '';
 let taped = null, trace = [], marks = [], hush = 0, from0 = 0, rival = null, split = null, quarter = 1, wait = 0;   // the ride so far: for the ghost, and for the line on the result
 let move = 0, held = null, kept = null;          // the guide's page, and the paused ride it was opened from
@@ -56,18 +60,22 @@ function show(i, cut) {
   const o = { at: (list + inset + free * (free > 440 ? 0.2 : 0.34)) / W, wide: Math.max(96, 74 * W / free), level: free > 440 ? 0.42 : 0.33 };
   if (cut && view.guide === course.def.look) view.recast(sim, o); else { view = makeView(sim, course.def.look, { ...o, kite: 'ember', saver: save.d.set.saver }); view.guide = course.def.look; view.resize(W, H, scale); }
 }
-function openMoves(i = move) { if (screen === 'ride' && paused && !def.practice) held = { def, sim, view, coach, over, taped, trace, marks, from0, rival, quarter }; go('moves'); show(i); ui.showRow(i, H); }
-function closeMoves() { if (held) { ({ def, sim, view, coach, over, taped, trace, marks, from0, rival, quarter } = held); held = null; bot = null; view.resize(W, H, scale); input.follow(() => sim.th); audio.key(def.key || 0, def.look.name); screen = 'ride'; paused = true; ui.enter(); } else if (kept) { const k = kept; load(k.def, true, k.result.shelter); result = k.result; go('result'); } else { attract(); go('title'); } }
-function attract() { const open = LEVELS.filter((_, i) => isOpen(i)); load(open[Math.floor(Math.random() * open.length)], true); }
+function openMoves(i = move) { if (screen === 'ride' && paused && !def.practice) held = { def, sim, view, coach, over, taped, trace, marks, from0, rival, quarter }; go('moves'); show(i, !!view?.guide); ui.showRow(i, H); }
+function closeMoves() { if (held) { ({ def, sim, view, coach, over, taped, trace, marks, from0, rival, quarter } = held); held = null; bot = null; view.resize(W, H, scale); input.follow(() => sim.th); audio.key(def.key || 0, def.look.name); screen = 'ride'; paused = true; sheets(); } else if (kept) { const k = kept; load(k.def, true, k.result.shelter); result = k.result; go('result'); } else go('title'); }
 const isOpen = i => OPEN_ALL || i === 0 || !!save.d.best[LEVELS[i - 1].id]?.flags[0];
 const done = () => LEVELS.filter(l => save.d.best[l.id]?.flags[0]).length;
 
 function go(to) {
   if (to !== 'ride') awake(false); if (!['moves', 'ride'].includes(to)) kept = null;
-  if (to === 'crossings') refresh(); if (screen !== to && (FRESH.includes(screen) || FRESH.includes(to))) dim = 1; from = screen; screen = to; touched = performance.now(); ui.enter(); forgot = false; swap();
+  if (to === 'crossings') refresh(); if (screen !== to && (FRESH.includes(screen) || FRESH.includes(to))) dim = 1; from = screen; screen = to; touched = performance.now(); forgot = false; sheets(); swap();
+}
+/** Put up the sheets this screen needs, and take away the rest. */
+function sheets() {
+  const flat = FLAT.includes(screen); if (flat) back.resize(place, W, H, scale, css); back.show(flat); back.run(flat && !save.d.set.saver);
+  cv.style.visibility = flat ? 'hidden' : 'visible'; mv.style.visibility = screen === 'ride' && !paused ? 'hidden' : 'visible'; dirty = still = true; since = 0; ui.enter();
 }
 function refresh() {
-  cards.forEach((c, i) => { const b = save.d.best[c.def.id]; c.open = isOpen(i); c.km ||= buildCourse(c.def).len; c.flags = b?.flags || []; c.finds = save.d.finds[c.def.id] || []; c.best = b?.t ? clockText(b.t) : ''; c.why = i ? `Finish ${LEVELS[i - 1].name} first` : ''; });
+  cards.forEach((c, i) => { const b = save.d.best[c.def.id]; c.open = isOpen(i); c.flags = b?.flags || []; c.finds = save.d.finds[c.def.id] || []; c.best = b?.t ? clockText(b.t) : ''; c.why = i ? `Finish ${LEVELS[i - 1].name} first` : ''; });
   const D = day(); if (!night.def || night.day !== D) { night.def = longNight(D); night.day = D; night.img = null; }
   night.open = OPEN_ALL || done() >= NIGHT_NEEDS; night.flags = []; night.why = `Finish ${NIGHT_NEEDS} crossings to open it`;
   night.best = save.d.night.best ? `${save.d.night.best} m` : '';
@@ -110,19 +118,20 @@ function advice() {
   return say ? { move: MOVES.findIndex(m => m.id === say[0]), text: say[1] } : null;
 }
 
+const QUIET = ['crossings', 'moves', 'kites', 'finds', 'settings', 'back'];   // going from page to page makes no sound
 function act(id) {
-  if (!id) return; audio.wake(); audio.tap();
+  if (!id) return; audio.wake(); dirty = true; if (!QUIET.includes(id)) audio.tap();
   if (id === 'play') return ride(LEVELS[nextUp()]);
-  if (id === 'moves') return openMoves(); if (id === 'learn') { kept = { def, result }; attract(); return openMoves(kept.result.tip.move); }
+  if (id === 'moves') return openMoves(); if (id === 'learn') { kept = { def, result }; return openMoves(kept.result.tip.move); }
   if (id.startsWith('move:')) { const i = +id.slice(5); if (i !== move) { show(i); ui.showRow(i, H); } return; }
   if (id === 'try') return ride({ ...snowFor(MOVES[move], true).def, practice: MOVES[move].id });
   if (id === 'leave' && def?.practice) { paused = false; return openMoves(); }
-  if (id === 'crossings' || id === 'leave') { if (FRESH.includes(screen)) attract(); go('crossings'); ui.reveal(def && LEVELS.includes(def) ? nextUp() : 0, W); return; }
-  if (id === 'kites' || id === 'settings' || id === 'finds') { if (FRESH.includes(screen)) attract(); return go(id); }
+  if (id === 'crossings' || id === 'leave') { go('crossings'); ui.reveal(def && LEVELS.includes(def) ? nextUp() : 0, W); return; }
+  if (id === 'kites' || id === 'settings' || id === 'finds') return go(id);
   if (id === 'back' && screen === 'moves') return closeMoves();
   if (id === 'back') return home();
   if (id === 'pause') { pause(); return; }
-  if (id === 'resume') { paused = false; wait = 8; input.clear(); awake(true); return; }
+  if (id === 'resume') { paused = false; wait = 8; input.clear(); awake(true); sheets(); return; }
   if (id === 'restart') return start(def, from0); if (id === 'again') return ride(def); if (id === 'shelter') return start(def, result.shelter);
   if (id === 'next') return ride(LEVELS[LEVELS.indexOf(def) + 1]);
   if (id.startsWith('go:')) return ride([...cards, night][+id.slice(3)].def);
@@ -135,9 +144,9 @@ function act(id) {
 }
 function ride(d) { start(d); }
 /** To the front page. A ride or its result leaves its own snow behind. */
-function home() { if (screen === 'title') return; if (FRESH.includes(screen)) attract(); go('title'); }
-function pause() { if (auto && stats) return; if (screen === 'ride' && !paused && !sim.done) { paused = true; awake(false); touched = performance.now(); input.clear(); ui.enter(); } }
-function apply() { const s = save.d.set; audio.set(s); input.set(s); fit(); }
+function home() { if (screen !== 'title') go('title'); }
+function pause() { if (auto && stats) return; if (screen === 'ride' && !paused && !sim.done) { paused = true; awake(false); touched = performance.now(); input.clear(); sheets(); } }
+function apply() { const s = save.d.set; audio.set(s); input.set(s); fit(); back.run(FLAT.includes(screen) && !s.saver); }
 /** Full screen, wherever you are in the game: asked for on any tap that finds the phone's own bars back, and never given up by the game. */
 let backAt = -1e9, shownAt = -1e9, was = false;
 function cover() {
@@ -160,24 +169,26 @@ function awake(on) {
   try { navigator.wakeLock?.request('screen').then(l => { if (!wanted) return l.release(); lock = l; }).catch(() => {}); } catch { /* not on this phone */ }
 }
 const buzz = ms => { if (save.d.set.buzz) try { navigator.vibrate?.(ms); } catch { /* no motor */ } };
-const BUZZ = { pop: 8, silk: 14, heavy: 35, loop: 22, smash: 30, crash: 65, clip: 25, tumble: 70, ledge: 40, flipped: 18, round: 10, home: 40, chase: 60, relic: 30, escaped: 25, close: 30, sloppy: 25, snag: 45, fall: 60, water: 60, rope: 12, under: 10 };
+const BUZZ = { pop: 8, silk: 14, heavy: 35, loop: 22, smash: 30, crash: 65, clip: 25, tumble: 70, ledge: 40, flipped: 18, round: 10, home: 40, chase: 60, relic: 30, escaped: 25, close: 30, sloppy: 25, snag: 45, fall: 60, water: 60, rope: 12, shelter: 20, heart: [70, 60, 130], under: 10 };
 
 // ---- each frame
 function frame(now) {
   requestAnimationFrame(frame);
   if (document.hidden) { last = now; return; }
-  const menu = (screen !== 'ride' || paused) && screen !== 'moves', still = now - touched > 2500;
-  // Draw only as often as it matters: a paused ride hardly at all, a page nobody is touching now and then, menus and the battery saver at thirty a second.
-  const rate = paused && still ? 6 : menu && now - touched > 25000 ? 12 : save.d.set.saver || menu ? 30 : 0;
-  if (rate && now > last && now - last < 1000 / rate - 5) return;
-  const el = clamp((now - last) / 1000, 0.001, rate && rate < 30 ? 0.2 : 0.1); last = now;
-  if (!menu) { frames++; seconds += el; watchSpeed(el); }
-  const t0 = performance.now(); tick(el); cost = lerp(cost, performance.now() - t0, 0.05);
-  if (stats) showStats();
+  const flat = FLAT.includes(screen), riding = screen === 'ride' && !paused, live = riding || screen === 'moves' || (screen === 'result' && since < 7), quiet = now - touched > 25000;
+  // The battery saver draws rides thirty times a second. Menus are drawn only when something on them changes.
+  if (live && save.d.set.saver && now > last && now - last < 1000 / 30 - 5) return;
+  const el = clamp((now - last) / 1000, 0.001, 0.1); last = now; since += el; const t0 = performance.now();
+  if (riding || screen === 'moves') { frames++; seconds += el; watchSpeed(el); }
+  if (flat) { back.run(!quiet && !save.d.set.saver); audio.idle(el); } else if (live || still) tick(el); else audio.idle(el);
+  still = false; if (!riding && (dirty || ui.busy || dim > 0)) menu(el);
+  const ms = performance.now() - t0; cost = lerp(cost, ms, 0.05);
+  if (stats) showStats(el, ms);
 }
-function showStats() {
-  const w = navigator.serviceWorker, line = `${VERSION}  ${(seconds ? frames / seconds : 0).toFixed(1)} fps  ${cost.toFixed(1)} ms work  ${cv.width}x${cv.height}  cap ${resCap}  offline copy ${w?.controller ? 'ready' : 'not yet'}  sound ${audio.state} ${audio.loud}  ${lastError}`;
-  cx.fillStyle = '#000a'; cx.fillRect(0, H - 18, W, 18); cx.fillStyle = '#fff'; cx.font = '12px system-ui'; cx.textAlign = 'left'; cx.fillText(line, 34, H - 5);
+let work = 0, clock = 0, lastWork = '', bar = null;
+function showStats(el, ms) {
+  work += ms; clock += el; if (clock < 1) return; const w = navigator.serviceWorker; lastWork = `${(work / clock).toFixed(0)} ms of work a second, page drawn ${(paints / clock).toFixed(0)} times`; work = clock = paints = 0;
+  if (!bar) { bar = document.createElement('div'); bar.id = 'stats'; stage.append(bar); } bar.style.cssText = 'width:auto;height:auto;top:auto'; bar.textContent = `${VERSION}  ${(seconds ? frames / seconds : 0).toFixed(1)} fps  ${cost.toFixed(1)} ms work  ${lastWork}  ${cv.width}x${cv.height}  cap ${resCap}  offline copy ${w?.controller ? 'ready' : 'not yet'}  sound ${audio.state} ${audio.loud}  ${lastError}`;
 }
 /** If the phone can't keep up, draw fewer pixels. Judged over a second and a half at a time. */
 function watchSpeed(el) {
@@ -189,7 +200,7 @@ function watchSpeed(el) {
 }
 
 function tick(el) {
-  const riding = screen === 'ride' && !paused, moving = riding || ((screen !== 'ride') && sim);
+  const riding = screen === 'ride' && !paused, moving = screen === 'result' || screen === 'moves';
   let dt = el;
   if (riding && wait > 0) {
     // After a pause the ride holds still until the kite thumb is back.
@@ -199,21 +210,33 @@ function tick(el) {
     if (auto) pilot ||= makeBot(sim, { lag: 0.05, wob: 0.03, time: 0.02, miss: 0, blur: 1, flip: 1 }, 3);
     const c = auto ? pilot(el) : input.read(el); coach?.update(el, c); dt = el * (coach ? coach.slow : 1) * (resume < 1 ? 0.25 + 0.75 * resume * resume : 1) * (1 - 0.55 * hush); hush = Math.max(0, hush - el * 2.6);
     advance(dt, sim.done ? { kite: 1.1, hold: false, lean: 0 } : c);
-    if (sim.done && (over += el) > (sim.won ? 2 : 1)) finish();
+    if (sim.done && (over += el) > (sim.won ? 2 : 1.5)) finish();
   } else if (moving) {
-    if (result && screen === 'result') advance(dt, { kite: 1.1, hold: false, lean: 0 });
-    else { advance(dt, null); if (screen === 'moves') { if (bot.over()) show(move, true); } else if (sim.done) attract(); }
+    if (screen === 'result') advance(dt, { kite: 1.1, hold: false, lean: 0 });
+    else { advance(dt, null); if (bot.over()) show(move, true); }
   }
   if (riding) audio.ride(sim, el); else audio.idle(el);
-  cx.setTransform(scale, 0, 0, scale, 0, 0); ui.begin(inset, view.look);
-  if ((paused || wait > 0) && screen === 'ride') view.draw(cx, 0.00001); else view.draw(cx, dt);
-  const s = { flags: save.flags(), set: save.d.set, kite: save.d.kite, version: `Katabatic ${VERSION}`, forgot, cards: [...cards, night], scale: Math.min(scale, 2), budget: 1, name: def?.name, next: LEVELS[nextUp()].name, move, held: !!held, known: save.d.moves, finds: save.d.finds, show: bot?.ctl, practice: !!def?.practice, now: now2(), left: !def || def.practice ? null : def.endless ? `${Math.floor(sim.x)} m so far` : `${Math.max(0, sim.course.len - sim.x) < 950 ? Math.round(Math.max(0, sim.course.len - sim.x) / 10) * 10 + ' m' : (Math.max(0, sim.course.len - sim.x) / 1000).toFixed(1) + ' km'} to go` };
-  if (screen === 'ride') {
-    if (paused) ui.pause(cx, W, H, el, s);
-    else if (wait > 0) { ui.hud(cx, W, H, sim, { show: 1, ghost: view.ghostAt(sim.t) }); ui.ready(cx, W, H, input, save.d.set.swap); }
-    else { ui.touches(cx, input, view.look.hud); if (coach && !def.practice && !save.d.learned.jump) ui.zones(cx, W, H, input, sim.t, save.d.set.swap, coach, view.look.hud); if (!sim.done) { ui.hud(cx, W, H, sim, { show: clamp(sim.t * 0.7, 0, 1), ghost: view.ghostAt(sim.t), split }); if (coach) ui.coach(cx, W, H, coach, sim.t + now2(), save.d.set.swap); if (!from0 && !def.practice && !coach?.text && sim.t < 4) ui.intro(cx, W, H, def, sim.t, save.d.best[def.id]?.flags || []); } }
-  } else ui[screen](cx, W, H, el, screen === 'result' ? result : s);
-  if (dim > 0) { dim = Math.max(0, dim - el * 4.5); cx.globalAlpha = dim * dim; cx.fillStyle = view.look.ink || '#04100f'; cx.fillRect(0, 0, W, H); cx.globalAlpha = 1; }
+  cx.setTransform(scale, 0, 0, scale, 0, 0);
+  // In the guide only the window beside the words is painted.
+  const win = screen === 'moves' && ui.stage; if (win) { cx.save(); cx.beginPath(); cx.rect(win.x - 2, 0, win.w + 4, win.h + 2); cx.clip(); }
+  view.draw(cx, screen === 'ride' && (paused || wait > 0) ? 0.00001 : dt);
+  if (win) { ui.pads(cx, win.tx, 16, win.tw, bot.ctl, save.d.set.swap); cx.restore(); }
+  if (riding) {
+    ui.begin(inset, view.look);
+    if (wait > 0) { ui.hud(cx, W, H, sim, { show: 1, ghost: view.ghostAt(sim.t), dt: el }); ui.ready(cx, W, H, input, save.d.set.swap); }
+    else { ui.touches(cx, input, view.look.hud); if (coach && !def.practice && !save.d.learned.jump) ui.zones(cx, W, H, input, sim.t, save.d.set.swap, coach, view.look.hud); if (!sim.done) { ui.hud(cx, W, H, sim, { show: clamp(sim.t * 0.7, 0, 1), ghost: view.ghostAt(sim.t), split, dt: el }); if (coach) ui.coach(cx, W, H, coach, sim.t + now2(), save.d.set.swap); if (!from0 && !def.practice && !coach?.text && sim.t < 4) ui.intro(cx, W, H, def, sim.t, save.d.best[def.id]?.flags || []); } }
+    if (wait <= 0) ui.notice(cx, W, H, el, !!coach?.text);
+    if (dim > 0) blink(cx, el);
+  }
+}
+/** A short blink of dark when one landscape gives way to another. */
+function blink(c, el) { dim = Math.max(0, dim - el * 4.5); c.globalAlpha = dim * dim; c.fillStyle = (FLAT.includes(screen) ? place : view.look).ink || '#04100f'; c.fillRect(0, 0, W, H); c.globalAlpha = 1; }
+/** Draw the words and panels of the page we are on. */
+function menu(el) {
+  dirty = false; paints++; mx.setTransform(sharp, 0, 0, sharp, 0, 0); mx.clearRect(0, 0, W, H); ui.begin(inset, FLAT.includes(screen) ? place : view.look, sharp);
+  const s = { flags: save.flags(), set: save.d.set, kite: save.d.kite, version: `Katabatic ${VERSION}`, forgot, cards: [...cards, night], name: def?.name, next: LEVELS[nextUp()].name, move, held: !!held, known: save.d.moves, finds: save.d.finds, practice: !!def?.practice, left: !def || def.practice || !sim ? null : def.endless ? `${Math.floor(sim.x)} m so far` : `${Math.max(0, sim.course.len - sim.x) < 950 ? Math.round(Math.max(0, sim.course.len - sim.x) / 10) * 10 + ' m' : (Math.max(0, sim.course.len - sim.x) / 1000).toFixed(1) + ' km'} to go` };
+  if (screen === 'ride') ui.pause(mx, W, H, el, s); else ui[screen](mx, W, H, el, screen === 'result' ? result : s);
+  if (dim > 0) blink(mx, el);
 }
 let real = 0; const now2 = () => (real += 0.016);
 
@@ -223,7 +246,7 @@ function advance(dt, ctl) {
   for (let i = 0; i < n; i++) {
     sim.step(h, ctl || bot(h)); if (ctl) ctl.loop = 0;
     if (!bot && screen === 'ride') { taped?.add(sim); if (!def.endless) trace[Math.max(0, Math.floor(sim.x / sim.course.len * 100))] = sim.flow; }
-    for (const e of sim.events) { view.react(e); if (e.type === 'fit' && !bot && !auto) save.d.lean = (save.d.lean || 0) + 1; if (e.type === 'relic' && !bot && !auto && def.id) { (save.d.finds[def.id] ||= [])[e.v] = 1; save.put(); } if (bot) continue; if (e.type === 'close') hush = 1; if (['crash', 'fall', 'water', 'swept', 'relic'].includes(e.type)) marks.push([e.type === 'relic' ? 1 : 0, sim.x]); coach?.react(e); if (screen === 'ride') { audio.react(e); if (BUZZ[e.type] && !(e.type === 'pop' && e.v < 2)) buzz(BUZZ[e.type]); } }
+    for (const e of sim.events) { view.react(e); if (e.type === 'fit' && !bot && !auto) save.d.lean = (save.d.lean || 0) + 1; if (e.type === 'relic' && !bot && !auto && def.id) { (save.d.finds[def.id] ||= [])[e.v] = 1; save.put(); } if (bot) continue; if (e.type === 'close') hush = 1; if (['crash', 'fall', 'water', 'swept', 'relic'].includes(e.type)) marks.push([e.type === 'relic' ? 1 : 0, sim.x]); coach?.react(e); if (e.type === 'shelter' || e.type === 'heart') ui.tell(e.type, e.v, def); if (screen === 'ride') { audio.react(e); if (BUZZ[e.type] && !(e.type === 'pop' && e.v < 2)) buzz(BUZZ[e.type]); } }
     sim.events.length = 0;
   }
   // Against the ghost: how far ahead or behind, at each quarter of the way.
@@ -236,24 +259,26 @@ function fit() {
   const sw = turned ? vh : vw, sh = turned ? vw : vh;
   css = sh / 400; W = sw / css; H = 400;
   const cap = save.d.set.saver ? Math.min(resCap, 1.3) : resCap, d = Math.min(devicePixelRatio || 1, cap);
-  cv.style.width = sw + 'px'; cv.style.height = sh + 'px'; cv.style.transform = turned ? `translateX(${vw}px) rotate(90deg)` : 'none';
+  stage.style.width = sw + 'px'; stage.style.height = sh + 'px'; stage.style.transform = turned ? `translateX(${vw}px) rotate(90deg)` : 'none';
   const w = Math.round(sw * d), h = Math.round(sh * d);
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
   scale = css * d;
   try { const p = getComputedStyle(document.getElementById('safe')); inset = Math.max(parseFloat(p.paddingLeft) || 0, parseFloat(p.paddingRight) || 0, turned ? parseFloat(p.paddingTop) || 0 : 0) / css; } catch { inset = 0; }
-  if (view) view.resize(W, H, scale);
+  // Words are drawn seldom, so they can be sharp.
+  sharp = css * Math.min(devicePixelRatio || 1, 2); const a = Math.round(sw * sharp / css), b = Math.round(sh * sharp / css); if (mv.width !== a || mv.height !== b) { mv.width = a; mv.height = b; }
+  if (view) view.resize(W, H, scale); if (FLAT.includes(screen)) back.resize(place, W, H, scale, css); dirty = still = true;
 }
 const local = e => (turned ? [e.clientY / css, (innerWidth - e.clientX) / css] : [e.clientX / css, e.clientY / css]);
 
 // ---- touch, mouse and keys
 let moveAt = 0;
-cv.addEventListener('pointerdown', e => {
-  touched = performance.now(); e.preventDefault(); audio.wake(); try { cv.setPointerCapture(e.pointerId); } catch { /* fine */ }
-  const [x, y] = local(e), hit = ui.down(x, y, e.pointerId); moveAt = e.timeStamp;
+stage.addEventListener('pointerdown', e => {
+  touched = performance.now(); e.preventDefault(); audio.wake(); try { stage.setPointerCapture(e.pointerId); } catch { /* fine */ }
+  const [x, y] = local(e), hit = ui.down(x, y, e.pointerId); moveAt = e.timeStamp; dirty = true;
   if (screen === 'ride' && !paused && hit !== 'pause') { ui.up(e.pointerId); input.down(e.pointerId, x, y, W); }
 });
-cv.addEventListener('pointermove', e => { touched = performance.now(); const [x, y] = local(e); if (screen === 'ride' && !paused) input.move(e.pointerId, x, y); else { ui.move(x, y, e.pointerId, (e.timeStamp - moveAt) / 1000); moveAt = e.timeStamp; } });
-for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => { input.up(e.pointerId); const id = ui.up(e.pointerId); if (n === 'pointerup') { act(id); if (screen !== 'ride' || id) cover(); } });
+stage.addEventListener('pointermove', e => { touched = performance.now(); const [x, y] = local(e); if (screen === 'ride' && !paused) input.move(e.pointerId, x, y); else { ui.move(x, y, e.pointerId, (e.timeStamp - moveAt) / 1000); moveAt = e.timeStamp; if (e.buttons !== 0) dirty = true; } });
+for (const n of ['pointerup', 'pointercancel']) stage.addEventListener(n, e => { input.up(e.pointerId); const id = ui.up(e.pointerId); dirty = true; if (n === 'pointerup') { act(id); if (screen !== 'ride' || id) cover(); } });
 for (const n of ['contextmenu', 'selectstart', 'gesturestart', 'touchstart', 'touchmove']) document.addEventListener(n, e => e.preventDefault(), { passive: false });
 addEventListener('keydown', e => {
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; touched = performance.now(); audio.wake();
@@ -267,8 +292,10 @@ addEventListener('popstate', () => { goBack(); guard(); });
 document.addEventListener('fullscreenchange', () => { const on = !!document.fullscreenElement; if (was && !on && !document.hidden && performance.now() - shownAt > 1000) goBack(); was = on; fit(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); audio.sleep(); } else { last = shownAt = performance.now(); audio.wake(); } });
 
-fit(); audio.set(save.d.set); input.set(save.d.set); refresh(); attract();
-(document.fonts?.load ? Promise.all(['400 16px Archivo', '600 16px Archivo', '700 16px Archivo'].map(f => document.fonts.load(f))) : Promise.resolve()).catch(() => {}).then(() => { document.body.classList.add('ready'); last = performance.now(); if (ask.has('go')) start(LEVELS[clamp(+ask.get('go') || 1, 1, LEVELS.length) - 1]); else if (['moves', 'crossings', 'kites', 'finds', 'settings'].includes(ask.get('page'))) { act(ask.get('page')); if (screen === 'moves' && ask.has('move')) show(clamp(+ask.get('move') || 0, 0, MOVES.length - 1)); } requestAnimationFrame(frame); });
+fit(); audio.set(save.d.set); input.set(save.d.set); refresh(); audio.key(0, 'dawn'); sheets();
+(document.fonts?.load ? Promise.all(['400 16px Archivo', '600 16px Archivo', '700 16px Archivo'].map(f => document.fonts.load(f))) : Promise.resolve()).catch(() => {}).then(() => { document.body.classList.add('ready'); last = performance.now(); if (ask.has('go')) start(LEVELS[clamp(+ask.get('go') || 1, 1, LEVELS.length) - 1]); else if (['moves', 'crossings', 'kites', 'finds', 'settings'].includes(ask.get('page'))) { act(ask.get('page')); if (screen === 'moves' && ask.has('move')) show(clamp(+ask.get('move') || 0, 0, MOVES.length - 1)); } requestAnimationFrame(frame); later(() => { ui.preload([...cards, night]); later(() => { const d = LEVELS[nextUp()]; if (!built.has(d)) built.set(d, strewLights(buildCourse(d))); }); }); });
+/** Work for a quiet moment. */
+function later(f) { (globalThis.requestIdleCallback || (g => setTimeout(g, 400)))(f, { timeout: 3000 }); }
 
 // ---- offline copy, and picking up new versions
 
@@ -281,4 +308,4 @@ if (navigator.serviceWorker && location.protocol === 'https:') {
 }
 
 // For the test tools only.
-globalThis.__kata = { get s() { return { screen, sim, view, W, H, scale, hits: ui.hits, paused, coach, fps: seconds ? frames / seconds : 0, resCap, result, input }; }, save };
+globalThis.__kata = { back, menu: mv, get s() { return { screen, flat: FLAT.includes(screen), look: place, paints, sim, view, W, H, scale, hits: ui.hits, paused, coach, fps: seconds ? frames / seconds : 0, resCap, result, input }; }, save };

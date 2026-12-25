@@ -93,11 +93,15 @@ const PAINT = {
   },
 };
 
+// The last few places painted, so going back to one is instant.
+const painted = [];
 export function makeScenery(look) {
   let H = 400, W = 888, strips = [];
   return {
+    /** The painted strips themselves, for the menus to slide. */
+    get strips() { return strips.map(s => ({ cv: s.cv, top: s.top, h: s.h, tw: s.tw, par: s.L.par, kind: s.L.kind, mist: s.L.mist })); },
     resize(w, h, scale) {
-      W = w; H = h; const k = Math.min(scale, 1.8), u = h / 400;
+      W = w; H = h; const k = Math.min(scale, 1.8), u = h / 400, old = painted.find(p => p.look === look && p.k === k && p.h === h); if (old) { strips = old.strips; return; }
       strips = look.land.map((L, i) => {
         const top = Math.max(0, L.base - L.amp * (L.kind === 'volcano' ? 1.75 : 1.3) - 24), deep = 400 - top + 46, cv = canvas(TILE * u * k, deep * u * k), c = cv.getContext('2d'); c.scale(u * k, u * k); c.translate(0, -top);
         PAINT[L.kind](c, L, rng(i * 71 + (look.seed || 3) + L.amp), (x, r, fn) => { for (const o of [-TILE, 0, TILE]) if (x + o + r > 0 && x + o - r < TILE) fn(x + o); });
@@ -107,6 +111,7 @@ export function makeScenery(look) {
           if (L.kind === 'peaks') { c.fillStyle = L.mist; c.beginPath(); c.moveTo(0, 460); for (let x = 0; x <= TILE; x += 20) c.lineTo(x, L.base + 13 + 5 * Math.sin(x / TILE * TAU * 3 + i) + 3 * Math.sin(x / TILE * TAU * 7)); c.lineTo(TILE, 460); c.fill(); } }
         return { cv, L, top: top * u, h: deep * u, tw: TILE * u };
       });
+      painted.unshift({ look, k, h, strips }); painted.length = Math.min(painted.length, 2);
     },
     draw(c, camX, lift, between, low = 1e4) {
       strips.forEach((s, i) => {

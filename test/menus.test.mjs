@@ -14,3 +14,11 @@ for (const w of [560, 640, 888]) test(`the side rail always wins, however far a 
     assert.equal(g.s.screen, to === 'back' ? 'title' : to, `${page} moved by ${pull}, tapped ${to}`);
   }
 });
+test('a page nobody touches is not drawn again, and wakes at a touch', async () => {
+  const g = await openGame({ w: 915, h: 412, dpr: 1 }); g.frames(60);
+  for (const page of ['title', 'crossings', 'kites', 'finds', 'settings']) { if (page !== 'title') g.tap(page); g.frames(120); const n = g.s.paints; g.frames(300); assert.equal(g.s.paints, n, `${page} was drawn while standing still`); const X = page === 'title' ? 200 : 600; g.touch('down', 3, X, 120); g.touch('up', 3, X, 120); if (g.s.screen === page) { g.frames(2); assert.ok(g.s.paints > n, `${page} did not answer a touch`); } else { g.tap('pause'); g.frames(3); g.tap('leave'); g.frames(3); } }
+  g.tap('back'); g.tap('play'); g.frames(60); g.tap('pause'); g.frames(60); const n = g.s.paints; g.frames(200); assert.equal(g.s.paints, n, 'pause');
+});
+test('the names in the side rail fit their buttons', async () => {
+  const g = await openGame({ w: 888, h: 400, dpr: 1 }), c = document.createElement('canvas').getContext('2d'); g.frames(5); g.tap('crossings'); g.frames(5); const w = g.s.hits.find(h => h.id === 'kites').w; c.font = '600 13px Archivo'; for (const n of ['Crossings', 'Settings', 'Moves', 'Kites', 'Finds']) assert.ok(c.measureText(n).width < w - 18, n);
+});
